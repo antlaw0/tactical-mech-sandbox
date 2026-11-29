@@ -1,3 +1,4 @@
+import {deriveBuild,presetBuild,presets} from './equipment.js';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -18,8 +19,13 @@ export function createUnit(spec){
  return {accuracy:0,evasion:0,resistances:{},weaponIds:weapons.map(w=>w.id),profile:'assault',controller:spec.team==='friendly'?'player':'ai',maxMP,maxAP,mp:maxMP,ap:maxAP,...spec}; // unit
 } // createUnit
 export function weaponsFor(u){
- return u?weapons.filter(w=>!u.weaponIds||u.weaponIds.includes(w.id)):[];
+ return u?(u.equippedWeapons??weapons.filter(w=>!u.weaponIds||u.weaponIds.includes(w.id))):[];
 } // weaponsFor
+export function buildUnit(spec,items){
+ const d=deriveBuild(items);
+ if(!d.valid)throw new Error(d.errors.join('. '));
+ return createUnit({...spec,items,build:d,hp:d.armor,max:d.armor,maxMP:d.maxMP,maxAP:d.maxAP,mp:d.maxMP,ap:d.maxAP,maxRP:d.maxRP,rp:d.maxRP,accuracy:d.accuracy,evasion:d.evasion,resistances:d.resistances,equippedWeapons:d.weapons}); // constructed unit
+} // buildUnit
 export function newGame(seed=Date.now()){
  return {round:1,done:false,seed,random:seededRandom(seed),units:[
  {id:'atlas',name:'Atlas',team:'friendly',x:1,y:7,hp:100,max:100,maxMP:4,maxAP:2}, // unit
@@ -27,7 +33,7 @@ export function newGame(seed=Date.now()){
  {id:'reaper',name:'Reaper Scout',team:'enemy',x:5,y:4,hp:55,max:55,maxMP:3,maxAP:1,profile:'scout'}, // unit
  {id:'titan',name:'Titan',team:'enemy',x:7,y:1,hp:90,max:90,maxMP:3,maxAP:1,profile:'defender'}, // unit
  {id:'wraith',name:'Wraith',team:'enemy',x:8,y:4,hp:65,max:65,maxMP:3,maxAP:1,profile:'sniper'} // unit
- ].map(createUnit)}; // state
+ ].map(spec=>buildUnit(spec,presetBuild(spec.id,presets[spec.id])))}; // state
 } // newGame
 export function blocked(g,x,y){
  return x<0||x>9||y<0||y>9||walls.has(key(x,y))||g.units.some(u=>alive(u)&&u.x===x&&u.y===y);
@@ -74,10 +80,10 @@ export function sight(a,b,g){
  return sightBlockers(a,b,g).length===0;
 } // sight
 export function attackPreview(a,b,w,g){
- const reasons=[],cost=w.apCost??1;
+ const reasons=[],equipped=weaponsFor(a).find(v=>v.id===w.id);w=equipped??w;const cost=w.apCost??1;
  if(!a||!b||!alive(a)||!alive(b)||g?.done)return {available:false,reasons:['Combatant unavailable'],cost,chance:0,damage:0}; // invalid
  if(a.team===b.team)reasons.push('Cannot attack ally');
- if(!weaponsFor(a).some(v=>v.id===w.id))reasons.push('Weapon not equipped');
+ if(!equipped)reasons.push('Weapon not equipped');
  if(a.ap<cost)reasons.push('Requires '+cost+' action points; '+a.ap+' remaining');
  const range=distance(a,b),blockers=sightBlockers(a,b,g);
  if(range<w.min)reasons.push('Too close: range '+range+', minimum '+w.min);
@@ -100,7 +106,7 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
   return {ok:true,type:'move',sound:'move',cost:p.cost,message:a.name+' moves to '+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
  } // move
  if(action.type!=='attack')return {ok:false,reasons:['Unknown action']}; // unsupported
- const b=action.target,w=action.weapon,p=attackPreview(a,b,w,g);
+ const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon,p=attackPreview(a,b,w,g);
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
  a.ap-=p.cost;
  const hit=random()<p.chance,damage=hit?Math.min(b.hp,p.damage):0;
@@ -144,7 +150,7 @@ export function choosePlan(g,u){
  return best??approach;
 } // choosePlan
 function resetUnit(u){
- u.mp=u.maxMP;u.ap=u.maxAP;
+ u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
 } // resetUnit
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
