@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as E from './engine.js';
+import * as P from './equipment.js';
 const g=E.newGame(12345),a=g.units[0],b=g.units[2];
 assert.equal(E.distance(a,b),7);
 assert.equal(E.coord(a.x,a.y),'H2');
@@ -16,7 +17,7 @@ assert.equal(attacker.ap,1);
 E.enemyRound(g,()=>{});
 assert.equal(g.round,2);
 assert.equal(a.mp,4);
-assert.equal(a.ap,2);
+assert.equal(a.ap,a.maxAP);
 assert.equal(E.coord(4,3),'D5');
 assert.deepEqual(E.sightBlockers({x:2,y:3},{x:4,y:3}).map(p=>[E.coord(p.x,p.y),p.type]),[['D4','concrete barrier']]);
 const shooter={id:'a',team:'friendly',x:0,y:0,hp:100,ap:2};
@@ -64,3 +65,29 @@ assert.equal(E.choosePlan(aiGame,ai).target.id,'exposed');
 const rng1=E.seededRandom(42),rng2=E.seededRandom(42);
 assert.deepEqual(Array.from({length:20},rng1),Array.from({length:20},rng2));
 console.log('Engine combat foundation tests passed.');
+
+for(const [id,parts] of Object.entries(P.presets)){
+ const build=P.deriveBuild(P.presetBuild(id,parts));
+ assert.equal(build.valid,true,id+': '+build.errors.join(', '));
+} // all presets
+const base=P.presetBuild('test',P.presets.atlas.slice(0,5));
+const dual=[...base,P.makeInstance('laser',['leftHand'],'left'),P.makeInstance('laser',['rightHand'],'right')];
+const built=P.deriveBuild(dual);
+assert.equal(built.valid,true);
+assert.equal(built.weapons.length,2);
+assert.notEqual(built.weapons[0].id,built.weapons[1].id);
+assert.equal(built.armor,P.deriveBuild(base).armor+6);
+const doubleMount=P.deriveBuild([...base,P.makeInstance('artillery',['leftShoulder','rightShoulder'],'big')]);
+assert.equal(doubleMount.valid,true);
+assert.equal(doubleMount.weight,P.deriveBuild(base).weight+40);
+assert.equal(doubleMount.armor,P.deriveBuild(base).armor+10);
+assert.equal(P.deriveBuild([...dual,P.makeInstance('sniper',['leftHand','rightHand'],'overlap')]).valid,false);
+assert.equal(P.deriveBuild([...base,P.makeInstance('artillery',['leftShoulder'],'bad')]).valid,false);
+assert.equal(P.deriveBuild(base.slice(1)).valid,false);
+assert.equal(P.movementFor(6,110,100).movement,5);
+assert.equal(P.movementFor(6,125,100).movement,4);
+assert.equal(P.movementFor(6,150,100).movement,3);
+assert.equal(P.movementFor(2,200,100).movement,1);
+assert.equal(P.deriveBuild(P.presetBuild('viper',P.presets.viper)).maxAP,8);
+assert.equal(E.weaponsFor(E.newGame(1).units[0]).length,3);
+console.log('Equipment tests passed.');
