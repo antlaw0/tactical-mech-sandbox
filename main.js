@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=13';
+import * as E from './engine.js?v=14';
 import * as A from './audio.js?v=10';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
@@ -14,10 +14,15 @@ function closeActions(restore=true){
  if($('squareMenu').open)$('squareMenu').close();
  if(restore&&origin)returnSquare(origin.x,origin.y);
 } // closeActions
+function buildInfo(u){
+ if(!u.build)return '';
+ const d=u.build;
+ return ' Weight '+d.weight+' of '+d.capacity+'. '+Math.round(d.weightRatio*100)+' percent capacity. Movement penalty '+d.weightPenalty+'. Maximum actions '+d.maxAP+'. Maximum movement '+d.maxMP+'. Equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join(', ')||'none')+'.';
+} // buildInfo
 function intelligence(u){
  const enemies=g.units.filter(v=>E.alive(v)&&v.team!==u.team);
  const visible=enemies.filter(v=>E.sight(u,v,g)).length;
- return u.name+', '+u.team+', armor '+u.hp+' of '+u.max+', movement '+u.mp+', actions '+u.ap+'. '+visible+' opposing mechs in sight. '+g.units.filter(v=>E.alive(v)&&v.id!==u.id).map(v=>v.team+' '+v.name+' at '+E.coord(v.x,v.y)+', armor '+v.hp+' of '+v.max+', movement '+v.mp+', actions '+v.ap+', '+(E.sight(u,v,g)?'in sight':'line of sight blocked')).join('; ')+'.';
+ return u.name+', '+u.team+', armor '+u.hp+' of '+u.max+', movement '+u.mp+', actions '+u.ap+'. '+visible+ ' opposing mechs in sight. '+buildInfo(u)+' '+g.units.filter(v=>E.alive(v)&&v.id!==u.id).map(v=>v.team+' '+v.name+' at '+E.coord(v.x,v.y)+', armor '+v.hp+' of '+v.max+', movement '+v.mp+', actions '+v.ap+', '+(E.sight(u,v,g)?'in sight':'line of sight blocked')).join('; ')+'.';
 } // intelligence
 function attackReason(a,b,w){
  return E.attackPreview(a,b,w,g).reasons.join('. ');
@@ -153,16 +158,16 @@ function render(){
  options($('target'),enemies.map(u=>[u.id,u.name]),targetId);targetId=$('target').value;
  const a=active(),b=target(),end=E.outcome(g);
  g.done=!!end;$('round').textContent=end||'Round '+g.round;
- $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.':'No surviving friendly units.';
+ $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+buildInfo(a):'No surviving friendly units.';
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
- for(const w of E.weapons){
+ for(const w of E.weaponsFor(a)){
   const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP'+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '));
-  btn.dataset.weapon=w.kind;
+  btn.dataset.weapon=w.id;
   btn.disabled=g.done||!a||!b||!E.canFire(a,b,w,g);
   btn.onclick=()=>{
    fireAt(a,b,w);
-   const next=[...$('weapons').querySelectorAll('button')].find(el=>el.dataset.weapon===w.kind&&!el.disabled);
+   const next=[...$('weapons').querySelectorAll('button')].find(el=>el.dataset.weapon===w.id&&!el.disabled);
    if(next)next.focus();else $('fireResult').focus();
   }; // fire handler
   buttons.append(btn);
