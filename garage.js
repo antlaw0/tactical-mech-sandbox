@@ -1,5 +1,5 @@
-import * as E from './engine.js?v=17';
-import * as P from './equipment.js?v=16';
+import * as E from './engine.js?v=18';
+import * as P from './equipment.js?v=18';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -37,7 +37,8 @@ function partText(p){
  const details=[p.name,'Armor '+p.armor,'weight '+p.weight];
  if(p.apMod)details.push('AP modifier '+(p.apMod>0?'+':'')+p.apMod);
  if(p.movement!==undefined)details.push('base MP '+p.movement,'capacity '+p.capacity);
- if(p.energy!==undefined)details.push('Energy '+p.energy,'regeneration '+p.regen);
+ if(p.energy!==undefined)details.push('Energy capacity +'+p.energy);
+ if(p.regen!==undefined)details.push('Energy regeneration +'+p.regen);
  if(p.storage)details.push('reserve storage +'+p.storage);
  if(p.accuracy&&!p.weapon)details.push('accuracy +'+Math.round(p.accuracy*100)+' percentage points');
  if(p.evasion)details.push('evasion +'+Math.round(p.evasion*100)+' percentage points');
@@ -47,6 +48,7 @@ function partText(p){
   if(p.ammoType)details.push(p.ammoType+' ammo '+p.ammoCost+' per attack','magazine '+p.magazine,'reload AP '+p.reloadAP);
   if(p.energyCost)details.push('Energy cost '+p.energyCost);
   if(p.blastRadius)details.push('blast radius '+p.blastRadius);
+  if(p.penetration)details.push('ignores '+Math.round(p.penetration*100)+' percent of damage resistance');
  } // weapon
  return details.join(', ');
 } // partText
@@ -70,7 +72,7 @@ export function inspectLoadout(id,loadout){
  return {...d,weight,ammoWeight:Math.round(ammoWeight*100)/100,usedStorage:storage,maxMP:m.movement,weightRatio:m.ratio,weightPenalty:m.penalty,errors,valid:!errors.length}; // preview
 } // inspectLoadout
 function summary(d){
- return 'Armor '+d.armor+'. AP '+d.maxAP+'. MP '+d.maxMP+'. RP '+d.maxRP+'. Energy '+d.energy+', regeneration '+d.regen+'. Loaded weight '+d.weight+' of '+d.capacity+' ('+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity')+'). Ammo weight '+d.ammoWeight+'. Movement penalty '+d.weightPenalty+'. Reserve storage '+d.usedStorage+' of '+d.storage+'. Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points. Evasion '+Math.round(d.evasion*100)+' percentage points. '+(d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')+'.');
+ return 'Armor '+d.armor+'. AP '+d.maxAP+'. MP '+d.maxMP+'. RP '+d.maxRP+'. Energy '+d.energy+', regeneration '+d.regen+'. Loaded weight '+d.weight+' of '+d.capacity+' ('+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity')+'). Ammo weight '+d.ammoWeight+'. Movement penalty '+d.weightPenalty+'. Reserve storage '+d.usedStorage+' of '+d.storage+'. Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points. Evasion '+Math.round(d.evasion*100)+' percentage points. Resistances: '+(Object.entries(d.resistances).map(([type,n])=>type+' '+Math.round(Math.min(1,n)*100)+' percent').join(', ')||'none')+'. '+(d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')+'.');
 } // summary
 function option(select,value,label){
  const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);
