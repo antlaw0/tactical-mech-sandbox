@@ -4,7 +4,7 @@ export const requiredSlots=slots.slice(0,5);
 export const slotNames={head:'Head',core:'Core',arms:'Arms',mobility:'Mobility',reactor:'Reactor',leftHand:'Left hand',rightHand:'Right hand',leftShoulder:'Left shoulder',rightShoulder:'Right shoulder'};
 const hand=[['leftHand'],['rightHand']],shoulder=[['leftShoulder'],['rightShoulder']],bothShoulders=[['leftShoulder','rightShoulder']],bothHands=[['leftHand','rightHand']];
 const structural=(id,name,slot,armor,weight,extra={})=>({id,name,armor,weight,mounts:[[slot]],...extra}); // structural definition
-const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,weapon:true,...extra}); // weapon definition
+const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,weapon:true,targetTypes:['enemy','ground','terrain'],blastRadius:0,blastFalloff:.5,scatterRadius:0,...extra}); // weapon definition
 const utility=(id,name,mounts,armor,weight,extra={})=>({id,name,mounts,armor,weight,...extra}); // utility definition
 export const catalog=[
  structural('head-light','Scout head','head',5,3,{evasion:.03}),
@@ -30,9 +30,9 @@ export const catalog=[
  weapon('autocannon','Autocannon',hand,5,15,'kinetic','gun',1,4,22,3,{falloff:0.07,ammoType:'heavy',ammoCost:3,magazine:12,reloadAP:3}),
  weapon('laser','Laser',hand,3,8,'energy','laser',1,6,16,2,{falloff:0.05,energyCost:15}),
  weapon('sniper','Sniper rifle',bothHands,5,18,'kinetic','gun',3,9,32,4,{falloff:0.025,ammoType:'heavy',ammoCost:1,magazine:4,reloadAP:3}),
- weapon('missile','Missile launcher',shoulder,5,18,'explosive','missile',3,8,30,3,{falloff:0.04,ammoType:'missile',ammoCost:1,magazine:2,reloadAP:4}),
+ weapon('missile','Missile launcher',shoulder,5,18,'explosive','missile',3,8,30,3,{falloff:0.04,blastRadius:1,scatterRadius:1,ammoType:'missile',ammoCost:1,magazine:2,reloadAP:4}),
  weapon('rocket','Light rocket launcher',shoulder,3,10,'explosive','missile',2,6,17,2,{falloff:0.07,ammoType:'missile',ammoCost:1,magazine:3,reloadAP:3}),
- weapon('artillery','Heavy artillery',bothShoulders,10,40,'explosive','missile',4,10,55,6,{falloff:0.035,ammoType:'artillery',ammoCost:1,magazine:1,reloadAP:4}),
+ weapon('artillery','Heavy artillery',bothShoulders,10,40,'explosive','missile',4,10,55,6,{falloff:0.035,blastRadius:2,scatterRadius:1,ammoType:'artillery',ammoCost:1,magazine:1,reloadAP:4}),
  utility('armor-plate','Armor plating',shoulder,25,20),
  utility('ammo-rack','Ammunition rack',shoulder,5,8,{storage:25}),
  utility('ammo-rack-heavy','Expanded ammunition rack',bothShoulders,10,16,{storage:100}),
