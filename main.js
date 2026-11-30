@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=16';
+import * as E from './engine.js?v=16.1';
 import * as A from './audio.js?v=10';
 import * as G from './garage.js?v=16';
 const $=id=>document.getElementById(id);
@@ -194,6 +194,8 @@ function selectCursor(restoreFocus=true){
  render();report(u.team==='friendly'?'Commanding '+u.name:'Targeting '+u.name+'. '+$('targetInfo').textContent);if(restoreFocus===true)$('cursorPad').focus();
 } // selectCursor
 function render(){
+ $('threatResult').textContent='';
+ $('undoMove').disabled=g.done||!g.movementHistory?.length;
  const friends=g.units.filter(u=>u.team==='friendly'&&E.alive(u)), enemies=g.units.filter(u=>u.team==='enemy'&&E.alive(u));
  options($('unit'),friends.map(u=>[u.id,u.name]),unitId);unitId=$('unit').value;
  options($('target'),enemies.map(u=>[u.id,u.name]),targetId);targetId=$('target').value;
@@ -266,6 +268,19 @@ function render(){
 function finish(){
  const end=E.outcome(g);if(end&&!g.done){g.done=true;report(end,end.startsWith('Victory')?'victory':'defeat');} // end
 } // finish
+function assessCursor(){
+ if(!g||$('game').hidden)return;
+ const result=E.assessThreat(g,active(),cursor.x,cursor.y);
+ $('threatResult').textContent=result.message;
+ announceAction(result.message);
+} // assessCursor
+function undoLastMove(){
+ const result=E.undoMovement(g);
+ if(result.ok){
+  unitId=result.unit.id;cursor={x:result.unit.x,y:result.unit.y};render();returnSquare(cursor.x,cursor.y);
+ } // restore position and command
+ delay=0;report(result.message,result.ok?'select':'');
+} // undoLastMove
 function moveTo(x,y){
  delay=0;const a=active();if(!g.done&&a){const result=E.resolveAction(g,a,{type:'move',x,y});if(result.ok){report(result.message,result.sound);render();if(document.activeElement.disabled)$('unit').focus();}} // movement
 } // moveTo
@@ -273,7 +288,7 @@ function start(){
  let next;
  try{next=E.newGame(Date.now(),G.getLoadouts());}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;$('garage').hidden=true;cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
+ g=next;$('threatResult').textContent='';$('garage').hidden=true;cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=start;
@@ -331,6 +346,8 @@ $('cursorPad').addEventListener('keydown',event=>{
  if(d){event.preventDefault();setCursor(cursor.x+d[0],cursor.y+d[1]);}
  else if(event.key==='Enter'){event.preventDefault();activateSquare(cursor.x,cursor.y);}
  else if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&['f','e'].includes(event.key.toLowerCase())){event.preventDefault();cycleCombatant(event.key.toLowerCase()==='f'?'friendly':'enemy',event.shiftKey);}
+ else if(event.key.toLowerCase()==='d'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();assessCursor();} // danger assessment
+ else if(event.key.toLowerCase()==='u'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();undoLastMove();} // undo movement
  else if(event.key.toLowerCase()==='t'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(!g.done)openActions(cursor.x,cursor.y,false,true);} // target square
  else if(event.key.toLowerCase()==='l'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();const a=active();if(a&&!g.done)openActions(a.x,a.y,true);} // reload shortcut
  else if(event.key==='F1'){event.preventDefault();$('cursorSpeech').textContent=$('keyboardHelp').textContent;}
@@ -341,6 +358,8 @@ for(const btn of $('cursorDirections').querySelectorAll('button')){
  btn.onclick=()=>{const [dx,dy]=btn.dataset.cursorDir.split(',').map(Number);setCursor(cursor.x+dx,cursor.y+dy);}; // mobile navigation
 } // directional buttons
 $('targetingMode').onclick=()=>{if(!g.done){setTargetingMode(!targetingMode);$('cursorSpeech').textContent=targetingMode?'Targeting mode. Activate a square to choose a weapon.':'Movement mode.';}}; // mobile targeting
+$('assessThreat').onclick=assessCursor;
+$('undoMove').onclick=undoLastMove;
 $('cursorHome').onclick=()=>{const a=active();if(a)returnSquare(a.x,a.y);}; // jump home
 $('cursorTarget').onclick=()=>{const b=target();if(b)setCursor(b.x,b.y);}; // jump target
 $('cursorSelect').onclick=()=>selectCursor();
