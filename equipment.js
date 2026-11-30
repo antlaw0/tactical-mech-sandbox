@@ -6,6 +6,69 @@ const hand=[['leftHand'],['rightHand']],shoulder=[['leftShoulder'],['rightShould
 const structural=(id,name,slot,armor,weight,extra={})=>({id,name,armor,weight,mounts:[[slot]],...extra}); // structural definition
 const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,weapon:true,targetTypes:['enemy','ground','terrain'],blastRadius:0,blastFalloff:.5,scatterRadius:0,...extra}); // weapon definition
 const utility=(id,name,mounts,armor,weight,extra={})=>({id,name,mounts,armor,weight,...extra}); // utility definition
+const descriptions=Object.freeze({
+ "head-light": "Minimal weight and improved evasion, at the expense of Armor.",
+ "head-standard": "Balanced protection and weight without specialized bonuses.",
+ "head-tactical": "Extra AP and improved accuracy; sacrifices protection for action flexibility.",
+ "head-targeting": "Strong accuracy bonus for precision fire, with modest protection.",
+ "head-armored": "Heavy protection and kinetic resistance; adds weight without improving targeting.",
+ "core-light": "Light frame with extra AP; low Armor and limited reserve storage.",
+ "core-standard": "Balanced Armor, weight and ammunition storage for general-purpose builds.",
+ "core-heavy": "High Armor, kinetic resistance and large reserves; heavy and reduces AP.",
+ "core-balanced": "Storage-focused core with good weight efficiency, but less Armor than the standard core.",
+ "core-insulated": "Resists energy weapons; heavier and carries fewer reserves than the standard core.",
+ "core-blast": "Resists explosive damage with strong Armor, at increased weight.",
+ "arms-light": "Low weight for mobile builds, with limited Armor.",
+ "arms-standard": "General-purpose arms balancing protection and weight.",
+ "arms-precision": "Improves weapon accuracy; heavier and less protective than standard arms.",
+ "arms-heavy": "High Armor and kinetic resistance; substantial weight burden.",
+ "arms-stabilized": "Strong accuracy bonus for precision builds; heavier than precision arms.",
+ "mobility-light": "Fast, lightweight legs with limited carrying capacity and protection.",
+ "mobility-standard": "Balanced movement, carrying capacity and Armor.",
+ "mobility-heavy": "Supports heavy equipment with strong Armor; slower than standard legs.",
+ "mobility-treads": "Maximum carrying capacity and protection, but very slow movement.",
+ "mobility-hover": "Fastest chassis with improved evasion; limited load capacity and normal obstacle restrictions.",
+ "mobility-quad": "Combines good speed and carrying capacity, at substantial chassis weight.",
+ "reactor-light": "Lightweight power source with limited Energy capacity and regeneration.",
+ "reactor-standard": "Balanced Energy reserves, regeneration and weight.",
+ "reactor-output": "High regeneration for sustained energy attacks; heavier than standard reactors.",
+ "reactor-capacitor": "Huge Energy reserve for burst attacks; relatively slow regeneration and high weight.",
+ "reactor-efficient": "Strong regeneration for low weight, but modest Energy capacity.",
+ "reactor-industrial": "Large Energy reserve and exceptional regeneration; very heavy.",
+ "pistol": "Light, low-AP sidearm with economical ammunition use; low damage and short range.",
+ "machinegun": "Rapid close-range fire; consumes large quantities of light ammunition.",
+ "shotgun": "High close-range damage for modest AP; very short range and heavy ammunition consumption.",
+ "autocannon": "Hard-hitting general-purpose cannon; short range and costly reloads.",
+ "laser": "Versatile medium-range energy weapon; needs reactor power instead of ammunition.",
+ "sniper": "Powerful long-range precision weapon; occupies both hands and cannot engage nearby targets.",
+ "missile": "Long-range explosive splash damage; small magazine and expensive reloads.",
+ "rocket": "Light shoulder weapon with modest AP cost; direct hits only, no splash damage.",
+ "artillery": "Devastating wide-area explosive attack; heavy, slow to reload and occupies both shoulders.",
+ "assault-rifle": "Flexible short-to-medium-range fire; consumes three light rounds per attack.",
+ "heavy-rifle": "Strong medium-range ballistic damage; cannot engage adjacent enemies.",
+ "rotary-cannon": "Powerful sustained ballistic fire; heavy, occupies both hands and burns through ammunition.",
+ "railgun": "Long-range armor-piercing fire; high AP cost, heavy mount and poor close-range flexibility.",
+ "pulse-laser": "Efficient low-AP close-range energy attacks; low damage per shot.",
+ "heavy-laser": "Powerful long-range energy damage; occupies both hands and consumes substantial Energy.",
+ "plasma-cannon": "Energy-powered splash damage; heavy, power-hungry and occupies both hands.",
+ "grenade-launcher": "Compact explosive splash weapon; short range and bulky artillery ammunition.",
+ "guided-missile": "Accurate missiles navigate around obstacles; heavier and less damaging than standard missiles.",
+ "siege-cannon": "High-damage armor-piercing cannon; heavy, expensive to fire and occupies both shoulders.",
+ "armor-plate": "Substantial permanent Armor bonus; heavy and consumes a shoulder slot.",
+ "ammo-rack": "Extra reserve ammunition storage; adds weight and occupies a shoulder.",
+ "ammo-rack-heavy": "Massive reserve storage; occupies both shoulders and adds weight.",
+ "processor": "Extra AP every turn; uses a shoulder that could carry a weapon or protection.",
+ "light-armor-plate": "Modest Armor boost with low weight; less protection than standard plating.",
+ "ceramic-plate": "Additional Armor and energy resistance; heavier than light plating.",
+ "blast-plate": "Additional Armor and explosive resistance; substantial weight.",
+ "targeting-module": "Improves weapon accuracy without replacing structural parts; occupies a shoulder.",
+ "capacitor-module": "Expands maximum Energy without increasing regeneration; adds weight.",
+ "power-module": "Improves Energy regeneration without increasing maximum Energy; adds weight.",
+ "evasion-module": "Reduces enemy hit probability; occupies a shoulder and provides little Armor.",
+ "repair-module": "Repairs yourself or an adjacent ally; limited charges, AP and Energy cost.",
+ "shield-generator": "Temporary self-protection against damage; limited charges and Energy cost.",
+ "emergency-capacitor": "Restores Energy on demand; limited charges and costs AP."
+}); // tactical part descriptions
 export const catalog=[
  structural('head-light','Scout head','head',5,3,{evasion:.03}),
  structural('head-standard','Standard head','head',10,6),
@@ -69,7 +132,7 @@ export const catalog=[
  utility('repair-module','Repair module',hand,5,12,{ability:{effect:'repair',target:'ally',range:1,ap:3,energy:15,amount:20,uses:2}}),
  utility('shield-generator','Shield generator',shoulder,5,15,{ability:{effect:'shield',target:'self',range:0,ap:2,energy:20,amount:25,uses:3}}),
  utility('emergency-capacitor','Emergency capacitor',shoulder,3,9,{ability:{effect:'recharge',target:'self',range:0,ap:2,energy:0,amount:30,uses:2}})
-].map(p=>Object.freeze({...p,mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{}),ability:p.ability?Object.freeze(p.ability):undefined})); // catalog
+].map(p=>Object.freeze({...p,description:descriptions[p.id],mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{}),ability:p.ability?Object.freeze(p.ability):undefined})); // catalog
 export const partById=id=>catalog.find(p=>p.id===id);
 export function makeInstance(definitionId,mountedSlots,instanceId){
  return {instanceId,definitionId,slots:[...mountedSlots]}; // instance
