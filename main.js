@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=14.1';
+import * as E from './engine.js?v=15';
 import * as A from './audio.js?v=10';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
@@ -14,10 +14,24 @@ function closeActions(restore=true){
  if($('squareMenu').open)$('squareMenu').close();
  if(restore&&origin)returnSquare(origin.x,origin.y);
 } // closeActions
+function weaponResources(u,w){
+ if(w.ammoType)return ' Ammo cost '+w.ammoCost+', '+u.magazines[w.id]+' of '+w.magazine+' loaded, '+u.reserves[w.ammoType]+' '+w.ammoType+' reserve.';
+ if(w.energyCost)return ' Energy cost '+w.energyCost+', '+u.energy+' remaining.';
+ return '';
+} // weaponResources
+function resourceInfo(u){
+ if(!u?.build)return '';
+ return ' Energy '+u.energy+' of '+u.maxEnergy+', regenerates '+u.energyRegen+' per turn. Reserve storage '+E.reserveStorage(u)+' of '+u.build.storage+'. '+Object.entries(u.reserves).map(([type,n])=>type+' reserve '+n).join(', ')+'.';
+} // resourceInfo
+function reloadAt(a,w){
+ delay=0;const result=E.resolveAction(g,a,{type:'reload',weapon:w});
+ if(!result.ok){report(result.reasons.join('. '));return;} // rejected
+ render();report(result.message,result.sound);
+} // reloadAt
 function buildInfo(u){
  if(!u.build)return '';
  const d=u.build;
- return ' Weight '+d.weight+' of '+d.capacity+'. '+Math.round(d.weightRatio*100)+' percent capacity. Movement penalty '+d.weightPenalty+'. Maximum actions '+d.maxAP+'. Maximum movement '+d.maxMP+'. Equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join(', ')||'none')+'.';
+ return ' Weight '+d.weight+' of '+d.capacity+'. '+Math.round(d.weightRatio*100)+' percent capacity. Movement penalty '+d.weightPenalty+'. Maximum actions '+d.maxAP+'. Maximum movement '+d.maxMP+'. Equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join(', ')||'none')+'.'+resourceInfo(u)+' '+E.weaponsFor(u).map(w=>w.name+weaponResources(u,w)).join('; ')+'.';
 } // buildInfo
 function intelligence(u){
  const enemies=g.units.filter(v=>E.alive(v)&&v.team!==u.team);
@@ -34,10 +48,11 @@ function fireAt(a,b,w){
  const feedback=result.message+(g.done?' '+E.outcome(g):'');
  $('fireResult').textContent=feedback;announceAction(feedback);
 } // fireAt
-function openActions(x,y){
+function openActions(x,y,reloadsOnly=false){
  if(g.done)return;
  const u=g.units.find(v=>E.alive(v)&&v.x===x&&v.y===y),a=active();
- menuOrigin={x,y};
+ menuOrigin={x:cursor.x,y:cursor.y};
+ const origin=menuOrigin;
  const dialog=$('squareMenu'),list=$('squareActions');
  $('squareMenuTitle').textContent=E.coord(x,y)+' actions'+(u?' for '+u.name:'');
  list.replaceChildren();
@@ -49,23 +64,34 @@ function openActions(x,y){
    if(reason){$('menuFeedback').textContent=reason;return;} // unavailable
    if(!keep)closeActions(false);
    run();
-   if(!keep)returnSquare(x,y);
+   if(!keep)returnSquare(origin.x,origin.y);
   }; // action
   list.append(button);
  } // add
- if(u&&u.team==='enemy'){
+ function addReloads(unit){
+  for(const w of E.weaponsFor(unit).filter(w=>w.ammoType)){
+   const p=E.reloadPreview(unit,w,g);
+   add('Reload '+w.name+'. '+p.cost+' action points. '+p.loaded+' of '+w.magazine+' loaded. '+p.reserve+' '+w.ammoType+' reserve',p.reasons.join('. '),()=>reloadAt(unit,w));
+  } // reload options
+ } // addReloads
+ if(reloadsOnly&&a){
+  $('squareMenuTitle').textContent='Reload weapons for '+a.name;
+  addReloads(a);
+  if(!E.weaponsFor(a).some(w=>w.ammoType))add('No reloadable weapons','Energy weapons do not need ammunition',()=>{});
+ }else if(u&&u.team==='enemy'){
   targetId=u.id;render();
   for(const w of E.weaponsFor(a)){
    const p=E.attackPreview(a,u,w,g);
-   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type,attackReason(a,u,w),()=>fireAt(a,u,w));
+   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type+weaponResources(a,w),attackReason(a,u,w),()=>fireAt(a,u,w));
   } // weapons
   add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
  }else if(u){
   add('Command '+u.name,'',()=>{unitId=u.id;render();report('Commanding '+u.name);});
+  if(u.id===a?.id)addReloads(u);
   add('Inspect unit and detected mechs','',()=>{$('menuFeedback').textContent=intelligence(u);},true);
  } // entity actions
- add('End friendly round','',()=>{$('end').click();});
- const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel and return to '+E.coord(x,y);cancel.onclick=()=>closeActions();list.append(cancel);
+ if(!reloadsOnly)add('End friendly round','',()=>{$('end').click();});
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel and return to '+E.coord(origin.x,origin.y);cancel.onclick=()=>closeActions();list.append(cancel);
  $('menuFeedback').textContent='';
  dialog.showModal();
  const rect=squareAt(x,y).getBoundingClientRect();
@@ -116,11 +142,11 @@ function relative(a,b){
  return [dy?Math.abs(dy)+' '+(dy<0?'north':'south'):'',dx?Math.abs(dx)+' '+(dx<0?'west':'east'):''].filter(Boolean).join(', ')||'same square';
 } // relative
 function losText(a,b){
- const blockers=E.sightBlockers(a,b,g);
- return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
+ const {blockers,corners}=E.sightDetails(a,b,g);
+ return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):corners.length?'Partial corner cover from '+corners.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
 } // losText
 function describe(a,b){
- return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+losText(a,b)+', '+(E.cover(b,a)?'directional cover':'open to attacker');
+ return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+losText(a,b)+', '+(E.partialCover(a,b,g)?'partial cover':'open to attacker');
 } // describe
 function cursorUnit(){
  return g.units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
@@ -162,7 +188,7 @@ function render(){
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
  for(const w of E.weaponsFor(a)){
-  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP'+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '));
+  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP'+weaponResources(a,w)+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '));
   btn.dataset.weapon=w.id;
   btn.disabled=g.done||!a||!b||!E.canFire(a,b,w,g);
   btn.onclick=()=>{
@@ -266,7 +292,7 @@ function cycleCombatant(team,backward=false){
  if(team==='friendly')unitId=next.id;else targetId=next.id;
  cursor={x:next.x,y:next.y};render();A.play('select');
  const a=active(),details=squareAt(next.x,next.y)?.getAttribute('aria-label')||next.name;
- const availability=team==='enemy'&&a&&!g.done?E.weaponsFor(a).filter(w=>E.canFire(a,next,w,g)).map(w=>w.name+', '+Math.round(E.attackPreview(a,next,w,g).chance*100)+' percent accuracy'):[];
+ const availability=team==='enemy'&&a&&!g.done?E.weaponsFor(a).filter(w=>E.canFire(a,next,w,g)).map(w=>w.name+', '+Math.round(E.attackPreview(a,next,w,g).chance*100)+' percent accuracy'+weaponResources(a,w)):[];
  const suffix=team==='enemy'?(availability.length?' Available weapons: '+availability.join(', ')+'.':' No weapons currently available. '+(a?losText(a,next):'')):'';
  $('cursorSpeech').textContent=(team==='friendly'?'Commanding ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant
@@ -277,6 +303,7 @@ $('cursorPad').addEventListener('keydown',event=>{
  if(d){event.preventDefault();setCursor(cursor.x+d[0],cursor.y+d[1]);}
  else if(event.key==='Enter'){event.preventDefault();activateSquare(cursor.x,cursor.y);}
  else if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&['f','e'].includes(event.key.toLowerCase())){event.preventDefault();cycleCombatant(event.key.toLowerCase()==='f'?'friendly':'enemy',event.shiftKey);}
+ else if(event.key.toLowerCase()==='l'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();const a=active();if(a&&!g.done)openActions(a.x,a.y,true);} // reload shortcut
  else if(event.key==='F1'){event.preventDefault();$('cursorSpeech').textContent=$('keyboardHelp').textContent;}
  else if(event.key.toLowerCase()==='r'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();announceAction(lastAction||'No action result yet.');}
  else if(event.key==='Home'){event.preventDefault();const a=active();if(a)setCursor(a.x,a.y);} // return to active
