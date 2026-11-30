@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.14.
+Audio-first, accessible turn-based tactical combat. Prototype 0.14.1.
 
 ## Combat foundation
 
@@ -32,3 +32,7 @@ Combat resources, magazine instances, reloads, ammunition weight/storage, improv
 - Reactor capacity, regeneration and ammo storage are derived metadata until 0.15.
 - Atlas, Viper, Reaper, Titan and Wraith use distinct builds. Weapon instances have slot-qualified names and IDs.
 - Existing LOS remains in place until the next combat-resource update.
+
+## Range accuracy (0.14.1)
+
+Weapon-specific falloff is subtracted from base accuracy for each Manhattan-distance square beyond minimum legal range. Cover, accuracy and evasion modifiers still apply. Final chance is clamped to 5–98 percent. Maximum and minimum range remain hard limits. AI and UI use the same preview. Values are provisional.
