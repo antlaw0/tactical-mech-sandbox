@@ -364,7 +364,7 @@ const shieldGun=E.weaponsFor(shieldEnemy).find(w=>w.definitionId==='pistol');
 const shieldHP=utilActor.hp;
 assert.equal(E.resolveAction(utilGame,shieldEnemy,{type:'attack',weapon:shieldGun,target:utilActor},()=>0).ok,true);
 assert.equal(utilActor.hp,shieldHP);
-assert.equal(utilActor.shield,19);
+assert.equal(utilActor.shield,18);
 assert.equal(E.utilityPreview(utilGame,utilActor,shieldEnemy,repair).available,false);
 utilActor.hp-=20;
 E.resetUnit(utilActor);
@@ -372,3 +372,6 @@ assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:repair,t
 assert.equal(utilActor.utilityUses.repair,0);
 assert.equal(E.utilityPreview(utilGame,utilActor,utilActor,repair).available,false);
 console.log('Utility absorption and finite uses tests passed.');
+
+for(const part of P.catalog){assert.ok(typeof part.description==='string'&&part.description.trim().length>0&&part.description.length<=180);} // description coverage
+console.log('Catalog descriptions tests passed.');
