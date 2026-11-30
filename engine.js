@@ -18,7 +18,7 @@ export function seededRandom(seed){
 } // seededRandom
 export function createUnit(spec){
  const maxMP=spec.maxMP??4,maxAP=spec.maxAP??2;
- return {aim:0,braced:false,accuracy:0,evasion:0,resistances:{},weaponIds:weapons.map(w=>w.id),profile:'assault',controller:spec.team==='friendly'?'player':'ai',maxMP,maxAP,mp:maxMP,ap:maxAP,...spec}; // unit
+ return {aim:0,braced:false,overwatch:null,accuracy:0,evasion:0,resistances:{},weaponIds:weapons.map(w=>w.id),profile:'assault',controller:spec.team==='friendly'?'player':'ai',maxMP,maxAP,mp:maxMP,ap:maxAP,...spec}; // unit
 } // createUnit
 export function weaponsFor(u){
  return u?(u.equippedWeapons??weapons.filter(w=>!u.weaponIds||u.weaponIds.includes(w.id))):[];
@@ -84,7 +84,7 @@ export function reachable(g,u){
   for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
    const x=p.x+dx,y=p.y+dy,k=key(x,y);
    if(seen.has(k)||blocked(g,x,y))continue;
-   seen.add(k);q.push({x,y,cost:p.cost+1}); // destination
+   seen.add(k);q.push({x,y,cost:p.cost+1,path:[...(p.path??[]),{x,y}]}); // destination
   } // directions
  } // queue
  return q.slice(1);
@@ -145,11 +145,30 @@ export function scatterOptions(a,b,w,g){
  for(let y=Math.max(0,b.y-radius);y<=Math.min(heightOf(g)-1,b.y+radius);y++){
   for(let x=Math.max(0,b.x-radius);x<=Math.min(widthOf(g)-1,b.x+radius);x++){
    const p={x,y};
-   if(distance(p,b)>0&&distance(p,b)<=radius&&sight(a,p,g))options.push(p);
+   if(distance(p,b)>0&&distance(p,b)<=radius&&(sight(a,p,g)||(w.definitionId==='guided-missile'&&guidedPath(a,p,w,g))))options.push(p);
   } // columns
  } // rows
  return options;
 } // scatterOptions
+// A guided projectile may take a cardinal route with at most two turns.
+export function guidedPath(a,b,w,g){
+ const queue=[{x:a.x,y:a.y,dir:-1,turns:0,path:[]}],seen=new Set();
+ for(let i=0;i<queue.length;i++){
+  const p=queue[i];
+  if(p.x===b.x&&p.y===b.y&&p.path.length>=w.min)return p.path;
+  if(p.path.length>=w.max)continue;
+  for(const [dir,[dx,dy]] of [[0,[0,-1]],[1,[1,0]],[2,[0,1]],[3,[-1,0]]]){
+   const x=p.x+dx,y=p.y+dy,turns=p.turns+(p.dir!==-1&&p.dir!==dir?1:0);
+   if(turns>2||!inBounds(g,x,y)||x===a.x&&y===a.y||p.path.some(v=>v.x===x&&v.y===y))continue;
+   const end=x===b.x&&y===b.y;
+   if(!end&&(coverType(x,y,g)!=='open'||g?.units.some(u=>alive(u)&&u.x===x&&u.y===y)))continue;
+   const k=[x,y,dir,turns,p.path.length+1].join(',');
+   if(seen.has(k))continue;seen.add(k);
+   queue.push({x,y,dir,turns,path:[...p.path,{x,y}]}); // route
+  } // directions
+ } // search
+ return null;
+} // guidedPath
 export function attackPreview(a,b,w,g){
  const reasons=[],equipped=weaponsFor(a).find(v=>v.id===w.id);w=equipped??w;const cost=w.apCost??1;
  if(!a||!b||!alive(a)||(!b.square&&!alive(b))||g?.done||!inBounds(g,b.x,b.y))return {available:false,reasons:['Combatant unavailable'],cost,chance:0,damage:0}; // invalid
@@ -160,7 +179,12 @@ export function attackPreview(a,b,w,g){
  const energyCost=w.energyCost??0,ammoCost=w.ammoCost??0,loaded=a.magazines?.[w.id]??0;
  if(energyCost>(a.energy??0))reasons.push('Requires '+energyCost+' Energy; '+(a.energy??0)+' remaining');
  if(ammoCost>loaded)reasons.push('Requires '+ammoCost+' loaded '+w.ammoType+' ammo; '+loaded+' remaining');
- const range=distance(a,b),line=sightDetails(a,b,g),blockers=line.blockers;
+ const directRange=distance(a,b);let range=directRange,line=sightDetails(a,b,g),guidedRoute=null;
+ if(w.definitionId==='guided-missile'&&directRange>=w.min&&(line.blockers.length||line.low.length)){
+  guidedRoute=guidedPath(a,b,w,g);
+  if(guidedRoute){range=guidedRoute.length;line={blockers:[],low:[]};} // navigable route
+ } // guided flight
+ const blockers=line.blockers;
  if(range<w.min)reasons.push('Too close: range '+range+', minimum '+w.min);
  if(range>w.max)reasons.push('Out of range: range '+range+', maximum '+w.max);
  if(blockers.length)reasons.push('Line of sight blocked by '+blockers.map(p=>p.type+' at '+coord(p.x,p.y)).join('; '));
@@ -170,7 +194,7 @@ export function attackPreview(a,b,w,g){
  const chance=baseChance*Math.pow(.5,line.low.length);
  const damage=damageAgainst(w,b);
  const blast=w.blastRadius?blastPreview(a,b,w,g):[];
- return {available:reasons.length===0,reasons,cost,chance,baseChance,damage,covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast}; // preview
+ return {available:reasons.length===0,reasons,cost,chance,baseChance,damage,covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute}; // preview
 } // attackPreview
 export function canFire(a,b,w,g){
  return attackPreview(a,b,w,g).available;
@@ -196,7 +220,43 @@ export function tacticalPreview(g,u,type){
  } // availability
  return {available:!reasons.length,cost,reasons}; // preview
 } // tacticalPreview
+export function overwatchPreview(g,u,w){
+ const weapon=weaponsFor(u).find(v=>v.id===w?.id),reasons=[];
+ if(!u||!alive(u)||g?.done||!weapon)return {available:false,cost:0,reasons:['Combatant or weapon unavailable']}; // invalid
+ if(u.overwatch)reasons.push('Already on overwatch');
+ if((u.rp??0)<1)reasons.push('Requires one reaction point');
+ if(u.ap<weapon.apCost)reasons.push('Requires '+weapon.apCost+' AP');
+ if((weapon.energyCost??0)>(u.energy??0))reasons.push('Insufficient Energy');
+ if((weapon.ammoCost??0)>(u.magazines?.[weapon.id]??0))reasons.push('Insufficient loaded ammunition');
+ return {available:!reasons.length,cost:weapon.apCost,reasons}; // preview
+} // overwatchPreview
+function reactionPreview(g,u,target){
+ const w=weaponsFor(u).find(w=>w.id===u.overwatch);
+ if(!w||!alive(u)||u.rp<1)return null;
+ const shooter={...u,ap:w.apCost,aim:0,accuracy:(u.accuracy??0)-.15}; // reserved AP, reaction penalty
+ const p=attackPreview(shooter,target,w,g);
+ return p.available?{weapon:w,preview:p}:null;
+} // reactionPreview
+export function movementThreat(g,u,x,y){
+ const p=reachable(g,u).find(v=>v.x===x&&v.y===y);
+ if(!p)return [];
+ const threats=[];
+ for(const enemy of g.units.filter(v=>alive(v)&&v.team!==u.team&&v.overwatch)){
+  for(const step of p.path){
+   const target={...u,...step,braced:false,aim:0},sim={...g,units:g.units.map(v=>v===u?target:v)};
+   const reaction=reactionPreview(sim,enemy,target);
+   if(reaction){threats.push({enemy:enemy.name,weapon:reaction.weapon.name,position:coord(step.x,step.y),chance:reaction.preview.chance,damage:reaction.preview.damage});break;} // first trigger
+  } // path
+ } // enemies
+ return threats;
+} // movementThreat
 function resolveActionCore(g,a,action,random=g?.random??Math.random){
+ if(action.type==='overwatch'){
+  const p=overwatchPreview(g,a,action.weapon);
+  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
+  g.movementHistory=[];a.ap-=p.cost;a.overwatch=action.weapon.id;a.aim=0;
+  return {ok:true,type:'overwatch',sound:'select',message:a.name+' reserves '+action.weapon.name+' for overwatch. '+a.ap+' AP remaining.'}; // reservation
+ } // overwatch
  if(action.type==='aim'||action.type==='brace'){
   const p=tacticalPreview(g,a,action.type);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
@@ -215,15 +275,32 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='move'){
   const p=g&&!g.done&&alive(a)&&reachable(g,a).find(p=>p.x===action.x&&p.y===action.y);
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
-  if(a.team==='friendly'){(g.movementHistory??=[]).push({id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,braced:a.braced,toX:p.x,toY:p.y});} // reversible movement
-  a.x=p.x;a.y=p.y;a.mp-=p.cost;a.aim=0;a.braced=false;
-  return {ok:true,type:'move',sound:'move',cost:p.cost,message:a.name+' moves to '+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
+  if(a.team==='friendly'){(g.movementHistory??=[]).push({id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,braced:a.braced,overwatch:a.overwatch,toX:p.x,toY:p.y});} // reversible movement
+  a.aim=0;a.braced=false;a.overwatch=null;
+  const reactions=[];let cost=0;
+  for(const step of p.path){
+   a.x=step.x;a.y=step.y;a.mp--;cost++;
+   for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
+    if(!alive(a)||!alive(enemy))break;
+    const reaction=reactionPreview(g,enemy,a);
+    if(!reaction)continue;
+    const w=reaction.weapon;enemy.overwatch=null;enemy.rp--;
+    const ap=enemy.ap,accuracy=enemy.accuracy;
+    enemy.ap=w.apCost;enemy.accuracy=(accuracy??0)-.15;enemy.aim=0;
+    const result=resolveAction(g,enemy,{type:'attack',target:a,weapon:w,reaction:true},random);
+    enemy.ap=ap;enemy.accuracy=accuracy;
+    if(result.ok)reactions.push({...result,message:'Overwatch: '+result.message}); // reaction
+    g.movementHistory=[];
+   } // watchers
+   if(!alive(a)||outcome(g))break;
+  } // path steps
+  return {ok:true,type:'move',sound:'move',cost,reactions,path:p.path.slice(0,cost),message:a.name+(alive(a)?' moves to ':' destroyed at ')+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
  } // move
  if(action.type!=='attack')return {ok:false,reasons:['Unknown action']}; // unsupported
  const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon,p=attackPreview(a,b,w,g);
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
  if(g)g.movementHistory=[];
- a.ap-=p.cost;a.aim=0;a.braced=false;
+ a.ap-=p.cost;a.aim=0;a.braced=false;a.overwatch=null;
  if(p.energyCost)a.energy-=p.energyCost;
  if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
  const roll=random(),hit=roll<p.chance;
@@ -250,18 +327,18 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   if(!b.square)b.hp-=damage;
   details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
  } // direct attack
- const message=a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty}; // result
+ const message=a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
+ return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute}; // result
 } // resolveAction
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
  const observing=typeof g?.onAction==='function';
- const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
+ const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
  const result=resolveActionCore(g,a,action,random);
  if(observing){
- const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
+ const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
  const relevant=new Set(before.filter((v,i)=>v.id===a?.id||v.id===action.target?.id||JSON.stringify(v)!==JSON.stringify(after[i])).map(v=>v.id)); // actor, target and changed units
- g.onAction({round:g.round,actor:a?.id,type:action.type,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
+ g.onAction({round:g.round,actor:a?.id,type:action.type,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,path:result.path,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
  } // observing
  return result;
 } // resolveAction
@@ -359,7 +436,7 @@ export function retreatPlan(g,u){
 } // retreatPlan
 export function resetUnit(u){
  if(u.maxEnergy!==undefined)u.energy=Math.min(u.maxEnergy,u.energy+u.energyRegen);
- u.aim=0;u.braced=false;u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
+ u.aim=0;u.braced=false;u.overwatch=null;u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
 } // resetUnit
 // Aim only with surplus AP that cannot buy another shot of the chosen weapon.
 export function aimCount(g,u,plan){
@@ -379,6 +456,13 @@ export function shouldBrace(g,u){
  if(!tacticalPreview(g,u,'brace').available||outcome(g))return false;
  return g.units.some(v=>alive(v)&&v.team!==u.team&&weaponsFor(v).some(w=>distance(v,u)<=w.max+v.maxMP)); // nearby threat
 } // shouldBrace
+export function reportMove(result,report){
+ if(result.ok){report(result.message,result.sound);for(const reaction of result.reactions??[])report(reaction.message,reaction.sound);} // move and reactions
+} // reportMove
+export function overwatchChoice(g,u){
+ if(!alive(u)||outcome(g))return null;
+ return weaponsFor(u).filter(w=>overwatchPreview(g,u,w).available&&g.units.some(v=>alive(v)&&v.team!==u.team&&distance(v,u)<=w.max+v.maxMP)).sort((a,b)=>b.damage-a.damage)[0]??null;
+} // overwatchChoice
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
  g.movementHistory=[];
@@ -389,7 +473,8 @@ export function enemyRound(g,report){
   while(alive(e)&&e.ap>0&&!outcome(g)){
    const plan=choosePlan(g,e);
    if(!plan)break;
-   if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});if(result.ok)report(result.message,result.sound);} // move
+   if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});reportMove(result,report);} // move
+   if(!alive(e)||outcome(g))break;
    if(plan.reload){const result=resolveAction(g,e,{type:'reload',weapon:plan.reload});if(!result.ok)break;report(result.message,result.sound);continue;} // reload
    if(!plan.weapon){report(e.name+' holds fire.','');break;} // no shot
    for(let i=aimCount(g,e,plan);i>0;i--){const aim=resolveAction(g,e,{type:'aim'});if(aim.ok)report(aim.message,aim.sound);} // aim before firing
@@ -400,8 +485,10 @@ export function enemyRound(g,report){
   const retreat=retreatPlan(g,e);
   if(retreat){
    const result=resolveAction(g,e,{type:'move',x:retreat.x,y:retreat.y}); // reposition
-   if(result.ok)report(result.message,result.sound);
+   reportMove(result,report);
   } // retreat
+  const watch=overwatchChoice(g,e);
+  if(watch){const result=resolveAction(g,e,{type:'overwatch',weapon:watch});if(result.ok)report(result.message,result.sound);} // reserve shot
   if(shouldBrace(g,e)){const result=resolveAction(g,e,{type:'brace'});if(result.ok)report(result.message,result.sound);} // brace after movement
   e.aim=0;
  } // enemy loop
@@ -417,7 +504,7 @@ export function undoMovement(g){
  const u=g.units.find(v=>v.id===step.id&&alive(v));
  if(!u||u.x!==step.toX||u.y!==step.toY||blocked(g,step.x,step.y))return {ok:false,message:'Previous position is no longer available.'}; // stale
  g.movementHistory.pop();
- u.x=step.x;u.y=step.y;u.mp=step.mp;u.aim=step.aim??0;u.braced=step.braced??false;
+ u.x=step.x;u.y=step.y;u.mp=step.mp;u.aim=step.aim??0;u.braced=step.braced??false;u.overwatch=step.overwatch??null;
  if(typeof g.onAction==='function')g.onAction({round:g.round,actor:u.id,type:'undo',destination:{x:u.x,y:u.y},restoredMP:u.mp}); // diagnostic undo
  return {ok:true,unit:u,message:u.name+' movement undone. Returned to '+coord(u.x,u.y)+'. '+u.mp+' movement points remaining.'}; // result
 } // undoMovement
