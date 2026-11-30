@@ -94,3 +94,10 @@ Run `node --experimental-default-type=module simulate.mjs 100 scrap-yard 1` with
 ## Battle diagnostics (0.18.1)
 
 Copy battle report exports compact JSON containing scenario, seed, deployed equipment and initial/final stats, chronological full messages, action probabilities, rolls, impact, and before/after resources for actors, targets and changed units. Show battle report provides a manual copy fallback. The visible log is abbreviated; spoken action feedback retains detail. Reports are session-only and replaced on restart. No personal data or localStorage library is exported. Aim, brace and overwatch are not implemented yet.
+
+## Reaction reliability (0.20.1)
+
+- Reserved reaction attacks no longer temporarily mutate AP or accuracy. RP and ammunition are consumed only on a legal reaction; diagnostic snapshots record actual resources.
+- Headless simulator uses action observer for direct and reaction damage attribution, validates RP and total armor loss, supports per-team `overwatch` toggles, and reports reservations, reaction attacks, hits, damage and guided attacks.
+- 160 seeded battles across eight scenarios completed without timeout or damage-accounting discrepancies. Overwatch was exercised in mirror duels; broader tactical AI improvements remain future work.
+- Regression tests cover lethal movement interruption, undo lockout, RP/AP accounting, guided routing and enclosed targets.
