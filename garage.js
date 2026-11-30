@@ -1,10 +1,11 @@
-import * as E from './engine.js?v=16';
+import * as E from './engine.js?v=17';
 import * as P from './equipment.js?v=16';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
 const clone=value=>JSON.parse(JSON.stringify(value));
 const defaults=()=>Object.fromEntries(ids.map(id=>[id,E.defaultLoadout(id)]));
+let deployedIds=['atlas','viper'];
 let state={version:1,current:defaults(),saved:[]},selected='atlas',slot='head',storageNotice='';
 function validateShape(loadout){
  if(!loadout||!Array.isArray(loadout.items)||!loadout.reserves||typeof loadout.reserves!=='object'||!loadout.magazines||typeof loadout.magazines!=='object')throw new Error('Invalid loadout');
@@ -128,9 +129,12 @@ function renderAmmo(){
  for(const [type,info] of Object.entries(E.ammoTypes))field('reserve-'+type,type+' reserve ammunition (storage '+info.storage+' per unit)',current().reserves[type]??0,undefined,n=>{current().reserves[type]=n;}); // reserve
  for(const w of P.deriveBuild(current().items).weapons.filter(w=>w.ammoType))field('mag-'+w.id,w.name+' starting magazine, maximum '+w.magazine,current().magazines[w.id]??w.magazine,w.magazine,n=>{current().magazines[w.id]=n;}); // magazine
 } // renderAmmo
+export function refreshDeployment(activeIds){
+ deployedIds=activeIds;refreshSummary();
+} // refreshDeployment
 function refreshSummary(){
  $('garageSummary').textContent=summary(inspectLoadout(selected,current()));
- const checks=ids.map(id=>[id,inspectLoadout(id,state.current[id])]);
+ const checks=deployedIds.map(id=>[id,inspectLoadout(id,state.current[id])]);
  $('deploymentStatus').textContent=checks.map(([id,d])=>names[id]+': '+(d.valid?'ready':d.errors.join('; '))).join('. ')+'. '+storageNotice;
  const valid=checks.every(([,d])=>d.valid);
  $('start').disabled=!valid;$('garageStart').disabled=!valid;
