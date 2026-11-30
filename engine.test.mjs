@@ -35,7 +35,7 @@ assert.equal(attacker.ap,0);
 // Directional cover: D4 barrier is west of D5.
 const covered=E.createUnit({id:'cover',name:'Cover test',team:'enemy',x:4,y:3,hp:100,max:100});
 assert.equal(E.cover(covered,{x:0,y:3}),false);
-assert.equal(E.cover(covered,{x:8,y:3}),false);
+assert.equal(E.cover(covered,{x:8,y:3}),true); // intervening scrap barricade
 const unit=E.createUnit({id:'custom',name:'Custom',team:'friendly',x:0,y:0,hp:100,max:100,maxMP:7,maxAP:3,weaponIds:['laser']});
 assert.equal(unit.mp,7);
 assert.equal(unit.ap,3);
