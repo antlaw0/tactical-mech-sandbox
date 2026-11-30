@@ -238,8 +238,8 @@ assert.equal(E.inBounds(duel,8,0),false);
 assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
 console.log('Scenario architecture tests passed.');
 
-assert.equal(P.catalog.length,58);
-assert.equal(new Set(P.catalog.map(p=>p.id)).size,58);
+assert.equal(P.catalog.length,61);
+assert.equal(new Set(P.catalog.map(p=>p.id)).size,61);
 for(const p of P.catalog){
  assert.ok(p.mounts.length>0);
  assert.ok(p.armor>=0&&p.weight>=0);
@@ -331,3 +331,25 @@ assert.equal(E.attackPreview(guideShooter,guideTarget,standardWeapon,guideGame).
 for(const k of ['3,1','3,3','2,2','4,2']){guideGame.terrain.set(k,'concrete barrier');guideGame.walls.add(k);} // enclosed target
 assert.equal(E.attackPreview(guideShooter,guideTarget,guidedWeapon,guideGame).available,false);
 console.log('Overwatch and guided routing tests passed.');
+
+const utilLoad=E.defaultLoadout('atlas');
+utilLoad.items=utilLoad.items.filter(i=>!i.slots.includes('leftHand')&&!i.slots.includes('rightShoulder'));
+utilLoad.items.push(P.makeInstance('repair-module',['leftHand'],'repair'),P.makeInstance('shield-generator',['rightShoulder'],'shield'),P.makeInstance('emergency-capacitor',['leftShoulder'],'cap'));
+utilLoad.reserves={heavy:6};
+const utilGame=E.newGame(51,{atlas:utilLoad}),utilActor=utilGame.units[0],utilAlly=utilGame.units[1];
+utilActor.hp-=25;
+const repair=E.abilitiesFor(utilActor).find(v=>v.effect==='repair');
+assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:repair,target:utilActor}).ok,true);
+assert.equal(utilActor.hp,utilActor.max-5);
+assert.equal(utilActor.utilityUses.repair,1);
+E.resetUnit(utilActor);
+const shield=E.abilitiesFor(utilActor).find(v=>v.effect==='shield');
+assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:shield,target:utilActor}).ok,true);
+assert.equal(utilActor.shield,25);
+E.resetUnit(utilActor);
+assert.equal(utilActor.shield,0);
+utilActor.energy=10;
+const cap=E.abilitiesFor(utilActor).find(v=>v.effect==='recharge');
+assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:cap,target:utilActor}).ok,true);
+assert.equal(utilActor.energy,40);
+console.log('Active utility tests passed.');
