@@ -1,11 +1,11 @@
-import * as E from './engine.js?v=21.1';
+import * as E from './engine.js?v=22';
 import * as P from './equipment.js?v=21.1';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
 const clone=value=>JSON.parse(JSON.stringify(value));
 const defaults=()=>Object.fromEntries(ids.map(id=>[id,E.defaultLoadout(id)]));
-let deployedIds=['atlas','viper'];
+let deployedIds=['atlas','viper'],encounterError='';
 let state={version:1,current:defaults(),saved:[]},selected='atlas',slot='head',storageNotice='';
 function validateShape(loadout){
  if(!loadout||!Array.isArray(loadout.items)||!loadout.reserves||typeof loadout.reserves!=='object'||!loadout.magazines||typeof loadout.magazines!=='object')throw new Error('Invalid loadout');
@@ -118,7 +118,7 @@ function proposed(){
 function renderComparison(){
  const proposal=proposed();
  if(!proposal){$('garagePartDescription').textContent='Select a part.';$('garageComparison').textContent='Select a part.';return;} // no selection
- $('garagePartDescription').textContent=proposal.entry?proposal.entry.p.description:'Removes the equipped item and frees its mounting slots.';
+ $('garagePartDescription').textContent=proposal.entry?proposal.entry.p.name+'. '+proposal.entry.p.description:'Removes the equipped item and frees its mounting slots.';
  const before=inspectLoadout(selected,current()),after=inspectLoadout(selected,proposal.draft);
  const changes=[['Armor',before.armor,after.armor],['AP',before.maxAP,after.maxAP],['MP',before.maxMP,after.maxMP],['Energy',before.energy,after.energy],['Regeneration',before.regen,after.regen],['Weight',before.weight,after.weight],['Capacity',before.capacity,after.capacity],['Storage capacity',before.storage,after.storage]].filter(([,a,b])=>a!==b).map(([name,a,b])=>name+' '+a+' to '+b);
  lines('garageComparison',[...(proposal.entry?partText(proposal.entry.p):['Remove item']),...proposal.removed.map(i=>'Replaces '+(P.partById(i.definitionId)?.name??i.definitionId)),...(changes.length?changes:['No stat changes.']),...summary(after).map(v=>'Result: '+v)]);
@@ -138,14 +138,14 @@ function renderAmmo(){
  for(const [type,info] of Object.entries(E.ammoTypes))field('reserve-'+type,type+' reserve ammunition (storage '+info.storage+' per unit)',current().reserves[type]??0,undefined,n=>{current().reserves[type]=n;}); // reserve
  for(const w of P.deriveBuild(current().items).weapons.filter(w=>w.ammoType))field('mag-'+w.id,w.name+' starting magazine, maximum '+w.magazine,current().magazines[w.id]??w.magazine,w.magazine,n=>{current().magazines[w.id]=n;}); // magazine
 } // renderAmmo
-export function refreshDeployment(activeIds){
- deployedIds=activeIds;refreshSummary();
+export function refreshDeployment(activeIds,error=''){
+ deployedIds=[...new Set(activeIds)].filter(id=>ids.includes(id));encounterError=error;refreshSummary();
 } // refreshDeployment
 function refreshSummary(){
  lines('garageSummary',summary(inspectLoadout(selected,current())));
  const checks=deployedIds.map(id=>[id,inspectLoadout(id,state.current[id])]);
- $('deploymentStatus').textContent=checks.map(([id,d])=>names[id]+': '+(d.valid?'ready':d.errors.join('; '))).join('. ')+'. '+storageNotice;
- const valid=checks.every(([,d])=>d.valid);
+ $('deploymentStatus').textContent=(encounterError?encounterError+'. ':'')+(checks.length?checks.map(([id,d])=>names[id]+': '+(d.valid?'ready':d.errors.join('; '))).join('. ')+'. ':'Preset combatants ready. ')+storageNotice;
+ const valid=!encounterError&&checks.every(([,d])=>d.valid);
  $('start').disabled=!valid;$('garageStart').disabled=!valid;
 } // refreshSummary
 function renderSaves(){
