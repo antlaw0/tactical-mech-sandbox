@@ -65,8 +65,11 @@ export const catalog=[
  utility('targeting-module','Targeting module',shoulder,3,10,{accuracy:.05}),
  utility('capacitor-module','Auxiliary capacitor',shoulder,4,12,{energy:40}),
  utility('power-module','Auxiliary power module',shoulder,4,14,{regen:12}),
- utility('evasion-module','Evasion controller',shoulder,3,10,{evasion:.05})
-].map(p=>Object.freeze({...p,mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{})})); // catalog
+ utility('evasion-module','Evasion controller',shoulder,3,10,{evasion:.05}),
+ utility('repair-module','Repair module',hand,5,12,{ability:{effect:'repair',target:'ally',range:1,ap:3,energy:15,amount:20,uses:2}}),
+ utility('shield-generator','Shield generator',shoulder,5,15,{ability:{effect:'shield',target:'self',range:0,ap:2,energy:20,amount:25,uses:3}}),
+ utility('emergency-capacitor','Emergency capacitor',shoulder,3,9,{ability:{effect:'recharge',target:'self',range:0,ap:2,energy:0,amount:30,uses:2}})
+].map(p=>Object.freeze({...p,mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{}),ability:p.ability?Object.freeze(p.ability):undefined})); // catalog
 export const partById=id=>catalog.find(p=>p.id===id);
 export function makeInstance(definitionId,mountedSlots,instanceId){
  return {instanceId,definitionId,slots:[...mountedSlots]}; // instance
@@ -79,7 +82,7 @@ export function movementFor(base,weight,capacity){
 export function deriveBuild(items){
  const errors=[],used=new Set(),ids=new Set(),resistances={};
  let armor=0,weight=0,baseMP=0,capacity=0,maxAP=6,accuracy=0,evasion=0,energy=0,regen=0,storage=0;
- const weapons=[];
+ const weapons=[],abilities=[];
  for(const item of items){
   const p=partById(item.definitionId);
   if(!p){errors.push('Unknown part '+item.definitionId);continue;} // unknown
@@ -93,12 +96,13 @@ export function deriveBuild(items){
   if(mount.includes('mobility')){baseMP=p.movement;capacity=p.capacity;} // mobility
   energy+=p.energy??0;regen+=p.regen??0;storage+=p.storage??0;
   for(const [type,value] of Object.entries(p.resistances))resistances[type]=(resistances[type]??0)+value;
+  if(p.ability)abilities.push({...p.ability,id:item.instanceId,definitionId:p.id,name:p.name+' ('+mount.map(s=>slotNames[s]).join(' and ')+')'}); // active utility
   if(p.weapon)weapons.push({...p,definitionId:p.id,id:item.instanceId,name:p.name+' ('+mount.map(s=>slotNames[s]).join(' and ')+')'}); // equipped weapon
  } // items
  for(const slot of requiredSlots)if(!used.has(slot))errors.push('Missing '+slotNames[slot]);
  const mobility=movementFor(baseMP,weight,capacity);
  if(mobility.ratio>2)errors.push('Weight exceeds 200 percent of capacity');
- return {valid:errors.length===0,errors,armor,weight,capacity,baseMP,maxMP:mobility.movement,weightRatio:mobility.ratio,weightPenalty:mobility.penalty,maxAP:Math.max(1,maxAP),maxRP:1,accuracy,evasion,resistances,energy,regen,storage,weapons}; // derived stats
+ return {valid:errors.length===0,errors,armor,weight,capacity,baseMP,maxMP:mobility.movement,weightRatio:mobility.ratio,weightPenalty:mobility.penalty,maxAP:Math.max(1,maxAP),maxRP:1,accuracy,evasion,resistances,energy,regen,storage,weapons,abilities}; // derived stats
 } // deriveBuild
 export function presetBuild(id,parts){
  return parts.map(([definitionId,...mountedSlots],i)=>makeInstance(definitionId,mountedSlots,id+'-part-'+i)); // fresh instances
