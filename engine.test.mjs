@@ -237,3 +237,17 @@ assert.equal(duel.width,8);
 assert.equal(E.inBounds(duel,8,0),false);
 assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
 console.log('Scenario architecture tests passed.');
+
+assert.equal(P.catalog.length,58);
+assert.equal(new Set(P.catalog.map(p=>p.id)).size,58);
+for(const p of P.catalog){
+ assert.ok(p.mounts.length>0);
+ assert.ok(p.armor>=0&&p.weight>=0);
+ if(p.weapon){assert.ok(p.apCost>0&&p.max>=p.min&&p.damage>0);if(p.ammoType)assert.ok(p.magazine>=p.ammoCost&&p.reloadAP>0);} // weapon
+} // catalog
+const rail=P.partById('railgun');
+const railAttacker=E.createUnit({id:'rail-test',team:'friendly',x:0,y:0,hp:100,ap:6,equippedWeapons:[rail],magazines:{railgun:4}});
+const railVictim=E.createUnit({id:'rail-victim',team:'enemy',x:3,y:0,hp:100,resistances:{kinetic:.4}});
+const railGame={units:[railAttacker,railVictim]};
+assert.equal(E.attackPreview(railAttacker,railVictim,rail,railGame).damage,34);
+console.log('Expanded equipment tests passed.');
