@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=17"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.21 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.21.1 · Audio-first tactical combat</p></header>
 <main><section id="setup"><h2>Choose playtest scenario</h2><label for="scenario">Scenario</label><select id="scenario"></select><p id="scenarioDescription" role="status"></p><p>Destroy all hostile mechs. Each mech has equipment-derived armor, movement and action points. Weapons have different action point costs and lose accuracy at longer distances. Weapons consume loaded ammunition or Energy. Reload using the active mech actions or L in battlefield mode. Energy regenerates each turn. Enemy turns resolve when you end the round. Full cover blocks fire; each intervening low-cover obstacle halves accuracy. Explosive attacks damage nearby mechs, including allies.</p><p id="deploymentStatus"></p><button id="enterGarage">Enter garage</button><button id="start">Start playtest</button></section>
 <section id="garage" hidden aria-labelledby="garageHeading">
 <h2 id="garageHeading" tabindex="-1">Mech garage</h2>
@@ -10,7 +10,7 @@
 <h3>Equipment</h3>
 <label for="garageSlot">Equipment slot</label><select id="garageSlot"></select>
 <label for="garagePart">Compatible equipment</label><select id="garagePart"></select>
-<div id="garageComparison" aria-live="polite" aria-atomic="true"></div><button id="garageEquip">Equip selected part or remove item</button>
+<p id="garagePartDescription" role="status" aria-atomic="true"></p><div id="garageComparison"></div><button id="garageEquip">Equip selected part or remove item</button>
 <h3>Ammunition</h3><p>Reserve storage is separate from magazines. All ammunition adds weight. Changes apply when you leave the field.</p><div id="garageAmmo"></div>
 <h3>Current mech statistics</h3><div id="garageSummary"></div>
 <h3>Saved loadouts</h3><label for="garageName">Loadout name</label><input id="garageName" type="text" maxlength="80"><button id="garageSave">Save current mech loadout</button>
@@ -28,4 +28,4 @@
 <section><h3>Battlefield intelligence</h3><button id="scan">Scan battlefield</button><button id="terrain">Scan nearby terrain</button><p id="scanResult"></p></section>
 <button id="end">End friendly round</button><button id="restart">Restart mission with same loadouts</button><button id="missionGarage">End playtest and enter garage</button><button id="missionMenu">End playtest and return to main menu</button>
 <section><h3>Combat log</h3><button id="copyBattleReport">Copy battle report</button><button id="showBattleReport">Show battle report for manual copy</button><p id="battleReportStatus" role="status"></p><textarea id="battleReportText" aria-label="Complete battle report" readonly hidden rows="8" style="width:100%"></textarea><ol id="log"></ol></section></div></div></main><div id="actionSpeech" class="sr-only" role="alert" aria-atomic="true"></div><dialog id="squareMenu" aria-labelledby="squareMenuTitle"><h2 id="squareMenuTitle"></h2><div id="squareActions"></div><p id="menuFeedback" role="status" aria-live="polite" aria-atomic="true"></p></dialog>
-<script type="module" src="main.js?v=21"></script></body></html>
+<script type="module" src="main.js?v=21.1"></script></body></html>
