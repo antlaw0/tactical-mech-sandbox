@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.17.
+Audio-first, accessible turn-based tactical combat. Prototype 0.18.
 
 ## Combat foundation
 
@@ -84,3 +84,9 @@ Run `node --experimental-default-type=module simulate.mjs 100 scrap-yard 1` with
 - Current objective is elimination in every scenario. Survival, three-member friendly squads and player-facing custom scenario construction remain future work.
 - AI includes scatter-aware scoring and end-of-activation repositioning; baseline scoring and simulation retreat toggles remain available.
 - CI covers all eight scenarios with 20 seeded battles each. Browser and assistive technology behavior still require manual validation.
+
+## Expanded equipment (0.18)
+
+- 58 parts, including 19 weapons. Existing IDs, presets and storage format unchanged. Added 11 structural parts, 10 weapons and 7 passive utilities.
+- Penetration reduces effective resistance multiplicatively, not cover. Railgun .75, siege cannon .40. Plasma and grenade weapons use existing splash/scatter rules. Grenades use artillery ammo; hover and quadruped use ordinary movement.
+- Seven experimental Atlas builds tested across duel, scrap-yard and siege (10 seeds per scenario each): rail 20/30 wins, plasma 9/30, mobile 19/30, siege 23/30, guided 23/30, rotary 15/30, heavy laser 15/30. Provisional build-level results, not isolated weapon comparisons. No active utility, indirect fire or status effects yet.
