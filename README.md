@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.16.1.
+Audio-first, accessible turn-based tactical combat. Prototype 0.17.
 
 ## Combat foundation
 
@@ -75,3 +75,12 @@ Weapon-specific falloff is subtracted from base accuracy for each Manhattan-dist
 ## Automated battle simulation
 
 Run `node --experimental-default-type=module simulate.mjs 100 scrap-yard 1` with Node 22. Scenarios: scrap-yard (2v3), duel (Atlas vs Titan), skirmish (2v2). Arguments are battle count, scenario, starting seed; add --trace to include chronological action logs and per-battle results. Both teams use engine choosePlan and resolveAction. Programmatic batch options include custom loadouts, alternate planners by team and maximum rounds (default 30). Timeouts are counted as draws and separately reported. CI runs 20 battles per scenario after regression tests. This simulator is headless and does not validate screen-reader interaction.
+
+## Scenario architecture (0.17)
+
+- `scenarios.js` defines dimensions, terrain, deployment positions, teams, build presets and descriptions for eight scenarios. Both manual playtests and automated simulation use `newGame(seed, loadouts, scenario)`.
+- Main menu provides a scenario selector. Duel and mirror require only Atlas. Mirror copies the current Atlas build. Other scenarios deploy Atlas and Viper. Existing garage storage remains unchanged.
+- Runtime terrain and bounds are taken from each game instance; legacy helper calls without a game retain Scrap Yard defaults.
+- Current objective is elimination in every scenario. Survival, three-member friendly squads and player-facing custom scenario construction remain future work.
+- AI includes scatter-aware scoring and end-of-activation repositioning; baseline scoring and simulation retreat toggles remain available.
+- CI covers all eight scenarios with 20 seeded battles each. Browser and assistive technology behavior still require manual validation.
