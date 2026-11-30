@@ -1,4 +1,4 @@
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=15.1';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=16';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -51,14 +51,17 @@ export function buildUnit(spec,items,loadout={}){
  u.mp=u.maxMP;
  return u;
 } // buildUnit
-export function newGame(seed=Date.now()){
+export function defaultLoadout(id){
+ return {items:presetBuild(id,presets[id]),reserves:{...reservePresets[id]},magazines:{}}; // fresh preset
+} // defaultLoadout
+export function newGame(seed=Date.now(),loadouts={}){
  return {round:1,done:false,seed,random:seededRandom(seed),units:[
  {id:'atlas',name:'Atlas',team:'friendly',x:1,y:7,hp:100,max:100,maxMP:4,maxAP:2}, // unit
  {id:'viper',name:'Viper',team:'friendly',x:2,y:8,hp:80,max:80,maxMP:4,maxAP:2}, // unit
  {id:'reaper',name:'Reaper Scout',team:'enemy',x:5,y:4,hp:55,max:55,maxMP:3,maxAP:1,profile:'scout'}, // unit
  {id:'titan',name:'Titan',team:'enemy',x:7,y:1,hp:90,max:90,maxMP:3,maxAP:1,profile:'defender'}, // unit
  {id:'wraith',name:'Wraith',team:'enemy',x:8,y:4,hp:65,max:65,maxMP:3,maxAP:1,profile:'sniper'} // unit
- ].map(spec=>buildUnit(spec,presetBuild(spec.id,presets[spec.id])))}; // state
+ ].map(spec=>{const loadout=spec.team==='friendly'&&loadouts[spec.id]?loadouts[spec.id]:defaultLoadout(spec.id);return buildUnit(spec,loadout.items.map(item=>({...item,slots:[...item.slots]})),loadout);})}; // state
 } // newGame
 export function blocked(g,x,y){
  return x<0||x>9||y<0||y>9||walls.has(key(x,y))||g.units.some(u=>alive(u)&&u.x===x&&u.y===y);
