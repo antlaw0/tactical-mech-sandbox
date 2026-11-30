@@ -1,5 +1,5 @@
 import {scenarioById,validateScenario} from './scenarios.js?v=17';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=16';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=18';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -121,7 +121,7 @@ export function squareTarget(g,x,y){
  return g?.units.find(u=>alive(u)&&u.x===x&&u.y===y)??{x,y,square:true,name:coord(x,y)};
 } // squareTarget
 function damageAgainst(w,u,multiplier=1){
- const resistance=Math.max(0,Math.min(1,u.resistances?.[w.type]??0));
+ const resistance=Math.max(0,Math.min(1,u.resistances?.[w.type]??0))*(1-Math.max(0,Math.min(1,w.penetration??0)));
  return Math.max(0,Math.floor(w.damage*multiplier*(1-resistance)));
 } // damageAgainst
 export function blastPreview(a,impact,w,g){
