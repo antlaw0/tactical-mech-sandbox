@@ -185,7 +185,7 @@ export function reloadPreview(a,w,g){
  if(!reserve)reasons.push('No '+w.ammoType+' reserve ammunition');
  return {available:reasons.length===0,reasons,cost,amount,loaded,reserve}; // preview
 } // reloadPreview
-export function resolveAction(g,a,action,random=g?.random??Math.random){
+function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='reload'){
   const w=weaponsFor(a).find(v=>v.id===action.weapon?.id),p=reloadPreview(a,w,g);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
@@ -232,7 +232,15 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
   details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
  } // direct attack
  const message=a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected}; // result
+ return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty}; // result
+} // resolveAction
+// Optional observer for manual battle diagnostics; no RNG changes.
+export function resolveAction(g,a,action,random=g?.random??Math.random){
+ const observing=typeof g?.onAction==='function';
+ const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
+ const result=resolveActionCore(g,a,action,random);
+ if(observing)g.onAction({round:g.round,actor:a?.id,type:action.type,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before,result:{ok:result.ok,reasons:result.reasons,message:result.message,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}}))}); // diagnostic event
+ return result;
 } // resolveAction
 export function fire(a,b,w,g,random=g?.random??Math.random){
  const result=resolveAction(g,a,{type:'attack',target:b,weapon:w},random);
@@ -365,6 +373,7 @@ export function undoMovement(g){
  if(!u||u.x!==step.toX||u.y!==step.toY||blocked(g,step.x,step.y))return {ok:false,message:'Previous position is no longer available.'}; // stale
  g.movementHistory.pop();
  u.x=step.x;u.y=step.y;u.mp=step.mp;
+ if(typeof g.onAction==='function')g.onAction({round:g.round,actor:u.id,type:'undo',destination:{x:u.x,y:u.y},restoredMP:u.mp}); // diagnostic undo
  return {ok:true,unit:u,message:u.name+' movement undone. Returned to '+coord(u.x,u.y)+'. '+u.mp+' movement points remaining.'}; // result
 } // undoMovement
 export function assessThreat(g,u,x,y){
