@@ -1,11 +1,11 @@
-import * as E from './engine.js?v=15';
+import * as E from './engine.js?v=15.1';
 import * as A from './audio.js?v=10';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
 const target=()=>g.units.find(u=>u.id===targetId);
 const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]');
-let menuOrigin=null,keyboardLocked=false,actionTimer=0,lastAction='',batching=false; // keyboard exploration mode
+let targetingMode=false,menuOrigin=null,keyboardLocked=false,actionTimer=0,lastAction='',batching=false; // keyboard exploration mode
 function returnSquare(x=cursor.x,y=cursor.y){
  cursor={x,y};refreshCursor(false);if(keyboardLocked)$('cursorPad').focus({preventScroll:true});else squareAt(x,y)?.focus({preventScroll:true});
 } // returnSquare
@@ -41,6 +41,17 @@ function intelligence(u){
 function attackReason(a,b,w){
  return E.attackPreview(a,b,w,g).reasons.join('. ');
 } // attackReason
+function blastText(a,w,p){
+ if(!w.blastRadius||!p.available)return '';
+ const hits=p.blast??[];
+ const friendly=hits.some(e=>e.unit.team===a.team);
+ return ' Blast radius '+w.blastRadius+'. On intended impact: '+(hits.length?hits.map(e=>e.unit.team+' '+e.unit.name+', '+e.damage+' damage').join('; '):'no mechs affected')+'. '+(friendly?'Warning: friendly fire. ':'')+'Misses may scatter or hit cover and damage other mechs.';
+} // blastText
+function setTargetingMode(enabled){
+ targetingMode=enabled;
+ $('targetingMode').setAttribute('aria-pressed',String(enabled));
+ $('targetingMode').textContent=enabled?'Targeting mode on. Turn off':'Targeting mode off. Turn on';
+} // setTargetingMode
 function fireAt(a,b,w){
  delay=0;A.init();const result=E.resolveAction(g,a,{type:'attack',target:b,weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
@@ -48,7 +59,7 @@ function fireAt(a,b,w){
  const feedback=result.message+(g.done?' '+E.outcome(g):'');
  $('fireResult').textContent=feedback;announceAction(feedback);
 } // fireAt
-function openActions(x,y,reloadsOnly=false){
+function openActions(x,y,reloadsOnly=false,targetOnly=false){
  if(g.done)return;
  const u=g.units.find(v=>E.alive(v)&&v.x===x&&v.y===y),a=active();
  menuOrigin={x:cursor.x,y:cursor.y};
@@ -64,7 +75,7 @@ function openActions(x,y,reloadsOnly=false){
    if(reason){$('menuFeedback').textContent=reason;return;} // unavailable
    if(!keep)closeActions(false);
    run();
-   if(!keep)returnSquare(origin.x,origin.y);
+   if(!keep){if(g.done){keyboardLocked=false;$('cursorPad').classList.remove('locked');$('restart').focus({preventScroll:true});}else returnSquare(origin.x,origin.y);} // restore focus
   }; // action
   list.append(button);
  } // add
@@ -78,19 +89,21 @@ function openActions(x,y,reloadsOnly=false){
   $('squareMenuTitle').textContent='Reload weapons for '+a.name;
   addReloads(a);
   if(!E.weaponsFor(a).some(w=>w.ammoType))add('No reloadable weapons','Energy weapons do not need ammunition',()=>{});
- }else if(u&&u.team==='enemy'){
-  targetId=u.id;render();
+ }else if(targetOnly||u&&u.team==='enemy'){
+  const selected=E.squareTarget(g,x,y);
+  if(u?.team==='enemy'){targetId=u.id;render();} // select enemy
+  $('squareMenuTitle').textContent='Target '+E.coord(x,y)+(u?', '+u.name:'');
   for(const w of E.weaponsFor(a)){
-   const p=E.attackPreview(a,u,w,g);
-   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type+weaponResources(a,w),attackReason(a,u,w),()=>fireAt(a,u,w));
+   const p=E.attackPreview(a,selected,w,g);
+   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type+weaponResources(a,w)+blastText(a,w,p),p.reasons.join('. '),()=>{setTargetingMode(false);fireAt(a,selected,w);});
   } // weapons
-  add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
+  if(u)add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
  }else if(u){
   add('Command '+u.name,'',()=>{unitId=u.id;render();report('Commanding '+u.name);});
   if(u.id===a?.id)addReloads(u);
   add('Inspect unit and detected mechs','',()=>{$('menuFeedback').textContent=intelligence(u);},true);
  } // entity actions
- if(!reloadsOnly)add('End friendly round','',()=>{$('end').click();});
+ if(!reloadsOnly&&!targetOnly)add('End friendly round','',()=>{$('end').click();});
  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel and return to '+E.coord(origin.x,origin.y);cancel.onclick=()=>closeActions();list.append(cancel);
  $('menuFeedback').textContent='';
  dialog.showModal();
@@ -103,13 +116,14 @@ function openActions(x,y,reloadsOnly=false){
 function activateSquare(x,y){
  if(g.done)return;
  cursor={x,y};refreshCursor(false);
+ if(targetingMode){openActions(x,y,false,true);return;} // targeting mode
  const u=cursorUnit(),a=active(),type=E.terrain.get(E.key(x,y));
  if(u){
   if(u.team==='friendly'&&u.id!==unitId){unitId=u.id;render();report('Commanding '+u.name);returnSquare(x,y);}
   else openActions(x,y);
   return;
  } // unit activation
- if(type){report(E.coord(x,y)+'. '+type+'. Blocks movement and line of sight.');return;}
+ if(type){report(E.coord(x,y)+'. '+type+'. '+E.coverType(x,y)+' cover. Blocks movement.');return;}
  if(a&&E.reachable(g,a).some(p=>p.x===x&&p.y===y)){moveTo(x,y);returnSquare(x,y);return;}
  const route=a?E.reachable(g,{...a,mp:100}).find(p=>p.x===x&&p.y===y):null;
  report(E.coord(x,y)+'. Cannot move. '+(route?'Requires '+route.cost+' movement points; '+a.mp+' remaining.':'No legal path.'));
@@ -141,12 +155,12 @@ function relative(a,b){
  const dx=b.x-a.x,dy=b.y-a.y;
  return [dy?Math.abs(dy)+' '+(dy<0?'north':'south'):'',dx?Math.abs(dx)+' '+(dx<0?'west':'east'):''].filter(Boolean).join(', ')||'same square';
 } // relative
-function losText(a,b){
- const {blockers,corners}=E.sightDetails(a,b,g);
- return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):corners.length?'Partial corner cover from '+corners.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
+function losText(a,b,game=g){
+ const {blockers,low}=E.sightDetails(a,b,game);
+ return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):low.length?low.length+' low-cover obstruction'+(low.length===1?'':'s')+': '+low.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
 } // losText
 function describe(a,b){
- return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+losText(a,b)+', '+(E.partialCover(a,b,g)?'partial cover':'open to attacker');
+ return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+losText(a,b)+', '+(E.sight(a,b,g)?(E.partialCover(a,b,g)?'partial firing line':'unobstructed firing line'):'full obstruction');
 } // describe
 function cursorUnit(){
  return g.units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
@@ -154,11 +168,11 @@ function cursorUnit(){
 function refreshCursor(announce=false){
  const u=cursorUnit(),a=active(),b=target(),type=E.terrain.get(E.key(cursor.x,cursor.y));
  const p=a&&!g.done?E.reachable(g,a).find(p=>p.x===cursor.x&&p.y===cursor.y):null;
- const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max:type||'open ground'];
+ const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max:type?type+', '+E.coverType(cursor.x,cursor.y)+' cover':'open ground'];
  if(a&&u!==a)parts.push(relative(a,cursor)+' of '+a.name);
- if(p)parts.push('reachable, movement cost '+p.cost,E.cover(cursor)?'cover':'no cover');
+ if(p)parts.push('reachable, movement cost '+p.cost);
  else if(!u&&!type&&a)parts.push('not reachable this turn');
- if(p&&b)parts.push(losText({...a,...cursor},b));
+ if(p&&b)parts.push(losText({...a,...cursor},b,{...g,units:g.units.map(u=>u===a?{...a,...cursor}:u)}));
  const msg=parts.join('. ')+'.';
  $('cursorInfo').textContent=msg;
  $('cursorMove').disabled=!p;
@@ -188,7 +202,7 @@ function render(){
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
  for(const w of E.weaponsFor(a)){
-  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP'+weaponResources(a,w)+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '));
+  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP'+weaponResources(a,w)+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '))+blastText(a,w,preview);
   btn.dataset.weapon=w.id;
   btn.disabled=g.done||!a||!b||!E.canFire(a,b,w,g);
   btn.onclick=()=>{
@@ -199,11 +213,12 @@ function render(){
   buttons.append(btn);
  } // weapons
  const dest=a&&!g.done?E.reachable(g,a):[];
- const clear= a&&b?dest.filter(p=>E.sight({...a,...p},b,g)):[];
- const firing=clear.filter(p=>E.weaponsFor(a).some(w=>E.canFire({...a,...p},b,w,g)));
+ const hypothetical=p=>({...g,units:g.units.map(u=>u===a?{...a,...p}:u)}); // projected positions
+ const clear= a&&b?dest.filter(p=>E.sight({...a,...p},b,hypothetical(p))):[];
+ const firing=clear.filter(p=>E.weaponsFor(a).some(w=>E.canFire({...a,...p},b,w,hypothetical(p))));
  $('losAdvice').textContent=a&&b&&!g.done?(clear.length?'Reachable positions with clear line of sight: '+clear.map(p=>E.coord(p.x,p.y)).join(', ')+'. '+(firing.length?'Within at least one weapon range: '+firing.map(p=>E.coord(p.x,p.y)).join(', ')+'.':'None within weapon range.'):'No reachable position has clear line of sight to '+b.name+'.'):'';
  const old=$('destination').value;
- options($('destination'),dest.map(p=>[E.key(p.x,p.y),E.coord(p.x,p.y)+', '+relative(a,p)+', cost '+p.cost+', '+(E.cover(p)?'cover':'open')+(b?', '+losText({...a,...p},b):'')]),old);
+ options($('destination'),dest.map(p=>[E.key(p.x,p.y),E.coord(p.x,p.y)+', '+relative(a,p)+', cost '+p.cost+(b?', '+losText({...a,...p},b,hypothetical(p)):'')]),old);
  $('move').disabled=!dest.length;
  for(const btn of $('directions').querySelectorAll('button')){
   const [dx,dy]=btn.dataset.dir.split(',').map(Number);
@@ -232,7 +247,7 @@ function render(){
   cell.type='button';
   const p=dest.find(p=>p.x===x&&p.y===y);
   const mode=$('verbosity').value;
-  const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type||'open');
+  const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y)+' cover':'open');
   const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+'. Movement '+u.mp+'. Actions '+u.ap+'. '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
   cell.setAttribute('aria-label',description);
   cell.onfocus=()=>{cursor={x,y};refreshCursor(false);}; // keyboard focus
@@ -254,7 +269,7 @@ function moveTo(x,y){
  delay=0;const a=active();if(!g.done&&a){const result=E.resolveAction(g,a,{type:'move',x,y});if(result.ok){report(result.message,result.sound);render();if(document.activeElement.disabled)$('unit').focus();}} // movement
 } // moveTo
 function start(){
- keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
+ setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
  g=E.newGame();cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
@@ -271,11 +286,11 @@ $('scan').onclick=()=>{
 }; // scan
 $('terrain').onclick=()=>{
  const a=active();if(!a)return;
- const msg='Obstacles near '+a.name+': '+[...E.walls].map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};}).filter(p=>E.distance(a,p)<=4).map(p=>E.terrain.get(E.key(p.x,p.y))+' at '+E.coord(p.x,p.y)+', '+relative(a,p)).join('; ')+'. '+E.reachable(g,a).length+' reachable destinations.';
+ const msg='Obstacles near '+a.name+': '+[...E.walls].map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};}).filter(p=>E.distance(a,p)<=4).map(p=>E.terrain.get(E.key(p.x,p.y))+' '+E.coverType(p.x,p.y)+' cover at '+E.coord(p.x,p.y)+', '+relative(a,p)).join('; ')+'. '+E.reachable(g,a).length+' reachable destinations.';
  $('scanResult').textContent=msg;report(msg);
 }; // terrain
 $('end').onclick=()=>{
- if(g.done)return;delay=0;const entries=[];batching=true;
+ if(g.done)return;setTargetingMode(false);delay=0;const entries=[];batching=true;
  E.enemyRound(g,(msg,sound)=>{entries.push(msg);report(msg,sound);});
  finish();render();
  if(!g.done){report('Round '+g.round+'. Friendly turn.','turn');$('announcement').textContent=entries.join(' ')+' Round '+g.round+'. Friendly turn.';if(keyboardLocked)returnSquare();else $('unit').focus();}
@@ -303,6 +318,7 @@ $('cursorPad').addEventListener('keydown',event=>{
  if(d){event.preventDefault();setCursor(cursor.x+d[0],cursor.y+d[1]);}
  else if(event.key==='Enter'){event.preventDefault();activateSquare(cursor.x,cursor.y);}
  else if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&['f','e'].includes(event.key.toLowerCase())){event.preventDefault();cycleCombatant(event.key.toLowerCase()==='f'?'friendly':'enemy',event.shiftKey);}
+ else if(event.key.toLowerCase()==='t'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(!g.done)openActions(cursor.x,cursor.y,false,true);} // target square
  else if(event.key.toLowerCase()==='l'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();const a=active();if(a&&!g.done)openActions(a.x,a.y,true);} // reload shortcut
  else if(event.key==='F1'){event.preventDefault();$('cursorSpeech').textContent=$('keyboardHelp').textContent;}
  else if(event.key.toLowerCase()==='r'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();announceAction(lastAction||'No action result yet.');}
@@ -311,6 +327,7 @@ $('cursorPad').addEventListener('keydown',event=>{
 for(const btn of $('cursorDirections').querySelectorAll('button')){
  btn.onclick=()=>{const [dx,dy]=btn.dataset.cursorDir.split(',').map(Number);setCursor(cursor.x+dx,cursor.y+dy);}; // mobile navigation
 } // directional buttons
+$('targetingMode').onclick=()=>{if(!g.done){setTargetingMode(!targetingMode);$('cursorSpeech').textContent=targetingMode?'Targeting mode. Activate a square to choose a weapon.':'Movement mode.';}}; // mobile targeting
 $('cursorHome').onclick=()=>{const a=active();if(a)returnSquare(a.x,a.y);}; // jump home
 $('cursorTarget').onclick=()=>{const b=target();if(b)setCursor(b.x,b.y);}; // jump target
 $('cursorSelect').onclick=()=>selectCursor();
