@@ -169,3 +169,21 @@ assert.equal(E.blastPreview({x:2,y:3},{x:3,y:3},{...bm,blastRadius:2},{units:[wa
 const lowVictim={id:'low-victim',team:'enemy',x:7,y:4,hp:100};
 assert.equal(E.blastPreview({x:7,y:0},{x:7,y:2},{...bm,blastRadius:2},{units:[lowVictim]})[0].damage,1);
 console.log('Terrain and splash tests passed.');
+
+const custom=E.defaultLoadout('atlas');
+custom.items=custom.items.filter(i=>!i.slots.includes('leftHand'));
+custom.items.push(P.makeInstance('pistol',['leftHand'],'custom-pistol'));
+custom.reserves={light:10,heavy:0,missile:0,artillery:0};
+custom.magazines={'custom-pistol':4};
+const customized=E.newGame(25,{atlas:custom}),ca=customized.units[0];
+assert.equal(ca.magazines['custom-pistol'],4);
+assert.equal(ca.reserves.light,10);
+assert.ok(E.weaponsFor(ca).some(w=>w.definitionId==='pistol'));
+ca.magazines['custom-pistol']=0;ca.reserves.light=0;ca.items[0].slots[0]='changed';ca.hp=1;
+const repeat=E.newGame(25,{atlas:custom}).units[0];
+assert.equal(repeat.magazines['custom-pistol'],4);
+assert.equal(repeat.reserves.light,10);
+assert.equal(repeat.items[0].slots[0],'head');
+assert.equal(repeat.hp,repeat.max);
+assert.throws(()=>E.newGame(1,{atlas:{...custom,reserves:{missile:100}}}),/storage exceeded/);
+console.log('Custom deployment and restart isolation tests passed.');
