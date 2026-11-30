@@ -1,5 +1,5 @@
 import {scenarioById,validateScenario} from './scenarios.js?v=17';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=21';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=21.1';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
