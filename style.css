@@ -71,3 +71,7 @@ body.in-mission #missionControls .legend{display:none}
 body.in-mission #audioSettings{display:block}
 
 #cursorPad.locked{outline:4px solid #ffdf00;outline-offset:2px}
+
+[hidden]{display:none!important}
+#garage input[type=number],#garage input[type=text]{display:block;width:100%;max-width:30rem;min-height:48px;padding:.5rem;background:#253c51;color:#fff;border:1px solid #8ca6bc;border-radius:.35rem}
+#garage h3{margin-top:1.5rem}#garageComparison,#garageSummary,#garageStatus{line-height:1.6}#garage button{margin-right:.4rem}
