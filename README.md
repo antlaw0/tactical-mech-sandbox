@@ -71,3 +71,7 @@ Weapon-specific falloff is subtracted from base accuracy for each Manhattan-dist
 - D assesses the active mech at the cursor without changing battle state or using RNG. Enumerates hostile movement, legal direct and splash targets, refreshed AP/energy and optional reload-before-fire. Reports the strongest repeated single-weapon attack sequence per enemy, summed expected damage relative to current armor. Not a prediction of actual AI decisions; scatter, mixed weapon sequences and coordinated enemy movement are excluded.
 - U reverses the latest successful friendly movement globally, restoring position and MP. Successful attacks/reloads and ending the turn clear history. Rejected actions do not. Matching mobile buttons are available in mission controls.
 - No changes to combat balance or garage storage format.
+
+## Automated battle simulation
+
+Run `node --experimental-default-type=module simulate.mjs 100 scrap-yard 1` with Node 22. Scenarios: scrap-yard (2v3), duel (Atlas vs Titan), skirmish (2v2). Arguments are battle count, scenario, starting seed; add --trace to include chronological action logs and per-battle results. Both teams use engine choosePlan and resolveAction. Programmatic batch options include custom loadouts, alternate planners by team and maximum rounds (default 30). Timeouts are counted as draws and separately reported. CI runs 20 battles per scenario after regression tests. This simulator is headless and does not validate screen-reader interaction.
