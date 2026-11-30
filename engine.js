@@ -1,4 +1,4 @@
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=15';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=15.1';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -6,6 +6,7 @@ export const weapons = [
 ]; 
 export const terrain = new Map([['3,3','concrete barrier'],['3,4','concrete barrier'],['3,5','concrete barrier'],['6,5','rock'],['6,6','rock'],['7,2','scrap barricade'],['7,3','scrap barricade']]);
 export const walls = new Set(terrain.keys());
+export const coverType=(x,y)=>{const t=terrain.get(key(x,y));return !t?'open':t==='scrap barricade'?'low':'full';}; // terrain classification
 export const key=(x,y)=>x+','+y;
 export const coord=(x,y)=>String.fromCharCode(65+y)+(x+1);
 export const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
@@ -62,8 +63,8 @@ export function newGame(seed=Date.now()){
 export function blocked(g,x,y){
  return x<0||x>9||y<0||y>9||walls.has(key(x,y))||g.units.some(u=>alive(u)&&u.x===x&&u.y===y);
 } // blocked
-export function cover(u,attacker){
- return [[1,0],[-1,0],[0,1],[0,-1]].some(([x,y])=>walls.has(key(u.x+x,u.y+y))&&(!attacker||x*(attacker.x-u.x)+y*(attacker.y-u.y)>0));
+export function cover(u,attacker,g){
+ return !!attacker&&sightDetails(attacker,u,g).low.length>0;
 } // cover
 export function reachable(g,u){
  const q=[{x:u.x,y:u.y,cost:0}],seen=new Set([key(u.x,u.y)]);
@@ -78,53 +79,88 @@ export function reachable(g,u){
  } // queue
  return q.slice(1);
 } // reachable
-export function sightDetails(a,b,g){
- const blockers=[],corners=[],seen=new Set();
- function inspect(x,y,corner=false){
+export function sightDetails(a,b,g,{blast=false}={}){
+ const blockers=[],low=[],seen=new Set();
+ function inspect(x,y){
   if((x===a.x&&y===a.y)||(x===b.x&&y===b.y))return;
   const k=key(x,y);if(seen.has(k))return;seen.add(k);
-  const type=terrain.get(k);
-  const u=g?.units.find(u=>alive(u)&&u.id!==a.id&&u.id!==b.id&&u.x===x&&u.y===y);
-  if(type)(corner?corners:blockers).push({x,y,type}); // terrain blocker
-  else if(u&&!corner)blockers.push({x,y,type:u.team+' mech '+u.name}); // unit blocker
+  const type=terrain.get(k),classification=coverType(x,y);
+  const u=!blast&&g?.units.find(u=>alive(u)&&u.x===x&&u.y===y);
+  if(classification==='full')blockers.push({x,y,type}); // full cover
+  else if(classification==='low')low.push({x,y,type}); // low cover
+  else if(u)blockers.push({x,y,type:u.team+' mech '+u.name}); // mech
  } // inspect
  let x=a.x,y=a.y;const dx=b.x-x,dy=b.y-y,nx=Math.abs(dx),ny=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
  let ix=0,iy=0;
  while(ix<nx||iy<ny){
   const d=(1+2*ix)*ny-(1+2*iy)*nx;
   if(d===0){
-   const before=corners.length;inspect(x+sx,y,true);inspect(x,y+sy,true);
-   if(corners.length-before===2)blockers.push(...corners.splice(before,2)); // sealed terrain corner
+   if(coverType(x+sx,y)==='full'&&coverType(x,y+sy)==='full'){
+    for(const p of [{x:x+sx,y},{x,y:y+sy}])blockers.push({...p,type:terrain.get(key(p.x,p.y))}); // sealed corner
+   } // sealed corner
    x+=sx;y+=sy;ix++;iy++;
   }else if(d<0){x+=sx;ix++;}else{y+=sy;iy++;} // grid step
   inspect(x,y);
  } // traversal
- return {blockers,corners}; // firing line
+ return {blockers,low,corners:[]}; // firing line
 } // sightDetails
 export function sightBlockers(a,b,g){return sightDetails(a,b,g).blockers;} // sightBlockers
-export function partialCover(a,b,g){return cover(b,a)||sightDetails(a,b,g).corners.length>0;} // partialCover
-export function sight(a,b,g){
- return sightBlockers(a,b,g).length===0;
-} // sight
+export function partialCover(a,b,g){return sightDetails(a,b,g).low.length>0;} // partialCover
+export function sight(a,b,g){return sightBlockers(a,b,g).length===0;} // sight
+export function squareTarget(g,x,y){
+ return g?.units.find(u=>alive(u)&&u.x===x&&u.y===y)??{x,y,square:true,name:coord(x,y)};
+} // squareTarget
+function damageAgainst(w,u,multiplier=1){
+ const resistance=Math.max(0,Math.min(1,u.resistances?.[w.type]??0));
+ return Math.max(0,Math.floor(w.damage*multiplier*(1-resistance)));
+} // damageAgainst
+export function blastPreview(a,impact,w,g){
+ const results=[],radius=w.blastRadius??0,originType=coverType(impact.x,impact.y);
+ for(const u of g?.units??[]){
+  if(!alive(u))continue;
+  const d=distance(impact,u);
+  if(d>radius)continue;
+  // A wall impact cannot transmit to its far side.
+  if(originType==='full'&&(u.x-impact.x)*(a.x-impact.x)+(u.y-impact.y)*(a.y-impact.y)<=0)continue;
+  const line=sightDetails(impact,u,g,{blast:true});
+  if(line.blockers.length)continue;
+  const multiplier=Math.pow(w.blastFalloff??.5,d)*Math.pow(.5,line.low.length)*(originType==='low'&&d>0?.5:1);
+  const damage=damageAgainst(w,u,multiplier);
+  if(damage>0)results.push({unit:u,damage,distance:d});
+ } // affected units
+ return results;
+} // blastPreview
+export function scatterOptions(a,b,w,g){
+ const options=[],radius=w.scatterRadius??0;
+ for(let y=Math.max(0,b.y-radius);y<=Math.min(9,b.y+radius);y++){
+  for(let x=Math.max(0,b.x-radius);x<=Math.min(9,b.x+radius);x++){
+   const p={x,y};
+   if(distance(p,b)>0&&distance(p,b)<=radius&&sight(a,p,g))options.push(p);
+  } // columns
+ } // rows
+ return options;
+} // scatterOptions
 export function attackPreview(a,b,w,g){
  const reasons=[],equipped=weaponsFor(a).find(v=>v.id===w.id);w=equipped??w;const cost=w.apCost??1;
- if(!a||!b||!alive(a)||!alive(b)||g?.done)return {available:false,reasons:['Combatant unavailable'],cost,chance:0,damage:0}; // invalid
- if(a.team===b.team)reasons.push('Cannot attack ally');
+ if(!a||!b||!alive(a)||(!b.square&&!alive(b))||g?.done||!Number.isInteger(b.x)||!Number.isInteger(b.y)||b.x<0||b.x>9||b.y<0||b.y>9)return {available:false,reasons:['Combatant unavailable'],cost,chance:0,damage:0}; // invalid
+ const targetType=b.square?(coverType(b.x,b.y)==='open'?'ground':'terrain'):a.team===b.team?'ally':'enemy';
+ if(!(w.targetTypes??['enemy']).includes(targetType))reasons.push('Weapon cannot target '+targetType);
  if(!equipped)reasons.push('Weapon not equipped');
  if(a.ap<cost)reasons.push('Requires '+cost+' action points; '+a.ap+' remaining');
  const energyCost=w.energyCost??0,ammoCost=w.ammoCost??0,loaded=a.magazines?.[w.id]??0;
  if(energyCost>(a.energy??0))reasons.push('Requires '+energyCost+' Energy; '+(a.energy??0)+' remaining');
  if(ammoCost>loaded)reasons.push('Requires '+ammoCost+' loaded '+w.ammoType+' ammo; '+loaded+' remaining');
- const range=distance(a,b),blockers=sightBlockers(a,b,g);
+ const range=distance(a,b),line=sightDetails(a,b,g),blockers=line.blockers;
  if(range<w.min)reasons.push('Too close: range '+range+', minimum '+w.min);
  if(range>w.max)reasons.push('Out of range: range '+range+', maximum '+w.max);
  if(blockers.length)reasons.push('Line of sight blocked by '+blockers.map(p=>p.type+' at '+coord(p.x,p.y)).join('; '));
- const covered=partialCover(a,b,g);
+ const covered=line.low.length>0;
  const rangePenalty=Math.max(0,range-w.min)*(w.falloff??0);
- const chance=Math.max(.05,Math.min(.98,(w.accuracy??.9)+(a.accuracy??0)-(b.evasion??0)-(covered?.2:0)-rangePenalty));
- const resistance=Math.max(0,Math.min(1,b.resistances?.[w.type]??0));
- const damage=Math.max(0,Math.floor(w.damage*(covered?.65:1)*(1-resistance)));
- return {available:reasons.length===0,reasons,cost,chance,damage,covered,range,rangePenalty,energyCost,ammoCost,loaded}; // preview
+ const baseChance=Math.max(.05,Math.min(.98,(w.accuracy??.9)+(a.accuracy??0)-(b.evasion??0)-rangePenalty));
+ const chance=baseChance*Math.pow(.5,line.low.length);
+ const damage=damageAgainst(w,b);
+ const blast=w.blastRadius?blastPreview(a,b,w,g):[];
+ return {available:reasons.length===0,reasons,cost,chance,baseChance,damage,covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast}; // preview
 } // attackPreview
 export function canFire(a,b,w,g){
  return attackPreview(a,b,w,g).available;
@@ -158,10 +194,32 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  a.ap-=p.cost;
  if(p.energyCost)a.energy-=p.energyCost;
  if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
- const hit=random()<p.chance,damage=hit?Math.min(b.hp,p.damage):0;
- b.hp-=damage;
- const message=a.name+' fires '+w.name+' at '+b.name+'. '+(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.')+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',hit,damage,destroyed:!alive(b),sound:w.kind,message}; // result
+ const roll=random(),hit=roll<p.chance;
+ let damage=0,details='',impact=b,affected=[];
+ if(w.blastRadius){
+  if(!hit){
+   if(roll<p.baseChance&&p.low.length){
+    // Conditional on a cover-related miss, choose the first failed cover crossing.
+    const coverRoll=random()*(1-Math.pow(.5,p.low.length));
+    let cumulative=0;
+    impact=p.low.find((_,index)=>{cumulative+=Math.pow(.5,index+1);return coverRoll<cumulative;})??p.low[0];
+   }else{
+    const options=scatterOptions(a,b,w,g);
+    impact=options.length?options[Math.min(options.length-1,Math.floor(random()*options.length))]:null;
+   } // scatter
+  } // miss
+  affected=impact?blastPreview(a,impact,w,g):[];
+  for(const entry of affected){
+   const amount=Math.min(entry.unit.hp,entry.damage);entry.unit.hp-=amount;entry.damage=amount;damage+=amount;
+  } // damage
+  details=(hit?'Hit. ':'Miss. ')+(impact?'Explosion at '+coord(impact.x,impact.y)+'. ':'No impact on battlefield. ')+(affected.length?affected.map(e=>(e.unit.team===a.team?'Friendly fire: ':'')+e.unit.name+' takes '+e.damage+' damage. '+(alive(e.unit)?e.unit.hp+' armor remaining.':'Destroyed.')).join(' '):'Zero damage.');
+ }else{
+  damage=hit&&!b.square?Math.min(b.hp,p.damage):0;
+  if(!b.square)b.hp-=damage;
+  details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
+ } // direct attack
+ const message=a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
+ return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected}; // result
 } // resolveAction
 export function fire(a,b,w,g,random=g?.random??Math.random){
  const result=resolveAction(g,a,{type:'attack',target:b,weapon:w},random);
@@ -171,6 +229,7 @@ export function move(g,u,x,y){
  return resolveAction(g,u,{type:'move',x,y}).ok;
 } // move
 export function outcome(g){
+ if(!g.units.some(u=>u.team==='enemy'&&alive(u))&&!g.units.some(u=>u.team==='friendly'&&alive(u)))return 'Draw. All mechs destroyed.';
  if(!g.units.some(u=>u.team==='enemy'&&alive(u)))return 'Victory! All hostiles destroyed.';
  if(!g.units.some(u=>u.team==='friendly'&&alive(u)))return 'Defeat. All friendly mechs destroyed.';
  return '';
@@ -191,10 +250,27 @@ export function choosePlan(g,u){
    for(const w of weaponsFor(u)){
     const q=attackPreview(simulated,v,w,simGame);
     if(!q.available)continue;
-    const score=q.chance*(Math.min(v.hp,q.damage)+(q.damage>=v.hp?20:0))-p.cost*.7-exposure*profile.risk+(cover(simulated,v)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
+    const value=w.blastRadius?q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0):Math.min(v.hp,q.damage)+(q.damage>=v.hp?20:0);
+    if(value<=0)continue;
+    const score=q.chance*value-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
     if(!best||score>best.score)best={p,target:v,weapon:w,score}; // best shot
    } // weapons
   } // targets
+  for(const w of weaponsFor(u).filter(w=>w.blastRadius)){
+   const cells=new Map();
+   for(const v of foes)for(let dy=-w.blastRadius;dy<=w.blastRadius;dy++)for(let dx=-w.blastRadius;dx<=w.blastRadius;dx++){
+    const x=v.x+dx,y=v.y+dy;if(Math.abs(dx)+Math.abs(dy)>w.blastRadius||x<0||x>9||y<0||y>9)continue;
+    cells.set(key(x,y),squareTarget(simGame,x,y));
+   } // candidate impacts
+   for(const v of cells.values()){
+    if(!v.square)continue;
+    const q=attackPreview(simulated,v,w,simGame);if(!q.available)continue;
+    const value=q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0);
+    if(value<=0)continue;
+    const score=q.chance*value-p.cost*.7-exposure*profile.risk;
+    if(!best||score>best.score)best={p,target:v,weapon:w,score}; // square attack
+   } // targets
+  } // area weapons
  } // positions
  const reload=weaponsFor(u).filter(w=>w.ammoType&&(u.magazines?.[w.id]??0)<w.ammoCost&&reloadPreview(u,w,g).available).sort((a,b)=>b.damage-a.damage)[0];
  if(!best&&reload)return {p:{x:u.x,y:u.y,cost:0},reload}; // reload when no usable shot
@@ -207,6 +283,7 @@ function resetUnit(u){
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
+  if(!alive(e)||outcome(g))continue;
   resetUnit(e);
   while(e.ap>0&&!outcome(g)){
    const plan=choosePlan(g,e);
