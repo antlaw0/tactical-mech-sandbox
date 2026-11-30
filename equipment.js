@@ -36,7 +36,36 @@ export const catalog=[
  utility('armor-plate','Armor plating',shoulder,25,20),
  utility('ammo-rack','Ammunition rack',shoulder,5,8,{storage:25}),
  utility('ammo-rack-heavy','Expanded ammunition rack',bothShoulders,10,16,{storage:100}),
- utility('processor','Combat processor',shoulder,3,9,{apMod:1})
+ utility('processor','Combat processor',shoulder,3,9,{apMod:1}),
+ // Expanded catalog: 0.18. Original IDs and values are unchanged.
+ structural('head-targeting','Targeting head','head',7,8,{accuracy:.08}),
+ structural('head-armored','Armored head','head',18,13,{resistances:{kinetic:.05}}),
+ structural('core-balanced','Expedition core','core',34,26,{storage:40}),
+ structural('core-insulated','Insulated core','core',46,38,{storage:25,resistances:{energy:.20}}),
+ structural('core-blast','Blast-resistant core','core',48,39,{storage:30,resistances:{explosive:.20}}),
+ structural('arms-heavy','Reinforced arms','arms',24,20,{resistances:{kinetic:.05}}),
+ structural('arms-stabilized','Stabilized arms','arms',12,18,{accuracy:.08}),
+ structural('mobility-hover','Hover chassis','mobility',16,23,{movement:7,capacity:100,evasion:.05}),
+ structural('mobility-quad','Quadruped chassis','mobility',28,34,{movement:5,capacity:165}),
+ structural('reactor-efficient','Efficient reactor','reactor',8,13,{energy:55,regen:35}),
+ structural('reactor-industrial','Industrial reactor','reactor',20,42,{energy:120,regen:55}),
+ weapon('assault-rifle','Assault rifle',hand,4,10,'kinetic','gun',1,5,15,2,{falloff:.065,ammoType:'light',ammoCost:3,magazine:24,reloadAP:2}),
+ weapon('heavy-rifle','Heavy rifle',hand,5,14,'kinetic','gun',2,6,24,3,{falloff:.05,ammoType:'heavy',ammoCost:2,magazine:12,reloadAP:3}),
+ weapon('rotary-cannon','Rotary cannon',bothHands,7,25,'kinetic','gun',1,5,34,4,{falloff:.06,ammoType:'light',ammoCost:10,magazine:60,reloadAP:4}),
+ weapon('railgun','Railgun',bothHands,6,26,'kinetic','gun',3,10,38,5,{falloff:.025,ammoType:'heavy',ammoCost:1,magazine:4,reloadAP:4,penetration:.75}),
+ weapon('pulse-laser','Pulse laser',hand,2,6,'energy','laser',1,3,7,1,{falloff:.10,energyCost:7}),
+ weapon('heavy-laser','Heavy laser',bothHands,6,22,'energy','laser',2,8,34,4,{falloff:.035,energyCost:34}),
+ weapon('plasma-cannon','Plasma cannon',bothHands,6,24,'energy','laser',2,6,26,4,{falloff:.07,energyCost:32,blastRadius:1,scatterRadius:1}),
+ weapon('grenade-launcher','Grenade launcher',hand,3,12,'explosive','missile',2,4,22,3,{falloff:.08,ammoType:'artillery',ammoCost:1,magazine:3,reloadAP:3,blastRadius:1,scatterRadius:1}),
+ weapon('guided-missile','Guided missile launcher',shoulder,4,21,'explosive','missile',3,9,26,3,{accuracy:.96,falloff:.015,ammoType:'missile',ammoCost:1,magazine:2,reloadAP:4,blastRadius:1,scatterRadius:1}),
+ weapon('siege-cannon','Siege cannon',bothShoulders,8,34,'kinetic','gun',3,8,44,5,{falloff:.04,ammoType:'heavy',ammoCost:3,magazine:6,reloadAP:4,penetration:.40}),
+ utility('light-armor-plate','Light armor plating',shoulder,14,10),
+ utility('ceramic-plate','Ceramic armor plating',shoulder,15,16,{resistances:{energy:.15}}),
+ utility('blast-plate','Blast shield plating',shoulder,15,17,{resistances:{explosive:.15}}),
+ utility('targeting-module','Targeting module',shoulder,3,10,{accuracy:.05}),
+ utility('capacitor-module','Auxiliary capacitor',shoulder,4,12,{energy:40}),
+ utility('power-module','Auxiliary power module',shoulder,4,14,{regen:12}),
+ utility('evasion-module','Evasion controller',shoulder,3,10,{evasion:.05})
 ].map(p=>Object.freeze({...p,mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{})})); // catalog
 export const partById=id=>catalog.find(p=>p.id===id);
 export function makeInstance(definitionId,mountedSlots,instanceId){
