@@ -1,4 +1,4 @@
-import {scenarioById,validateScenario} from './scenarios.js?v=17';
+import {scenarioById,validateScenario} from './scenarios.js?v=22';
 import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=21.1';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
@@ -59,7 +59,7 @@ export function newGame(seed=Date.now(),loadouts={},scenario='scrap-yard'){
  const config=validateScenario(typeof scenario==='string'?scenarioById(scenario):scenario);
  const mapTerrain=new Map(config.terrain.map(([x,y,type])=>[key(x,y),type]));
  const units=config.units.map(spec=>{
-  const loadout=spec.team==='friendly'?(loadouts[spec.id]??defaultLoadout(spec.build)):spec.id==='mirror'?(loadouts.atlas??defaultLoadout('atlas')):defaultLoadout(spec.build);
+  const loadout=loadouts[spec.id]??(spec.build==='atlas'||spec.build==='viper'?loadouts[spec.build]:undefined)??defaultLoadout(spec.build);
   const {build,...unitSpec}=spec;
   return buildUnit(unitSpec,loadout.items.map(item=>({...item,slots:[...item.slots]})),loadout);
  }); // units
