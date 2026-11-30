@@ -1,4 +1,4 @@
-import {deriveBuild,presetBuild,presets} from './equipment.js';
+import {deriveBuild,presetBuild,presets} from './equipment.js?v=14.1';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -90,10 +90,11 @@ export function attackPreview(a,b,w,g){
  if(range>w.max)reasons.push('Out of range: range '+range+', maximum '+w.max);
  if(blockers.length)reasons.push('Line of sight blocked by '+blockers.map(p=>p.type+' at '+coord(p.x,p.y)).join('; '));
  const covered=cover(b,a);
- const chance=Math.max(.05,Math.min(.98,(w.accuracy??.9)+(a.accuracy??0)-(b.evasion??0)-(covered?.2:0)));
+ const rangePenalty=Math.max(0,range-w.min)*(w.falloff??0);
+ const chance=Math.max(.05,Math.min(.98,(w.accuracy??.9)+(a.accuracy??0)-(b.evasion??0)-(covered?.2:0)-rangePenalty));
  const resistance=Math.max(0,Math.min(1,b.resistances?.[w.type]??0));
  const damage=Math.max(0,Math.floor(w.damage*(covered?.65:1)*(1-resistance)));
- return {available:reasons.length===0,reasons,cost,chance,damage,covered,range}; // preview
+ return {available:reasons.length===0,reasons,cost,chance,damage,covered,range,rangePenalty}; // preview
 } // attackPreview
 export function canFire(a,b,w,g){
  return attackPreview(a,b,w,g).available;
