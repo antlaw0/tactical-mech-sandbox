@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.15.1.
+Audio-first, accessible turn-based tactical combat. Prototype 0.16.
 
 ## Combat foundation
 
@@ -12,7 +12,7 @@ Audio-first, accessible turn-based tactical combat. Prototype 0.15.1.
 - AI evaluates legal firing positions and targets using expected damage, kill potential, exposure, movement cost, cover and profile-specific range preferences. Scout, defender and sniper profiles are provisional weights.
 - main.js owns the accessible UI, cursor, contextual menus, ARIA announcements and sound dispatch. Do not duplicate combat rules here.
 - audio.js synthesizes sound effects with Web Audio.
-- No fog of war, heat, shields, active reactions or garage yet.
+- No fog of war, heat, shields or active reactions yet.
 
 ## Testing
 
@@ -21,7 +21,7 @@ Use Node.js 22 or newer:
 
 ## Next milestone
 
-Accessible garage with part selection, ammunition allocation, build validation and saved configurations. Keep the existing battlefield interactions stable.
+Garage playtesting, balance and selectable scenarios.
 
 ## Equipment foundation (0.14)
 
@@ -56,4 +56,12 @@ Weapon-specific falloff is subtracted from base accuracy for each Manhattan-dist
 - Explosive misses caused by cover can impact a crossed low barrier. Other misses scatter to a legal cardinal neighbor of the intended square, or leave the battlefield when none exists.
 - AI evaluates nearby empty/terrain impact squares and direct targets, weighting friendly damage negatively. Scores use intended-impact probability, not full scatter expectation.
 - T in battlefield mode opens targeting actions for the cursor. Mobile Targeting mode toggle changes square activation; firing resets it. Menus announce intended splash effects and friendly-fire warnings.
-- Next milestone: accessible garage.
+- Garage implemented in 0.16.
+
+## Garage (0.16)
+
+- Main menu offers Enter garage and Start playtest. Both friendly loadouts are independently editable and auto-saved in browser localStorage under tactical-mech-sandbox.garage.v1.
+- Named individual mech loadouts are reusable on either friendly mech; save, load, delete and factory reset controls are available. Equipping a multi-slot item replaces all conflicting items, announced in preview. Replacement magazines default full; reserves are retained and editable.
+- Garage previews loaded weight, reserve storage, armor, AP/MP, energy, regeneration and deployment errors. Invalid drafts can be saved but cannot deploy.
+- Every new battle reconstructs units from copies of the active configurations; damage and resource consumption never modify the garage. Restart repeats the same builds. Mission controls allow returning to garage or main menu.
+- Storage is browser/device/origin specific, not cloud synchronized. Storage errors are reported; session edits remain usable.
