@@ -281,15 +281,13 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   for(const step of p.path){
    a.x=step.x;a.y=step.y;a.mp--;cost++;
    for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
-    if(!alive(a)||!alive(enemy))break;
+    if(!alive(a)||outcome(g))break;
+    if(!alive(enemy))continue;
     const reaction=reactionPreview(g,enemy,a);
     if(!reaction)continue;
-    const w=reaction.weapon;enemy.overwatch=null;enemy.rp--;
-    const ap=enemy.ap,accuracy=enemy.accuracy;
-    enemy.ap=w.apCost;enemy.accuracy=(accuracy??0)-.15;enemy.aim=0;
+    const w=reaction.weapon;
     const result=resolveAction(g,enemy,{type:'attack',target:a,weapon:w,reaction:true},random);
-    enemy.ap=ap;enemy.accuracy=accuracy;
-    if(result.ok)reactions.push({...result,message:'Overwatch: '+result.message}); // reaction
+    if(result.ok)reactions.push({...result,actor:enemy.id,weapon:w.definitionId??w.id}); // reaction
     g.movementHistory=[];
    } // watchers
    if(!alive(a)||outcome(g))break;
@@ -297,10 +295,15 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   return {ok:true,type:'move',sound:'move',cost,reactions,path:p.path.slice(0,cost),message:a.name+(alive(a)?' moves to ':' destroyed at ')+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
  } // move
  if(action.type!=='attack')return {ok:false,reasons:['Unknown action']}; // unsupported
- const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon,p=attackPreview(a,b,w,g);
+ const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon;
+ const reaction=action.reaction===true;
+ if(reaction&&(a.overwatch!==w.id||!(a.rp>0)))return {ok:false,reasons:['No reserved reaction attack']}; // invalid reaction
+ const p=reaction?reactionPreview(g,a,b)?.preview:attackPreview(a,b,w,g);
+ if(!p)return {ok:false,reasons:['Reaction unavailable']}; // invalid reaction
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
  if(g)g.movementHistory=[];
- a.ap-=p.cost;a.aim=0;a.braced=false;a.overwatch=null;
+ if(reaction)a.rp--;else a.ap-=p.cost;
+ a.aim=0;a.braced=false;a.overwatch=null;
  if(p.energyCost)a.energy-=p.energyCost;
  if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
  const roll=random(),hit=roll<p.chance;
@@ -327,8 +330,8 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   if(!b.square)b.hp-=damage;
   details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
  } // direct attack
- const message=a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute}; // result
+ const message=(reaction?'Overwatch: ':'')+a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
+ return {ok:true,type:'attack',reaction,hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute}; // result
 } // resolveAction
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
@@ -475,6 +478,7 @@ export function enemyRound(g,report){
    if(!plan)break;
    if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});reportMove(result,report);} // move
    if(!alive(e)||outcome(g))break;
+   if(plan.target&&!plan.target.square&&!alive(plan.target))continue; // reaction splash may kill planned target
    if(plan.reload){const result=resolveAction(g,e,{type:'reload',weapon:plan.reload});if(!result.ok)break;report(result.message,result.sound);continue;} // reload
    if(!plan.weapon){report(e.name+' holds fire.','');break;} // no shot
    for(let i=aimCount(g,e,plan);i>0;i--){const aim=resolveAction(g,e,{type:'aim'});if(aim.ok)report(aim.message,aim.sound);} // aim before firing
