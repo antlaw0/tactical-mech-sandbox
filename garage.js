@@ -1,5 +1,5 @@
-import * as E from './engine.js?v=20.1';
-import * as P from './equipment.js?v=18';
+import * as E from './engine.js?v=21';
+import * as P from './equipment.js?v=21';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -51,7 +51,8 @@ function partText(p){
   if(p.id==='guided-missile')details.push('guided flight around obstacles, up to two turns within range');
   if(p.penetration)details.push('ignores '+Math.round(p.penetration*100)+' percent of damage resistance');
  } // weapon
- return details.join(', ');
+ if(p.ability)details.push('Effect '+p.ability.effect,'Amount '+p.ability.amount,'AP cost '+p.ability.ap,'Energy cost '+p.ability.energy,'Range '+p.ability.range,'Uses per mission '+p.ability.uses);
+ return details;
 } // partText
 export function inspectLoadout(id,loadout){
  const d=P.deriveBuild(loadout.items),errors=[...d.errors];
@@ -72,8 +73,12 @@ export function inspectLoadout(id,loadout){
  if(!errors.length){try{E.buildUnit({id,team:'friendly'},loadout.items,loadout);}catch(error){errors.push(error.message);}} // final engine validation
  return {...d,weight,ammoWeight:Math.round(ammoWeight*100)/100,usedStorage:storage,maxMP:m.movement,weightRatio:m.ratio,weightPenalty:m.penalty,errors,valid:!errors.length}; // preview
 } // inspectLoadout
+function lines(id,values){
+ const holder=$(id);holder.replaceChildren();
+ for(const value of values){const line=document.createElement('div');line.textContent=value;holder.append(line);} // individual accessible lines
+} // lines
 function summary(d){
- return 'Armor '+d.armor+'. AP '+d.maxAP+'. MP '+d.maxMP+'. RP '+d.maxRP+'. Energy '+d.energy+', regeneration '+d.regen+'. Loaded weight '+d.weight+' of '+d.capacity+' ('+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity')+'). Ammo weight '+d.ammoWeight+'. Movement penalty '+d.weightPenalty+'. Reserve storage '+d.usedStorage+' of '+d.storage+'. Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points. Evasion '+Math.round(d.evasion*100)+' percentage points. Resistances: '+(Object.entries(d.resistances).map(([type,n])=>type+' '+Math.round(Math.min(1,n)*100)+' percent').join(', ')||'none')+'. '+(d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')+'.');
+ return ['Armor '+d.armor,'AP '+d.maxAP,'MP '+d.maxMP,'RP '+d.maxRP,'Energy '+d.energy,'Energy regeneration '+d.regen,'Loaded weight '+d.weight,'Weight capacity '+d.capacity,'Capacity used '+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity'),'Ammo weight '+d.ammoWeight,'Movement penalty '+d.weightPenalty,'Reserve storage '+d.usedStorage+' of '+d.storage,'Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points','Evasion '+Math.round(d.evasion*100)+' percentage points',...(Object.entries(d.resistances).length?Object.entries(d.resistances).map(([type,n])=>type+' resistance '+Math.round(Math.min(1,n)*100)+' percent'):['Resistances: none']),...d.abilities.map(a=>a.name+': '+a.uses+' uses per mission'),d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')]; // individual stats
 } // summary
 function option(select,value,label){
  const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);
@@ -115,7 +120,7 @@ function renderComparison(){
  if(!proposal){$('garageComparison').textContent='Select a part.';return;} // no selection
  const before=inspectLoadout(selected,current()),after=inspectLoadout(selected,proposal.draft);
  const changes=[['Armor',before.armor,after.armor],['AP',before.maxAP,after.maxAP],['MP',before.maxMP,after.maxMP],['Energy',before.energy,after.energy],['Regeneration',before.regen,after.regen],['Weight',before.weight,after.weight],['Capacity',before.capacity,after.capacity],['Storage capacity',before.storage,after.storage]].filter(([,a,b])=>a!==b).map(([name,a,b])=>name+' '+a+' to '+b);
- $('garageComparison').textContent=(proposal.entry?partText(proposal.entry.p):'Remove item')+'. '+(proposal.removed.length?'Replaces '+proposal.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(', ')+'. ':'')+(changes.length?changes.join('; ')+'. ':'No stat changes. ')+(!after.valid?'Result cannot deploy: '+after.errors.join('; '):'Result ready to deploy.');
+ lines('garageComparison',[...(proposal.entry?partText(proposal.entry.p):['Remove item']),...proposal.removed.map(i=>'Replaces '+(P.partById(i.definitionId)?.name??i.definitionId)),...(changes.length?changes:['No stat changes.']),...summary(after).map(v=>'Result: '+v)]);
 } // renderComparison
 function renderAmmo(){
  const holder=$('garageAmmo');holder.replaceChildren();
@@ -136,7 +141,7 @@ export function refreshDeployment(activeIds){
  deployedIds=activeIds;refreshSummary();
 } // refreshDeployment
 function refreshSummary(){
- $('garageSummary').textContent=summary(inspectLoadout(selected,current()));
+ lines('garageSummary',summary(inspectLoadout(selected,current())));
  const checks=deployedIds.map(id=>[id,inspectLoadout(id,state.current[id])]);
  $('deploymentStatus').textContent=checks.map(([id,d])=>names[id]+': '+(d.valid?'ready':d.errors.join('; '))).join('. ')+'. '+storageNotice;
  const valid=checks.every(([,d])=>d.valid);
