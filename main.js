@@ -1,7 +1,8 @@
-import * as E from './engine.js?v=18';
+import * as E from './engine.js?v=18.1';
 import * as A from './audio.js?v=10';
 import * as G from './garage.js?v=18';
 import {scenarios,scenarioById} from './scenarios.js?v=17';
+import {partById,slotNames} from './equipment.js?v=18';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -139,9 +140,35 @@ function announceAction(msg){
  // Publish after synchronous rendering and focus restoration, including identical results.
  actionTimer=setTimeout(()=>{$('actionSpeech').textContent=msg;},140);
 } // announceAction
+let battleReport=null;
+function briefMessage(msg){
+ return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
+} // briefMessage
+function snapshotUnit(u){
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+} // snapshotUnit
+function beginReport(){
+ battleReport={format:1,version:'0.18.1',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ g.onAction=event=>battleReport.actions.push(event);
+ $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
+} // beginReport
+function exportReport(){
+ if(!battleReport||!g)return '';
+ return JSON.stringify({...battleReport,outcome:E.outcome(g)||'In progress',round:g.round,finalUnits:g.units.map(snapshotUnit)},null,2);
+} // exportReport
+async function copyBattleReport(){
+ const value=exportReport();if(!value)return;
+ try{await navigator.clipboard.writeText(value);$('battleReportStatus').textContent='Complete battle report copied to clipboard.';}
+ catch(error){const field=$('battleReportText');field.hidden=false;field.value=value;field.focus();field.select();$('battleReportStatus').textContent='Clipboard unavailable. Report selected; copy using your device copy command.';} // fallback
+} // copyBattleReport
+$('copyBattleReport').onclick=copyBattleReport;
+$('showBattleReport').onclick=()=>{
+ const field=$('battleReportText');field.hidden=false;field.value=exportReport();field.focus();field.select();
+}; // manual copy
 function report(msg,sound=''){
  if(!msg)return;
- const li=document.createElement('li');li.textContent=msg;$('log').prepend(li);
+ battleReport?.log.push({round:g.round,message:msg}); // full chronological log
+ const li=document.createElement('li');li.textContent=briefMessage(msg);$('log').prepend(li);
  $('announcement').textContent=msg;
  if(!batching)announceAction(msg);
  if(sound){A.play(sound,delay);if(['gun','laser','missile'].includes(sound)){A.play(msg.includes('. Miss.')?'miss':'hit',delay+(sound==='missile'?.65:.35));delay+=.85;}else delay+=.35;} // sound sequence
@@ -292,7 +319,7 @@ function start(){
  let next;
  try{next=E.newGame(Date.now(),G.getLoadouts(),$('scenario').value);}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=g.units.find(u=>u.team==='enemy').id;cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.','turn');squareAt(cursor.x,cursor.y)?.focus();
+ g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=g.units.find(u=>u.team==='enemy').id;cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.','turn');squareAt(cursor.x,cursor.y)?.focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=start;
