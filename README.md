@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.16.
+Audio-first, accessible turn-based tactical combat. Prototype 0.16.1.
 
 ## Combat foundation
 
@@ -65,3 +65,9 @@ Weapon-specific falloff is subtracted from base accuracy for each Manhattan-dist
 - Garage previews loaded weight, reserve storage, armor, AP/MP, energy, regeneration and deployment errors. Invalid drafts can be saved but cannot deploy.
 - Every new battle reconstructs units from copies of the active configurations; damage and resource consumption never modify the garage. Restart repeats the same builds. Mission controls allow returning to garage or main menu.
 - Storage is browser/device/origin specific, not cloud synchronized. Storage errors are reported; session edits remain usable.
+
+## Tactical awareness (0.16.1)
+
+- D assesses the active mech at the cursor without changing battle state or using RNG. Enumerates hostile movement, legal direct and splash targets, refreshed AP/energy and optional reload-before-fire. Reports the strongest repeated single-weapon attack sequence per enemy, summed expected damage relative to current armor. Not a prediction of actual AI decisions; scatter, mixed weapon sequences and coordinated enemy movement are excluded.
+- U reverses the latest successful friendly movement globally, restoring position and MP. Successful attacks/reloads and ending the turn clear history. Rejected actions do not. Matching mobile buttons are available in mission controls.
+- No changes to combat balance or garage storage format.
