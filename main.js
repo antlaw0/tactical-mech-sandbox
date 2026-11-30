@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=17';
+import * as E from './engine.js?v=18';
 import * as A from './audio.js?v=10';
-import * as G from './garage.js?v=17';
+import * as G from './garage.js?v=18';
 import {scenarios,scenarioById} from './scenarios.js?v=17';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
