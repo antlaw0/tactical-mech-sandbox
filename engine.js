@@ -382,6 +382,7 @@ export function shouldBrace(g,u){
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
  g.movementHistory=[];
+ for(const u of g.units.filter(u=>u.team==='friendly'))u.aim=0;
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
   if(!alive(e)||outcome(g))continue;
   resetUnit(e);
@@ -402,6 +403,7 @@ export function enemyRound(g,report){
    if(result.ok)report(result.message,result.sound);
   } // retreat
   if(shouldBrace(g,e)){const result=resolveAction(g,e,{type:'brace'});if(result.ok)report(result.message,result.sound);} // brace after movement
+  e.aim=0;
  } // enemy loop
  if(!outcome(g)){
   g.round++;
