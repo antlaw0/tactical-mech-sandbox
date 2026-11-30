@@ -1,4 +1,4 @@
-import {deriveBuild,presetBuild,presets} from './equipment.js?v=14.1';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=15';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -21,10 +21,34 @@ export function createUnit(spec){
 export function weaponsFor(u){
  return u?(u.equippedWeapons??weapons.filter(w=>!u.weaponIds||u.weaponIds.includes(w.id))):[];
 } // weaponsFor
-export function buildUnit(spec,items){
+export const ammoTypes={light:{weight:.1,storage:1},heavy:{weight:.4,storage:2},missile:{weight:2,storage:5},artillery:{weight:4,storage:10}}; // ammo definitions
+const reservePresets={atlas:{heavy:6,missile:3},viper:{light:12},reaper:{light:15},titan:{heavy:10,missile:5},wraith:{heavy:4,missile:1}}; // provisional mission reserves
+export function ammoWeight(u){
+ let total=0;
+ for(const [type,info] of Object.entries(ammoTypes))total+=(u.reserves?.[type]??0)*info.weight;
+ for(const w of weaponsFor(u))if(w.ammoType)total+=(u.magazines?.[w.id]??0)*ammoTypes[w.ammoType].weight;
+ return Math.round(total*100)/100;
+} // ammoWeight
+export function reserveStorage(u){
+ return Object.entries(ammoTypes).reduce((sum,[type,info])=>sum+(u.reserves?.[type]??0)*info.storage,0);
+} // reserveStorage
+export function refreshWeight(u){
+ if(!u.build)return;
+ const weight=Math.round((u.dryWeight+ammoWeight(u))*100)/100,m=movementFor(u.build.baseMP,weight,u.build.capacity);
+ u.build={...u.build,weight,weightRatio:m.ratio,weightPenalty:m.penalty,maxMP:m.movement};
+ u.maxMP=m.movement;
+} // refreshWeight
+export function buildUnit(spec,items,loadout={}){
  const d=deriveBuild(items);
  if(!d.valid)throw new Error(d.errors.join('. '));
- return createUnit({...spec,items,build:d,hp:d.armor,max:d.armor,maxMP:d.maxMP,maxAP:d.maxAP,mp:d.maxMP,ap:d.maxAP,maxRP:d.maxRP,rp:d.maxRP,accuracy:d.accuracy,evasion:d.evasion,resistances:d.resistances,equippedWeapons:d.weapons}); // constructed unit
+ const u=createUnit({...spec,items,build:d,hp:d.armor,max:d.armor,maxMP:d.maxMP,maxAP:d.maxAP,mp:d.maxMP,ap:d.maxAP,maxRP:d.maxRP,rp:d.maxRP,accuracy:d.accuracy,evasion:d.evasion,resistances:d.resistances,equippedWeapons:d.weapons,dryWeight:d.weight,maxEnergy:d.energy,energy:d.energy,energyRegen:d.regen,reserves:{light:0,heavy:0,missile:0,artillery:0,...(loadout.reserves??reservePresets[spec.id]??{})},magazines:Object.fromEntries(d.weapons.filter(w=>w.ammoType).map(w=>[w.id,loadout.magazines?.[w.id]??w.magazine]))}); // constructed unit
+ for(const [type,n] of Object.entries(u.reserves))if(!ammoTypes[type]||!Number.isInteger(n)||n<0)throw new Error('Invalid reserve ammunition: '+type);
+ for(const w of d.weapons.filter(w=>w.ammoType))if(!Number.isInteger(u.magazines[w.id])||u.magazines[w.id]<0||u.magazines[w.id]>w.magazine)throw new Error('Invalid magazine: '+w.name);
+ if(reserveStorage(u)>d.storage)throw new Error('Ammunition storage exceeded');
+ refreshWeight(u);
+ if(u.build.weightRatio>2)throw new Error('Loaded weight exceeds 200 percent');
+ u.mp=u.maxMP;
+ return u;
 } // buildUnit
 export function newGame(seed=Date.now()){
  return {round:1,done:false,seed,random:seededRandom(seed),units:[
@@ -54,28 +78,31 @@ export function reachable(g,u){
  } // queue
  return q.slice(1);
 } // reachable
-export function sightBlockers(a,b,g){
- const blockers=[],seen=new Set();
- function inspect(x,y){
+export function sightDetails(a,b,g){
+ const blockers=[],corners=[],seen=new Set();
+ function inspect(x,y,corner=false){
   if((x===a.x&&y===a.y)||(x===b.x&&y===b.y))return;
   const k=key(x,y);if(seen.has(k))return;seen.add(k);
   const type=terrain.get(k);
   const u=g?.units.find(u=>alive(u)&&u.id!==a.id&&u.id!==b.id&&u.x===x&&u.y===y);
-  if(type)blockers.push({x,y,type}); // terrain blocker
-  else if(u)blockers.push({x,y,type:u.team+' mech '+u.name}); // unit blocker
+  if(type)(corner?corners:blockers).push({x,y,type}); // terrain blocker
+  else if(u&&!corner)blockers.push({x,y,type:u.team+' mech '+u.name}); // unit blocker
  } // inspect
  let x=a.x,y=a.y;const dx=b.x-x,dy=b.y-y,nx=Math.abs(dx),ny=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
  let ix=0,iy=0;
  while(ix<nx||iy<ny){
   const d=(1+2*ix)*ny-(1+2*iy)*nx;
   if(d===0){
-   inspect(x+sx,y);inspect(x,y+sy);
+   const before=corners.length;inspect(x+sx,y,true);inspect(x,y+sy,true);
+   if(corners.length-before===2)blockers.push(...corners.splice(before,2)); // sealed terrain corner
    x+=sx;y+=sy;ix++;iy++;
   }else if(d<0){x+=sx;ix++;}else{y+=sy;iy++;} // grid step
   inspect(x,y);
  } // traversal
- return blockers;
-} // sightBlockers
+ return {blockers,corners}; // firing line
+} // sightDetails
+export function sightBlockers(a,b,g){return sightDetails(a,b,g).blockers;} // sightBlockers
+export function partialCover(a,b,g){return cover(b,a)||sightDetails(a,b,g).corners.length>0;} // partialCover
 export function sight(a,b,g){
  return sightBlockers(a,b,g).length===0;
 } // sight
@@ -85,21 +112,40 @@ export function attackPreview(a,b,w,g){
  if(a.team===b.team)reasons.push('Cannot attack ally');
  if(!equipped)reasons.push('Weapon not equipped');
  if(a.ap<cost)reasons.push('Requires '+cost+' action points; '+a.ap+' remaining');
+ const energyCost=w.energyCost??0,ammoCost=w.ammoCost??0,loaded=a.magazines?.[w.id]??0;
+ if(energyCost>(a.energy??0))reasons.push('Requires '+energyCost+' Energy; '+(a.energy??0)+' remaining');
+ if(ammoCost>loaded)reasons.push('Requires '+ammoCost+' loaded '+w.ammoType+' ammo; '+loaded+' remaining');
  const range=distance(a,b),blockers=sightBlockers(a,b,g);
  if(range<w.min)reasons.push('Too close: range '+range+', minimum '+w.min);
  if(range>w.max)reasons.push('Out of range: range '+range+', maximum '+w.max);
  if(blockers.length)reasons.push('Line of sight blocked by '+blockers.map(p=>p.type+' at '+coord(p.x,p.y)).join('; '));
- const covered=cover(b,a);
+ const covered=partialCover(a,b,g);
  const rangePenalty=Math.max(0,range-w.min)*(w.falloff??0);
  const chance=Math.max(.05,Math.min(.98,(w.accuracy??.9)+(a.accuracy??0)-(b.evasion??0)-(covered?.2:0)-rangePenalty));
  const resistance=Math.max(0,Math.min(1,b.resistances?.[w.type]??0));
  const damage=Math.max(0,Math.floor(w.damage*(covered?.65:1)*(1-resistance)));
- return {available:reasons.length===0,reasons,cost,chance,damage,covered,range,rangePenalty}; // preview
+ return {available:reasons.length===0,reasons,cost,chance,damage,covered,range,rangePenalty,energyCost,ammoCost,loaded}; // preview
 } // attackPreview
 export function canFire(a,b,w,g){
  return attackPreview(a,b,w,g).available;
 } // canFire
+export function reloadPreview(a,w,g){
+ const equipped=weaponsFor(a).find(v=>v.id===w?.id),reasons=[];
+ if(!a||!alive(a)||g?.done||!equipped?.ammoType)return {available:false,reasons:['Weapon cannot be reloaded'],cost:0,amount:0}; // invalid
+ w=equipped;
+ const cost=w.reloadAP,loaded=a.magazines?.[w.id]??0,reserve=a.reserves?.[w.ammoType]??0,amount=Math.min(w.magazine-loaded,reserve);
+ if(a.ap<cost)reasons.push('Requires '+cost+' action points; '+a.ap+' remaining');
+ if(loaded>=w.magazine)reasons.push('Magazine full');
+ if(!reserve)reasons.push('No '+w.ammoType+' reserve ammunition');
+ return {available:reasons.length===0,reasons,cost,amount,loaded,reserve}; // preview
+} // reloadPreview
 export function resolveAction(g,a,action,random=g?.random??Math.random){
+ if(action.type==='reload'){
+  const w=weaponsFor(a).find(v=>v.id===action.weapon?.id),p=reloadPreview(a,w,g);
+  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
+  a.ap-=p.cost;a.magazines[w.id]+=p.amount;a.reserves[w.ammoType]-=p.amount;
+  return {ok:true,type:'reload',sound:'select',message:a.name+' reloads '+w.name+'. '+a.magazines[w.id]+' of '+w.magazine+' loaded. '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve. '+a.ap+' action points remaining.'}; // result
+ } // reload
  if(action.type==='move'){
   const p=g&&!g.done&&alive(a)&&reachable(g,a).find(p=>p.x===action.x&&p.y===action.y);
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
@@ -110,9 +156,11 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon,p=attackPreview(a,b,w,g);
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
  a.ap-=p.cost;
+ if(p.energyCost)a.energy-=p.energyCost;
+ if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
  const hit=random()<p.chance,damage=hit?Math.min(b.hp,p.damage):0;
  b.hp-=damage;
- const message=a.name+' fires '+w.name+' at '+b.name+'. '+(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.')+' '+a.name+' has '+a.ap+' action points remaining.';
+ const message=a.name+' fires '+w.name+' at '+b.name+'. '+(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.')+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
  return {ok:true,type:'attack',hit,damage,destroyed:!alive(b),sound:w.kind,message}; // result
 } // resolveAction
 export function fire(a,b,w,g,random=g?.random??Math.random){
@@ -148,9 +196,12 @@ export function choosePlan(g,u){
    } // weapons
   } // targets
  } // positions
+ const reload=weaponsFor(u).filter(w=>w.ammoType&&(u.magazines?.[w.id]??0)<w.ammoCost&&reloadPreview(u,w,g).available).sort((a,b)=>b.damage-a.damage)[0];
+ if(!best&&reload)return {p:{x:u.x,y:u.y,cost:0},reload}; // reload when no usable shot
  return best??approach;
 } // choosePlan
 function resetUnit(u){
+ if(u.maxEnergy!==undefined)u.energy=Math.min(u.maxEnergy,u.energy+u.energyRegen);
  u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
 } // resetUnit
 export function enemyRound(g,report){
@@ -161,6 +212,7 @@ export function enemyRound(g,report){
    const plan=choosePlan(g,e);
    if(!plan)break;
    if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});if(result.ok)report(result.message,result.sound);} // move
+   if(plan.reload){const result=resolveAction(g,e,{type:'reload',weapon:plan.reload});if(!result.ok)break;report(result.message,result.sound);continue;} // reload
    if(!plan.weapon){report(e.name+' holds fire.','');break;} // no shot
    const result=resolveAction(g,e,{type:'attack',target:plan.target,weapon:plan.weapon});
    if(!result.ok)break;
