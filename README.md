@@ -107,3 +107,7 @@ Copy battle report exports compact JSON containing scenario, seed, deployed equi
 - Repair module: hand, 3 AP, 15 Energy, 20 Armor to self or adjacent ally, two uses per mission. Shield generator: shoulder, 2 AP, 20 Energy, 25 shield, three uses, expires on own reset. Emergency capacitor: shoulder, 2 AP, restores up to 30 Energy, two uses. No resurrection or permanent resource changes; shields absorb post-resistance damage.
 - Q or active utility button opens target/module actions. Active mech context menu also lists utilities. Reports include uses and shield state. Garage summary and comparison use individual block lines.
 - Initial AI uses utilities after offensive actions and retreat; not a dedicated support planner. 160 custom Atlas utility-build simulations, four mirror timeouts, no detected resource or damage accounting violations. Other planned utility effects remain deferred.
+
+## Part descriptions (0.21.1)
+
+All 61 catalog entries have concise tactical descriptions covering strengths and trade-offs. The garage announces only the selected description on selection changes; detailed statistics and comparisons remain separately readable without a long automatic announcement. Corrected the shield regression expectation (seven damage against an unresistant target). No equipment balance changes.
