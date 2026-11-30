@@ -182,18 +182,21 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  if(action.type==='reload'){
   const w=weaponsFor(a).find(v=>v.id===action.weapon?.id),p=reloadPreview(a,w,g);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
+  g.movementHistory=[];
   a.ap-=p.cost;a.magazines[w.id]+=p.amount;a.reserves[w.ammoType]-=p.amount;
   return {ok:true,type:'reload',sound:'select',message:a.name+' reloads '+w.name+'. '+a.magazines[w.id]+' of '+w.magazine+' loaded. '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve. '+a.ap+' action points remaining.'}; // result
  } // reload
  if(action.type==='move'){
   const p=g&&!g.done&&alive(a)&&reachable(g,a).find(p=>p.x===action.x&&p.y===action.y);
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
+  if(a.team==='friendly'){(g.movementHistory??=[]).push({id:a.id,x:a.x,y:a.y,mp:a.mp,toX:p.x,toY:p.y});} // reversible movement
   a.x=p.x;a.y=p.y;a.mp-=p.cost;
   return {ok:true,type:'move',sound:'move',cost:p.cost,message:a.name+' moves to '+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
  } // move
  if(action.type!=='attack')return {ok:false,reasons:['Unknown action']}; // unsupported
  const b=action.target,w=weaponsFor(a).find(v=>v.id===action.weapon.id)??action.weapon,p=attackPreview(a,b,w,g);
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
+ if(g)g.movementHistory=[];
  a.ap-=p.cost;
  if(p.energyCost)a.energy-=p.energyCost;
  if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
@@ -285,6 +288,7 @@ function resetUnit(u){
 } // resetUnit
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
+ g.movementHistory=[];
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
   if(!alive(e)||outcome(g))continue;
   resetUnit(e);
@@ -304,3 +308,52 @@ export function enemyRound(g,report){
   for(const u of g.units.filter(u=>u.team==='friendly'&&alive(u)))resetUnit(u);
  } // reset
 } // enemyRound
+
+export function undoMovement(g){
+ const step=g?.movementHistory?.at(-1);
+ if(g?.done||!step)return {ok:false,message:'No movement available to undo.'}; // unavailable
+ const u=g.units.find(v=>v.id===step.id&&alive(v));
+ if(!u||u.x!==step.toX||u.y!==step.toY||blocked(g,step.x,step.y))return {ok:false,message:'Previous position is no longer available.'}; // stale
+ g.movementHistory.pop();
+ u.x=step.x;u.y=step.y;u.mp=step.mp;
+ return {ok:true,unit:u,message:u.name+' movement undone. Returned to '+coord(u.x,u.y)+'. '+u.mp+' movement points remaining.'}; // result
+} // undoMovement
+export function assessThreat(g,u,x,y){
+ if(!g||g.done||!u||!alive(u))return {available:false,message:'No active mech to assess.'}; // unavailable
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>9||y<0||y>9)return {available:false,message:'Outside battlefield.'}; // bounds
+ if((x!==u.x||y!==u.y)&&blocked(g,x,y))return {available:false,message:coord(x,y)+' is occupied or blocked. Cannot assess as a destination.'}; // obstacle
+ const projected={...u,x,y},base={...g,units:g.units.map(v=>v===u?projected:v)},threats=[];
+ for(const enemy of base.units.filter(v=>alive(v)&&v.team!==u.team)){
+  const ready={...enemy,mp:enemy.maxMP,ap:enemy.maxAP,energy:Math.min(enemy.maxEnergy??Infinity,(enemy.energy??0)+(enemy.energyRegen??0)),magazines:{...enemy.magazines}};
+  const readyGame={...base,units:base.units.map(v=>v===enemy?ready:v)};
+  let best=null;
+  for(const pos of [{x:ready.x,y:ready.y,cost:0},...reachable(readyGame,ready)]){
+   const shooter={...ready,x:pos.x,y:pos.y},sim={...readyGame,units:readyGame.units.map(v=>v===ready?shooter:v)};
+   for(const w of weaponsFor(shooter)){
+    const variants=[{unit:shooter,reload:false}];
+    const reload=reloadPreview(shooter,w,sim);
+    if(reload.available&&shooter.ap>=reload.cost+w.apCost)variants.push({unit:{...shooter,ap:shooter.ap-reload.cost,magazines:{...shooter.magazines,[w.id]:reload.loaded+reload.amount}},reload:true});
+    const targets=[projected];
+    if(w.blastRadius)for(let dy=-w.blastRadius;dy<=w.blastRadius;dy++)for(let dx=-w.blastRadius;dx<=w.blastRadius;dx++){
+     const tx=x+dx,ty=y+dy;
+     if(Math.abs(dx)+Math.abs(dy)>w.blastRadius||tx<0||tx>9||ty<0||ty>9||(!dx&&!dy))continue;
+     targets.push(squareTarget(sim,tx,ty));
+    } // nearby blast targets
+    for(const variant of variants)for(const target of targets){
+     const q=attackPreview(variant.unit,target,w,sim);
+     if(!q.available)continue;
+     const damage=w.blastRadius?(q.blast.find(e=>e.unit.id===u.id)?.damage??0):q.damage;
+     if(!damage)continue;
+     const shots=Math.min(Math.floor(variant.unit.ap/w.apCost),w.ammoCost?Math.floor((variant.unit.magazines[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(variant.unit.energy/w.energyCost):Infinity);
+     const expected=q.chance*damage*shots;
+     if(!best||expected>best.expected)best={enemy:enemy.name,weapon:w.name,position:pos,impact:{x:target.x,y:target.y},damage,chance:q.chance,shots,expected,reload:variant.reload}; // best threat
+    } // attacks
+   } // weapons
+  } // positions
+  if(best)threats.push(best);
+ } // enemies
+ threats.sort((a,b)=>b.expected-a.expected);
+ const expected=threats.reduce((sum,t)=>sum+t.expected,0);
+ const level=expected===0?'No identified direct or intended splash threat':expected>=u.hp?'Extreme':expected>=u.hp*.5?'High':expected>=u.hp*.2?'Moderate':'Low';
+ return {available:true,threats,expected,level,message:coord(x,y)+'. '+u.name+'. '+level+'. Estimated incoming damage '+Math.round(expected)+' of '+u.hp+' current armor. '+(threats.length?threats.map(t=>t.enemy+' can '+(t.position.cost?'move to '+coord(t.position.x,t.position.y)+' and ':'')+(t.reload?'reload and ':'')+'fire '+t.weapon+' at '+coord(t.impact.x,t.impact.y)+'. Up to '+t.shots+' attacks, '+t.damage+' damage each, '+Math.round(t.chance*100)+' percent accuracy.').join(' '):'No legal damaging shot found.')+' Estimate assumes independent enemy moves and repeated use of one weapon; scatter and combined weapon sequences are not included.'}; // assessment
+} // assessThreat
