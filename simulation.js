@@ -52,7 +52,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
      if(action.type==='reload'){stats.reloads++;perUnit[u.id].reloads++;} // reload
      if(action.type==='attack'){
       stats.attacks++;perUnit[u.id].attacks++;const w=perWeapon[action.weapon.definitionId??action.weapon.id]??={attacks:0,hits:0,damage:0,friendlyFire:0};w.attacks++;if(result.hit){stats.hits++;w.hits++;perUnit[u.id].hits++;} // hit
-      for(const v of g.units){const damage=before.get(v.id)-v.hp;perUnit[v.id].taken+=damage;if(v.team!==u.team){stats.damage[u.team]+=damage;w.damage+=damage;perUnit[u.id].damage+=damage;}else{stats.friendlyFire+=damage;w.friendlyFire+=damage;} // attribution} // damage
+      for(const v of g.units){const damage=before.get(v.id)-v.hp;perUnit[v.id].taken+=damage;if(v.team!==u.team){stats.damage[u.team]+=damage;w.damage+=damage;perUnit[u.id].damage+=damage;}else{stats.friendlyFire+=damage;w.friendlyFire+=damage;} } // damage attribution
      } // attack
     }; // execute
     if(plan.p.cost)execute({type:'move',x:plan.p.x,y:plan.p.y});
