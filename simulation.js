@@ -11,26 +11,13 @@ export function assertState(g){
   if(Math.abs(u.build.weight-u.dryWeight-E.ammoWeight(u))>.001)throw new Error(u.id+' weight mismatch');
   if(E.alive(u)){
    const k=E.key(u.x,u.y);
-   if(u.x<0||u.x>9||u.y<0||u.y>9||E.walls.has(k)||occupied.has(k))throw new Error(u.id+' invalid position '+k);
+   if(!E.inBounds(g,u.x,u.y)||E.wallsOf(g).has(k)||occupied.has(k))throw new Error(u.id+' invalid position '+k);
    occupied.add(k);
   } // living positions
  } // units
 } // assertState
 export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true}}={}){
- const g=E.newGame(seed,loadouts),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,damage:{friendly:0,enemy:0},friendlyFire:0};
- if(scenario==='duel')g.units=g.units.filter(u=>['atlas','titan'].includes(u.id));
- else if(scenario==='skirmish')g.units=g.units.filter(u=>u.id!=='reaper');
- else if(scenario==='clustered'){
-  const positions={atlas:[0,7],viper:[1,7],reaper:[5,1],titan:[5,2],wraith:[6,2]};
-  for(const u of g.units)[u.x,u.y]=positions[u.id];
- }else if(scenario==='fortified'){
-  const positions={atlas:[7,0],viper:[6,0],reaper:[7,4],titan:[8,4],wraith:[9,4]};
-  for(const u of g.units)[u.x,u.y]=positions[u.id];
- }else if(scenario==='mirror'){
-  g.units=g.units.filter(u=>u.id==='atlas');
-  const enemy=E.buildUnit({id:'mirror',name:'Mirror Atlas',team:'enemy',x:8,y:2,profile:g.units[0].profile},g.units[0].items,loadouts.atlas??E.defaultLoadout('atlas'));
-  g.units.push(enemy);
- }else if(scenario!=='scrap-yard')throw new Error('Unknown scenario '+scenario);
+ const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(swap)for(const u of g.units)u.team=u.team==='friendly'?'enemy':'friendly';
  for(const u of g.units)if(profiles[u.team])u.profile=profiles[u.team];
  assertState(g);
