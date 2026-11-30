@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=18';
+import * as E from './engine.js?v=20';
 import * as P from './equipment.js?v=18';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
@@ -48,6 +48,7 @@ function partText(p){
   if(p.ammoType)details.push(p.ammoType+' ammo '+p.ammoCost+' per attack','magazine '+p.magazine,'reload AP '+p.reloadAP);
   if(p.energyCost)details.push('Energy cost '+p.energyCost);
   if(p.blastRadius)details.push('blast radius '+p.blastRadius);
+  if(p.id==='guided-missile')details.push('guided flight around obstacles, up to two turns within range');
   if(p.penetration)details.push('ignores '+Math.round(p.penetration*100)+' percent of damage resistance');
  } // weapon
  return details.join(', ');
