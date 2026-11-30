@@ -357,22 +357,41 @@ export function retreatPlan(g,u){
  } // reachable positions
  return best.cost?best:null;
 } // retreatPlan
-function resetUnit(u){
+export function resetUnit(u){
  if(u.maxEnergy!==undefined)u.energy=Math.min(u.maxEnergy,u.energy+u.energyRegen);
  u.aim=0;u.braced=false;u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
 } // resetUnit
+// Aim only with surplus AP that cannot buy another shot of the chosen weapon.
+export function aimCount(g,u,plan){
+ if(!plan?.weapon||!plan.target)return 0;
+ const w=plan.weapon,q=attackPreview(u,plan.target,w,g);
+ if(!q.available)return 0;
+ const affordable=Math.min(Math.floor(u.ap/w.apCost),w.ammoCost?Math.floor((u.magazines?.[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(u.energy/w.energyCost):Infinity);
+ let count=Math.min(3-(u.aim??0),u.ap-affordable*w.apCost);
+ while(count>0){
+  const improved=attackPreview({...u,aim:(u.aim??0)+count},plan.target,w,g);
+  if(improved.chance>q.chance+.001)return count;
+  count--;
+ } // useful aim
+ return 0;
+} // aimCount
+export function shouldBrace(g,u){
+ if(!tacticalPreview(g,u,'brace').available||outcome(g))return false;
+ return g.units.some(v=>alive(v)&&v.team!==u.team&&weaponsFor(v).some(w=>distance(v,u)<=w.max+v.maxMP)); // nearby threat
+} // shouldBrace
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
  g.movementHistory=[];
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
   if(!alive(e)||outcome(g))continue;
   resetUnit(e);
-  while(e.ap>0&&!outcome(g)){
+  while(alive(e)&&e.ap>0&&!outcome(g)){
    const plan=choosePlan(g,e);
    if(!plan)break;
    if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});if(result.ok)report(result.message,result.sound);} // move
    if(plan.reload){const result=resolveAction(g,e,{type:'reload',weapon:plan.reload});if(!result.ok)break;report(result.message,result.sound);continue;} // reload
    if(!plan.weapon){report(e.name+' holds fire.','');break;} // no shot
+   for(let i=aimCount(g,e,plan);i>0;i--){const aim=resolveAction(g,e,{type:'aim'});if(aim.ok)report(aim.message,aim.sound);} // aim before firing
    const result=resolveAction(g,e,{type:'attack',target:plan.target,weapon:plan.weapon});
    if(!result.ok)break;
    report(result.message,result.sound);
@@ -382,6 +401,7 @@ export function enemyRound(g,report){
    const result=resolveAction(g,e,{type:'move',x:retreat.x,y:retreat.y}); // reposition
    if(result.ok)report(result.message,result.sound);
   } // retreat
+  if(shouldBrace(g,e)){const result=resolveAction(g,e,{type:'brace'});if(result.ok)report(result.message,result.sound);} // brace after movement
  } // enemy loop
  if(!outcome(g)){
   g.round++;
