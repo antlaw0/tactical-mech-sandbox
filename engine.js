@@ -292,6 +292,33 @@ export function choosePlan(g,u,{scatterAware=true}={}){
  if(!best&&reload)return {p:{x:u.x,y:u.y,cost:0},reload}; // reload when no usable shot
  return best??approach;
 } // choosePlan
+// Use remaining MP after attacks to reduce exposure without abandoning useful range.
+export function retreatPlan(g,u){
+ if(!alive(u)||!u.mp||outcome(g))return null;
+ const foes=g.units.filter(v=>alive(v)&&v.team!==u.team);
+ function score(p){
+  const me={...u,x:p.x,y:p.y},sim={...g,units:g.units.map(v=>v===u?me:v)};
+  let risk=0;
+  for(const v of foes){
+   const ready={...v,ap:v.maxAP,mp:v.maxMP,energy:Math.min(v.maxEnergy??Infinity,(v.energy??0)+(v.energyRegen??0))};
+   const shots=weaponsFor(ready).map(w=>{
+    const q=attackPreview(ready,me,w,sim);
+    return q.available?q.chance*q.damage*Math.min(Math.floor(ready.ap/w.apCost),w.ammoCost?Math.floor((ready.magazines?.[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(ready.energy/w.energyCost):Infinity):0;
+   }); // possible weapons
+   risk+=Math.max(0,...shots);
+  } // opposing mechs
+  const nearest=Math.min(...foes.map(v=>distance(me,v)));
+  const ideal=u.profile==='sniper'?5:Math.max(2,Math.min(4,...weaponsFor(u).map(w=>w.max)));
+  return risk+Math.abs(nearest-ideal)*2+p.cost*.5;
+ } // score
+ const start={x:u.x,y:u.y,cost:0}; // current position
+ let best=start,bestScore=score(start);
+ for(const p of reachable(g,u)){
+  const value=score(p);
+  if(value<bestScore-1){best=p;bestScore=value;} // improve position
+ } // reachable positions
+ return best.cost?best:null;
+} // retreatPlan
 function resetUnit(u){
  if(u.maxEnergy!==undefined)u.energy=Math.min(u.maxEnergy,u.energy+u.energyRegen);
  u.mp=u.maxMP;u.ap=u.maxAP;if(u.maxRP!==undefined)u.rp=u.maxRP;
@@ -312,6 +339,11 @@ export function enemyRound(g,report){
    if(!result.ok)break;
    report(result.message,result.sound);
   } // action loop
+  const retreat=retreatPlan(g,e);
+  if(retreat){
+   const result=resolveAction(g,e,{type:'move',x:retreat.x,y:retreat.y}); // reposition
+   if(result.ok)report(result.message,result.sound);
+  } // retreat
  } // enemy loop
  if(!outcome(g)){
   g.round++;
