@@ -1,6 +1,7 @@
-import * as E from './engine.js?v=16.1';
+import * as E from './engine.js?v=17';
 import * as A from './audio.js?v=10';
-import * as G from './garage.js?v=16';
+import * as G from './garage.js?v=17';
+import {scenarios,scenarioById} from './scenarios.js?v=17';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -118,13 +119,13 @@ function activateSquare(x,y){
  if(g.done)return;
  cursor={x,y};refreshCursor(false);
  if(targetingMode){openActions(x,y,false,true);return;} // targeting mode
- const u=cursorUnit(),a=active(),type=E.terrain.get(E.key(x,y));
+ const u=cursorUnit(),a=active(),type=E.terrainOf(g).get(E.key(x,y));
  if(u){
   if(u.team==='friendly'&&u.id!==unitId){unitId=u.id;render();report('Commanding '+u.name);returnSquare(x,y);}
   else openActions(x,y);
   return;
  } // unit activation
- if(type){report(E.coord(x,y)+'. '+type+'. '+E.coverType(x,y)+' cover. Blocks movement.');return;}
+ if(type){report(E.coord(x,y)+'. '+type+'. '+E.coverType(x,y,g)+' cover. Blocks movement.');return;}
  if(a&&E.reachable(g,a).some(p=>p.x===x&&p.y===y)){moveTo(x,y);returnSquare(x,y);return;}
  const route=a?E.reachable(g,{...a,mp:100}).find(p=>p.x===x&&p.y===y):null;
  report(E.coord(x,y)+'. Cannot move. '+(route?'Requires '+route.cost+' movement points; '+a.mp+' remaining.':'No legal path.'));
@@ -167,9 +168,9 @@ function cursorUnit(){
  return g.units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
 } // cursorUnit
 function refreshCursor(announce=false){
- const u=cursorUnit(),a=active(),b=target(),type=E.terrain.get(E.key(cursor.x,cursor.y));
+ const u=cursorUnit(),a=active(),b=target(),type=E.terrainOf(g).get(E.key(cursor.x,cursor.y));
  const p=a&&!g.done?E.reachable(g,a).find(p=>p.x===cursor.x&&p.y===cursor.y):null;
- const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max:type?type+', '+E.coverType(cursor.x,cursor.y)+' cover':'open ground'];
+ const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max:type?type+', '+E.coverType(cursor.x,cursor.y,g)+' cover':'open ground'];
  if(a&&u!==a)parts.push(relative(a,cursor)+' of '+a.name);
  if(p)parts.push('reachable, movement cost '+p.cost);
  else if(!u&&!type&&a)parts.push('not reachable this turn');
@@ -185,7 +186,7 @@ function refreshCursor(announce=false){
  if(announce)$('cursorSpeech').textContent=keyboardLocked?(squareAt(cursor.x,cursor.y)?.getAttribute('aria-label')||msg):msg;
 } // refreshCursor
 function setCursor(x,y){
- if(x<0||x>9||y<0||y>9){$('cursorSpeech').textContent='Battlefield edge. '+E.coord(cursor.x,cursor.y);return;} // boundary
+ if(!E.inBounds(g,x,y)){$('cursorSpeech').textContent='Battlefield edge. '+E.coord(cursor.x,cursor.y);return;} // boundary
  cursor={x,y};refreshCursor(true);A.play('select');
 } // setCursor
 function selectCursor(restoreFocus=true){
@@ -200,7 +201,7 @@ function render(){
  options($('unit'),friends.map(u=>[u.id,u.name]),unitId);unitId=$('unit').value;
  options($('target'),enemies.map(u=>[u.id,u.name]),targetId);targetId=$('target').value;
  const a=active(),b=target(),end=E.outcome(g);
- g.done=!!end;$('round').textContent=end||'Round '+g.round;
+ g.done=!!end;$('round').textContent=end||g.scenarioName+'. Round '+g.round;
  $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+buildInfo(a):'No surviving friendly units.';
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
@@ -230,27 +231,30 @@ function render(){
  $('end').disabled=g.done;$('unit').disabled=!friends.length||g.done;$('target').disabled=!enemies.length||g.done;
  $('destination').disabled=!dest.length;
  const board=$('board');
+ board.style.gridTemplateColumns='repeat('+(g.width+1)+',minmax(0,1fr))';
+ board.style.maxHeight='';
+ board.style.setProperty('--map-ratio',String((g.width+1)/(g.height+1)));
  const oldCells=new Map([...board.querySelectorAll('[data-square]')].map(el=>[el.dataset.square,el]));
  const firstBuild=oldCells.size===0;
  const blockers=a&&b?E.sightBlockers(a,b,g):[];
  function axis(label){
   const cell=document.createElement('span');cell.className='axis';cell.setAttribute('aria-hidden','true');cell.textContent=label;board.append(cell);
  } // axis
- if(firstBuild){axis('');for(let x=0;x<10;x++)axis(String(x+1));} // axis header 
- for(let y=0;y<10;y++){
+ if(firstBuild){axis('');for(let x=0;x<g.width;x++)axis(String(x+1));} // axis header 
+ for(let y=0;y<g.height;y++){
  if(firstBuild)axis(String.fromCharCode(65+y));
- for(let x=0;x<10;x++){
+ for(let x=0;x<g.width;x++){
   const cell=oldCells.get(E.key(x,y))||document.createElement('button'),u=g.units.find(u=>E.alive(u)&&u.x===x&&u.y===y);
-  cell.className=u?u.team+(u.id===unitId?' selected':''):E.walls.has(E.key(x,y))?'wall':'empty';
+  cell.className=u?u.team+(u.id===unitId?' selected':''):E.wallsOf(g).has(E.key(x,y))?'wall':'empty';
   if(u&&u.id===targetId)cell.classList.add('targeted');
   if(blockers.some(p=>p.x===x&&p.y===y))cell.classList.add('los-blocker');
-  const type=E.terrain.get(E.key(x,y));
+  const type=E.terrainOf(g).get(E.key(x,y));
   if(type)cell.classList.add(type==='rock'?'rock':type==='scrap barricade'?'scrap':'barrier');
   cell.dataset.square=E.key(x,y);
   cell.type='button';
   const p=dest.find(p=>p.x===x&&p.y===y);
   const mode=$('verbosity').value;
-  const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y)+' cover':'open');
+  const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y,g)+' cover':'open');
   const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+'. Movement '+u.mp+'. Actions '+u.ap+'. '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
   cell.setAttribute('aria-label',description);
   cell.onfocus=()=>{cursor={x,y};refreshCursor(false);}; // keyboard focus
@@ -286,9 +290,9 @@ function moveTo(x,y){
 } // moveTo
 function start(){
  let next;
- try{next=E.newGame(Date.now(),G.getLoadouts());}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
+ try{next=E.newGame(Date.now(),G.getLoadouts(),$('scenario').value);}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;$('threatResult').textContent='';$('garage').hidden=true;cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
+ g=next;$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=g.units.find(u=>u.team==='enemy').id;cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.','turn');squareAt(cursor.x,cursor.y)?.focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=start;
@@ -301,7 +305,10 @@ function exitMission(toGarage){
 } // exitMission
 $('missionGarage').onclick=()=>exitMission(true);
 $('missionMenu').onclick=()=>exitMission(false);
+for(const scenario of scenarios){const option=document.createElement('option');option.value=scenario.id;option.textContent=scenario.name+' ('+scenario.width+' by '+scenario.height+')';$('scenario').append(option);} // scenario choices
+function scenarioInfo(){const s=scenarioById($('scenario').value);$('scenarioDescription').textContent=s.description+' '+s.width+' columns, '+s.height+' rows. Objective: destroy all enemies.';G.refreshDeployment(s.units.filter(u=>u.team==='friendly').map(u=>u.id));} // scenarioInfo
 G.initGarage(start);
+$('scenario').onchange=scenarioInfo;scenarioInfo();
 $('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
 $('volume').oninput=$('sound').onchange;
 $('unit').onchange=()=>{unitId=$('unit').value;A.play('select');render();report($('stats').textContent);}; // unit selection
@@ -314,7 +321,7 @@ $('scan').onclick=()=>{
 }; // scan
 $('terrain').onclick=()=>{
  const a=active();if(!a)return;
- const msg='Obstacles near '+a.name+': '+[...E.walls].map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};}).filter(p=>E.distance(a,p)<=4).map(p=>E.terrain.get(E.key(p.x,p.y))+' '+E.coverType(p.x,p.y)+' cover at '+E.coord(p.x,p.y)+', '+relative(a,p)).join('; ')+'. '+E.reachable(g,a).length+' reachable destinations.';
+ const msg='Obstacles near '+a.name+': '+[...E.wallsOf(g)].map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};}).filter(p=>E.distance(a,p)<=4).map(p=>E.terrainOf(g).get(E.key(p.x,p.y))+' '+E.coverType(p.x,p.y,g)+' cover at '+E.coord(p.x,p.y)+', '+relative(a,p)).join('; ')+'. '+E.reachable(g,a).length+' reachable destinations.';
  $('scanResult').textContent=msg;report(msg);
 }; // terrain
 $('end').onclick=()=>{
