@@ -62,6 +62,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     } // reposition
    } // retreat
    if(tactics[team]&&E.shouldBrace(g,u)){const result=E.resolveAction(g,u,{type:'brace'});if(!result.ok)throw Error('AI brace failed');stats.braces++;assertState(g);if(trace)events.push(result.message);} // brace
+   u.aim=0;
   } // units
  } // phase
  let rounds=0;
