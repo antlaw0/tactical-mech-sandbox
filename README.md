@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Prototype 0.15.
+Audio-first, accessible turn-based tactical combat. Prototype 0.15.1.
 
 ## Combat foundation
 
@@ -8,7 +8,7 @@ Audio-first, accessible turn-based tactical combat. Prototype 0.15.
 - createUnit defines per-unit maximum AP/MP, equipped weapon IDs, accuracy/evasion modifiers, damage resistances and controller/profile metadata.
 - attackPreview is the shared authority for legal attacks, reasons, cost, hit probability and damage. resolveAction returns structured results for movement and attacks.
 - All teams use the same rules; starting builds now derive AP, MP, armor and mounted weapon instances from equipment.
-- Cover is directional: adjacent terrain on the attack-facing side reduces accuracy by 20 percentage points and damage to 65%; blocked LOS still prevents attacks.
+- Cover is physical: scrap barricades are low cover, concrete barriers and rocks are full cover. Low cover halves accuracy per intervening square; full cover blocks fire. No adjacent bonus or direct-hit damage penalty.
 - AI evaluates legal firing positions and targets using expected damage, kill potential, exposure, movement cost, cover and profile-specific range preferences. Scout, defender and sniper profiles are provisional weights.
 - main.js owns the accessible UI, cursor, contextual menus, ARIA announcements and sound dispatch. Do not duplicate combat rules here.
 - audio.js synthesizes sound effects with Web Audio.
@@ -35,7 +35,7 @@ Accessible garage with part selection, ammunition allocation, build validation a
 
 ## Range accuracy (0.14.1)
 
-Weapon-specific falloff is subtracted from base accuracy for each Manhattan-distance square beyond minimum legal range. Cover, accuracy and evasion modifiers still apply. Final chance is clamped to 5–98 percent. Maximum and minimum range remain hard limits. AI and UI use the same preview. Values are provisional.
+Weapon-specific falloff is subtracted from base accuracy for each Manhattan-distance square beyond minimum legal range. Cover, accuracy and evasion modifiers still apply. Pre-cover chance is clamped to 5–98 percent; low-cover multipliers apply afterward. Maximum and minimum range remain hard limits. AI and UI use the same preview. Values are provisional.
 
 ## Combat resources (0.15)
 
@@ -44,6 +44,16 @@ Weapon-specific falloff is subtracted from base accuracy for each Manhattan-dist
 - Reload transfers reserve ammunition to a magazine, up to capacity, spending weapon-specific AP. Loaded ammunition occupies weapon magazine space, not reserve storage.
 - All ammunition contributes to weight. Maximum MP changes when weight changes, but remaining MP is not replenished until the next phase.
 - Initial mission reserves: Atlas 6 heavy and 3 missile; Viper 12 light; Reaper 15 light; Titan 10 heavy and 5 missile; Wraith 4 heavy and 1 missile. All magazines start full. These are provisional.
-- Terrain grazed at a single exact corner gives partial cover, two terrain squares sealing a corner block fire, direct terrain/mech intersections block fire. Cover does not stack.
+- Superseded in 0.15.1: isolated corner grazes have no effect, two full-cover objects sealing a corner block fire.
 - AI checks resource availability and reloads when no legal attack is available. Reload planning and energy conservation heuristics remain basic.
 - Reload through active friendly mech actions or L in keyboard battlefield mode. Existing controls retained.
+
+## Terrain and splash (0.15.1)
+
+- Weapons can target enemies, empty squares and terrain; direct attacks against friendly mechs are not allowed. Terrain is not destructible yet.
+- Missile radius 1, heavy artillery radius 2, light rocket radius 0. Manhattan radius, damage multiplied by .5 per square from impact. Blast damage applies to all living mechs, including shooter and allies.
+- Blast lines ignore intervening mechs, but full cover blocks them and low cover halves damage per crossed tile. A low-cover impact absorbs half of outward blast damage. Full-cover impacts only propagate toward the attacker's side.
+- Explosive misses caused by cover can impact a crossed low barrier. Other misses scatter to a legal cardinal neighbor of the intended square, or leave the battlefield when none exists.
+- AI evaluates nearby empty/terrain impact squares and direct targets, weighting friendly damage negatively. Scores use intended-impact probability, not full scatter expectation.
+- T in battlefield mode opens targeting actions for the cursor. Mobile Targeting mode toggle changes square activation; firing resets it. Menus announce intended splash effects and friendly-fire warnings.
+- Next milestone: accessible garage.
