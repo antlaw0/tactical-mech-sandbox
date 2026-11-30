@@ -111,3 +111,7 @@ Copy battle report exports compact JSON containing scenario, seed, deployed equi
 ## Part descriptions (0.21.1)
 
 All 61 catalog entries have concise tactical descriptions covering strengths and trade-offs. The garage announces only the selected description on selection changes; detailed statistics and comparisons remain separately readable without a long automatic announcement. Corrected the shield regression expectation (seven damage against an unresistant target). No equipment balance changes.
+
+## Custom encounters (0.22)
+
+17 named battlefield configurations, independent friendly/enemy rosters of one to five combatants, repeated templates allowed. Atlas and Viper use current garage builds on either team; other templates use presets. Map selection preserves roster; default roster button restores map defaults. Extra combatants occupy open cells near their team's original deployment anchors. Restart retains encounter. Garage live description includes part name first.
