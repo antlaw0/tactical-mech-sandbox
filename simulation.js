@@ -16,7 +16,7 @@ export function assertState(g){
   } // living positions
  } // units
 } // assertState
-export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false}={}){
+export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true}}={}){
  const g=E.newGame(seed,loadouts),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(scenario==='duel')g.units=g.units.filter(u=>['atlas','titan'].includes(u.id));
  else if(scenario==='skirmish')g.units=g.units.filter(u=>u.id!=='reaper');
@@ -60,6 +60,15 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     else if(plan.weapon)execute({type:'attack',target:plan.target,weapon:plan.weapon});
     else break;
    } // actions
+   if(retreat[team]){
+    const p=E.retreatPlan(g,u);
+    if(p){
+     const result=E.resolveAction(g,u,{type:'move',x:p.x,y:p.y}); // reposition
+     if(!result.ok)throw new Error('AI retreat failed: '+result.reasons.join('; '));
+     assertState(g);stats.moves++;perUnit[u.id].moves++;
+     if(trace)events.push(result.message);
+    } // reposition
+   } // retreat
   } // units
  } // phase
  let rounds=0;
