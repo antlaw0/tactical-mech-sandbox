@@ -90,3 +90,7 @@ Run `node --experimental-default-type=module simulate.mjs 100 scrap-yard 1` with
 - 58 parts, including 19 weapons. Existing IDs, presets and storage format unchanged. Added 11 structural parts, 10 weapons and 7 passive utilities.
 - Penetration reduces effective resistance multiplicatively, not cover. Railgun .75, siege cannon .40. Plasma and grenade weapons use existing splash/scatter rules. Grenades use artillery ammo; hover and quadruped use ordinary movement.
 - Seven experimental Atlas builds tested across duel, scrap-yard and siege (10 seeds per scenario each): rail 20/30 wins, plasma 9/30, mobile 19/30, siege 23/30, guided 23/30, rotary 15/30, heavy laser 15/30. Provisional build-level results, not isolated weapon comparisons. No active utility, indirect fire or status effects yet.
+
+## Battle diagnostics (0.18.1)
+
+Copy battle report exports compact JSON containing scenario, seed, deployed equipment and initial/final stats, chronological full messages, action probabilities, rolls, impact, and before/after resources for actors, targets and changed units. Show battle report provides a manual copy fallback. The visible log is abbreviated; spoken action feedback retains detail. Reports are session-only and replaced on restart. No personal data or localStorage library is exported. Aim, brace and overwatch are not implemented yet.
