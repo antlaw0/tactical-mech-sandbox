@@ -16,16 +16,18 @@ export function assertState(g){
   } // living positions
  } // units
 } // assertState
-export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true}}={}){
- const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,damage:{friendly:0,enemy:0},friendlyFire:0};
+export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true},tactics={friendly:true,enemy:true}}={}){
+ const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(swap)for(const u of g.units)u.team=u.team==='friendly'?'enemy':'friendly';
  for(const u of g.units)if(profiles[u.team])u.profile=profiles[u.team];
  assertState(g);
  const perWeapon={},perUnit=Object.fromEntries(g.units.map(u=>[u.id,{attacks:0,hits:0,damage:0,taken:0,reloads:0,moves:0}]));
  function phase(team,reset){
   const units=g.units.filter(u=>u.team===team&&E.alive(u));
-  if(reset)for(const u of units){u.ap=u.maxAP;u.mp=u.maxMP;u.rp=u.maxRP;u.energy=Math.min(u.maxEnergy,u.energy+u.energyRegen);} // reset
+  if(reset&&team==='friendly')for(const u of units)E.resetUnit(u);
   for(const u of units){
+   if(!E.alive(u)||E.outcome(g))continue;
+   if(reset&&team==='enemy')E.resetUnit(u); // match live enemy activation order
    for(let i=0;i<100&&E.alive(u)&&u.ap>0&&!E.outcome(g);i++){
     const plan=(planners[team]??E.choosePlan)(g,u);
     if(!plan)break;
@@ -44,7 +46,10 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     }; // execute
     if(plan.p.cost)execute({type:'move',x:plan.p.x,y:plan.p.y});
     if(plan.reload)execute({type:'reload',weapon:plan.reload});
-    else if(plan.weapon)execute({type:'attack',target:plan.target,weapon:plan.weapon});
+    else if(plan.weapon){
+     if(tactics[team])for(let i=E.aimCount(g,u,plan);i>0;i--){execute({type:'aim'});stats.aims++;} // aim
+     execute({type:'attack',target:plan.target,weapon:plan.weapon});
+    } // attack
     else break;
    } // actions
    if(retreat[team]){
@@ -56,6 +61,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
      if(trace)events.push(result.message);
     } // reposition
    } // retreat
+   if(tactics[team]&&E.shouldBrace(g,u)){const result=E.resolveAction(g,u,{type:'brace'});if(!result.ok)throw Error('AI brace failed');stats.braces++;assertState(g);if(trace)events.push(result.message);} // brace
   } // units
  } // phase
  let rounds=0;
@@ -72,5 +78,5 @@ export function batch({count=100,seed=1,...options}={}){
  const mean=key=>results.reduce((sum,r)=>sum+r[key],0)/count;
  const perWeapon={},perUnit={};
  for(const r of results)for(const [dest,source] of [[perWeapon,r.perWeapon],[perUnit,r.perUnit]])for(const [id,values] of Object.entries(source)){const totals=dest[id]??={};for(const [k,v] of Object.entries(values))totals[k]=(totals[k]??0)+v;} // aggregate
- return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
+ return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageAims:mean('aims'),averageBraces:mean('braces'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
 } // batch
