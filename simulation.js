@@ -17,14 +17,16 @@ export function assertState(g){
  } // units
 } // assertState
 export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true},tactics={friendly:true,enemy:true},overwatch={friendly:true,enemy:true}}={}){
- const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,damage:{friendly:0,enemy:0},friendlyFire:0};
+ const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,repairs:0,utilityActions:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(swap)for(const u of g.units)u.team=u.team==='friendly'?'enemy':'friendly';
  for(const u of g.units)if(profiles[u.team])u.profile=profiles[u.team];
  assertState(g);
  const perWeapon={},perUnit=Object.fromEntries(g.units.map(u=>[u.id,{attacks:0,hits:0,damage:0,taken:0,reloads:0,moves:0}]));
  // Observe each actual attack, including nested reaction attacks. Do not count move damage twice.
  g.onAction=event=>{
-  if(!event.result?.ok||event.type!=='attack')return;
+  if(!event.result?.ok)return;
+  if(event.type==='utility'){stats.utilityActions++;if(event.result.effect==='repair')stats.repairs+=event.result.amount;return;} // utility
+  if(event.type!=='attack')return;
   const actor=g.units.find(v=>v.id===event.actor),weapon=E.weaponsFor(actor).find(w=>w.id===event.weapon);
   const w=perWeapon[weapon.definitionId??weapon.id]??={attacks:0,hits:0,damage:0,friendlyFire:0};
   stats.attacks++;perUnit[actor.id].attacks++;w.attacks++;
@@ -78,6 +80,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     if(p)execute({type:'move',x:p.x,y:p.y});
    } // retreat
    if(!E.alive(u)||E.outcome(g))continue;
+   const utility=E.utilityChoice(g,u);if(utility)execute(utility);
    const watch=overwatch[team]?E.overwatchChoice(g,u):null;
    if(watch)execute({type:'overwatch',weapon:watch});
    if(tactics[team]&&E.shouldBrace(g,u))execute({type:'brace'});
@@ -89,7 +92,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
   rounds++;g.round=rounds;phase('friendly',rounds>1);if(!E.outcome(g))phase('enemy',true);
  } // battle
  const totalLost=g.units.reduce((sum,u)=>sum+u.max-u.hp,0);
- if(totalLost!==stats.damage.friendly+stats.damage.enemy+stats.friendlyFire)throw Error('Damage accounting mismatch at seed '+seed);
+ if(totalLost+stats.repairs!==stats.damage.friendly+stats.damage.enemy+stats.friendlyFire)throw Error('Damage accounting mismatch at seed '+seed);
  const outcome=E.outcome(g),winner=outcome.startsWith('Victory')?'friendly':outcome.startsWith('Defeat')?'enemy':'draw';
  return {seed,scenario,winner,timeout:!outcome,rounds,...stats,perWeapon,perUnit,survivors:g.units.map(u=>({id:u.id,team:u.team,hp:u.hp,max:u.max})),...(trace?{events}:{})}; // result
 } // simulate
