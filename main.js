@@ -1,5 +1,6 @@
-import * as E from './engine.js?v=15.1';
+import * as E from './engine.js?v=16';
 import * as A from './audio.js?v=10';
+import * as G from './garage.js?v=16';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -269,11 +270,23 @@ function moveTo(x,y){
  delay=0;const a=active();if(!g.done&&a){const result=E.resolveAction(g,a,{type:'move',x,y});if(result.ok){report(result.message,result.sound);render();if(document.activeElement.disabled)$('unit').focus();}} // movement
 } // moveTo
 function start(){
+ let next;
+ try{next=E.newGame(Date.now(),G.getLoadouts());}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=E.newGame();cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
+ g=next;$('garage').hidden=true;cursor={x:1,y:7};unitId='atlas';targetId='reaper';delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report('Mission started. Round 1. Explore the battlefield.','turn');$('board').querySelector('[data-square="1,7"]').focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=start;
+function exitMission(toGarage){
+ if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
+ if($('squareMenu').open)closeActions(false);
+ keyboardLocked=false;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');
+ $('game').before($('audioSettings'));
+ if(toGarage)G.showGarage();else G.showSetup();
+} // exitMission
+$('missionGarage').onclick=()=>exitMission(true);
+$('missionMenu').onclick=()=>exitMission(false);
+G.initGarage(start);
 $('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
 $('volume').oninput=$('sound').onchange;
 $('unit').onchange=()=>{unitId=$('unit').value;A.play('select');render();report($('stats').textContent);}; // unit selection
