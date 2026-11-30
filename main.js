@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=14';
+import * as E from './engine.js?v=14.1';
 import * as A from './audio.js?v=10';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
@@ -57,7 +57,7 @@ function openActions(x,y){
   targetId=u.id;render();
   for(const w of E.weaponsFor(a)){
    const p=E.attackPreview(a,u,w,g);
-   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy, '+w.type,attackReason(a,u,w),()=>fireAt(a,u,w));
+   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type,attackReason(a,u,w),()=>fireAt(a,u,w));
   } // weapons
   add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
  }else if(u){
@@ -266,7 +266,7 @@ function cycleCombatant(team,backward=false){
  if(team==='friendly')unitId=next.id;else targetId=next.id;
  cursor={x:next.x,y:next.y};render();A.play('select');
  const a=active(),details=squareAt(next.x,next.y)?.getAttribute('aria-label')||next.name;
- const availability=team==='enemy'&&a&&!g.done?E.weaponsFor(a).filter(w=>E.canFire(a,next,w,g)).map(w=>w.name):[];
+ const availability=team==='enemy'&&a&&!g.done?E.weaponsFor(a).filter(w=>E.canFire(a,next,w,g)).map(w=>w.name+', '+Math.round(E.attackPreview(a,next,w,g).chance*100)+' percent accuracy'):[];
  const suffix=team==='enemy'?(availability.length?' Available weapons: '+availability.join(', ')+'.':' No weapons currently available. '+(a?losText(a,next):'')):'';
  $('cursorSpeech').textContent=(team==='friendly'?'Commanding ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant
