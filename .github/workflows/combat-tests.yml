@@ -13,6 +13,12 @@ jobs:
       - run: node --experimental-default-type=module engine.test.mjs
       - run: node --experimental-default-type=module --check main.js
       - run: node --experimental-default-type=module --check garage.js
+      - run: node --experimental-default-type=module --check scenarios.js
       - run: node --experimental-default-type=module simulate.mjs 20 scrap-yard 1
       - run: node --experimental-default-type=module simulate.mjs 20 duel 1
       - run: node --experimental-default-type=module simulate.mjs 20 skirmish 1
+      - run: node --experimental-default-type=module simulate.mjs 20 clustered 1
+      - run: node --experimental-default-type=module simulate.mjs 20 fortified 1
+      - run: node --experimental-default-type=module simulate.mjs 20 mirror 1
+      - run: node --experimental-default-type=module simulate.mjs 20 ambush 1
+      - run: node --experimental-default-type=module simulate.mjs 20 siege 1
