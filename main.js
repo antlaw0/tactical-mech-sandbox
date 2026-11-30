@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=18.1';
+import * as E from './engine.js?v=19';
 import * as A from './audio.js?v=10';
 import * as G from './garage.js?v=18';
 import {scenarios,scenarioById} from './scenarios.js?v=17';
@@ -26,6 +26,16 @@ function resourceInfo(u){
  if(!u?.build)return '';
  return ' Energy '+u.energy+' of '+u.maxEnergy+', regenerates '+u.energyRegen+' per turn. Reserve storage '+E.reserveStorage(u)+' of '+u.build.storage+'. '+Object.entries(u.reserves).map(([type,n])=>type+' reserve '+n).join(', ')+'.';
 } // resourceInfo
+function tacticalText(u){
+ return u?' Aim '+(u.aim??0)*10+' percentage points. '+(u.braced?'Braced, 20 percent damage reduction.':'Not braced.'):'';
+} // tacticalText
+function tacticalAction(type){
+ const result=E.resolveAction(g,active(),{type});
+ if(!result.ok){report(result.reasons.join('. '));return;} // unavailable
+ render();report(result.message,result.sound);
+} // tacticalAction
+$('aimAction').onclick=()=>tacticalAction('aim');
+$('braceAction').onclick=()=>tacticalAction('brace');
 function reloadAt(a,w){
  delay=0;const result=E.resolveAction(g,a,{type:'reload',weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
@@ -103,7 +113,12 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false){
   if(u)add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
  }else if(u){
   add('Command '+u.name,'',()=>{unitId=u.id;render();report('Commanding '+u.name);});
-  if(u.id===a?.id)addReloads(u);
+  if(u.id===a?.id){
+   addReloads(u);
+   for(const [type,label] of [['aim','Aim, 1 AP, plus 10 percentage points accuracy'],['brace','Brace, 2 AP, reduce incoming damage 20 percent']]){
+    add(label,E.tacticalPreview(g,u,type).reasons.join('. '),()=>tacticalAction(type));
+   } // tactical menu
+  } // active mech
   add('Inspect unit and detected mechs','',()=>{$('menuFeedback').textContent=intelligence(u);},true);
  } // entity actions
  if(!reloadsOnly&&!targetOnly)add('End friendly round','',()=>{$('end').click();});
@@ -145,10 +160,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,aim:u.aim,braced:u.braced,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.18.1',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.19',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -222,6 +237,9 @@ function selectCursor(restoreFocus=true){
  render();report(u.team==='friendly'?'Commanding '+u.name:'Targeting '+u.name+'. '+$('targetInfo').textContent);if(restoreFocus===true)$('cursorPad').focus();
 } // selectCursor
 function render(){
+ for(const [id,type] of [['aimAction','aim'],['braceAction','brace']]){
+  const p=E.tacticalPreview(g,active(),type);$(id).disabled=!p.available;$(id).title=p.reasons.join('. ');
+ } // tactical buttons
  $('threatResult').textContent='';
  $('undoMove').disabled=g.done||!g.movementHistory?.length;
  const friends=g.units.filter(u=>u.team==='friendly'&&E.alive(u)), enemies=g.units.filter(u=>u.team==='enemy'&&E.alive(u));
@@ -229,7 +247,7 @@ function render(){
  options($('target'),enemies.map(u=>[u.id,u.name]),targetId);targetId=$('target').value;
  const a=active(),b=target(),end=E.outcome(g);
  g.done=!!end;$('round').textContent=end||g.scenarioName+'. Round '+g.round;
- $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+buildInfo(a):'No surviving friendly units.';
+ $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+tacticalText(a)+buildInfo(a):'No surviving friendly units.';
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
  for(const w of E.weaponsFor(a)){
@@ -282,7 +300,7 @@ function render(){
   const p=dest.find(p=>p.x===x&&p.y===y);
   const mode=$('verbosity').value;
   const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y,g)+' cover':'open');
-  const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+'. Movement '+u.mp+'. Actions '+u.ap+'. '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
+  const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+'. Movement '+u.mp+'. Actions '+u.ap+'. '+tacticalText(u)+' '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
   cell.setAttribute('aria-label',description);
   cell.onfocus=()=>{cursor={x,y};refreshCursor(false);}; // keyboard focus
   cell.onclick=()=>activateSquare(x,y); // contextual activation
@@ -380,6 +398,8 @@ $('cursorPad').addEventListener('keydown',event=>{
  if(d){event.preventDefault();setCursor(cursor.x+d[0],cursor.y+d[1]);}
  else if(event.key==='Enter'){event.preventDefault();activateSquare(cursor.x,cursor.y);}
  else if(!event.altKey&&!event.ctrlKey&&!event.metaKey&&['f','e'].includes(event.key.toLowerCase())){event.preventDefault();cycleCombatant(event.key.toLowerCase()==='f'?'friendly':'enemy',event.shiftKey);}
+ else if(event.key.toLowerCase()==='a'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('aim');} // aim
+ else if(event.key.toLowerCase()==='b'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('brace');} // brace
  else if(event.key.toLowerCase()==='d'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();assessCursor();} // danger assessment
  else if(event.key.toLowerCase()==='u'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();undoLastMove();} // undo movement
  else if(event.key.toLowerCase()==='t'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(!g.done)openActions(cursor.x,cursor.y,false,true);} // target square
