@@ -251,3 +251,19 @@ const railVictim=E.createUnit({id:'rail-victim',team:'enemy',x:3,y:0,hp:100,resi
 const railGame={units:[railAttacker,railVictim]};
 assert.equal(E.attackPreview(railAttacker,railVictim,rail,railGame).damage,34);
 console.log('Expanded equipment tests passed.');
+
+const reportGame=E.newGame(17),reportActor=reportGame.units[0],reportEvents=[];
+reportGame.onAction=e=>reportEvents.push(e);
+const reportMove=E.reachable(reportGame,reportActor)[0];
+assert.equal(E.resolveAction(reportGame,reportActor,{type:'move',x:reportMove.x,y:reportMove.y}).ok,true);
+assert.equal(E.undoMovement(reportGame).ok,true);
+reportActor.x=0;reportActor.y=0;
+const reportTarget=reportGame.units[2];reportTarget.x=3;reportTarget.y=0;
+const reportWeapon=E.weaponsFor(reportActor).find(w=>w.definitionId==='missile');
+assert.equal(E.resolveAction(reportGame,reportActor,{type:'attack',target:reportTarget,weapon:reportWeapon},()=>0).ok,true);
+assert.deepEqual(reportEvents.map(e=>e.type),['move','undo','attack']);
+assert.equal(reportEvents[2].result.roll,0);
+assert.ok(reportEvents[2].result.chance>0);
+assert.ok(reportEvents[2].before.some(u=>u.id===reportTarget.id));
+assert.ok(JSON.stringify(reportEvents).length>0);
+console.log('Battle diagnostics tests passed.');
