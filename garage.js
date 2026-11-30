@@ -1,5 +1,5 @@
-import * as E from './engine.js?v=21';
-import * as P from './equipment.js?v=21';
+import * as E from './engine.js?v=21.1';
+import * as P from './equipment.js?v=21.1';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -117,7 +117,8 @@ function proposed(){
 } // proposed
 function renderComparison(){
  const proposal=proposed();
- if(!proposal){$('garageComparison').textContent='Select a part.';return;} // no selection
+ if(!proposal){$('garagePartDescription').textContent='Select a part.';$('garageComparison').textContent='Select a part.';return;} // no selection
+ $('garagePartDescription').textContent=proposal.entry?proposal.entry.p.description:'Removes the equipped item and frees its mounting slots.';
  const before=inspectLoadout(selected,current()),after=inspectLoadout(selected,proposal.draft);
  const changes=[['Armor',before.armor,after.armor],['AP',before.maxAP,after.maxAP],['MP',before.maxMP,after.maxMP],['Energy',before.energy,after.energy],['Regeneration',before.regen,after.regen],['Weight',before.weight,after.weight],['Capacity',before.capacity,after.capacity],['Storage capacity',before.storage,after.storage]].filter(([,a,b])=>a!==b).map(([name,a,b])=>name+' '+a+' to '+b);
  lines('garageComparison',[...(proposal.entry?partText(proposal.entry.p):['Remove item']),...proposal.removed.map(i=>'Replaces '+(P.partById(i.definitionId)?.name??i.definitionId)),...(changes.length?changes:['No stat changes.']),...summary(after).map(v=>'Result: '+v)]);
