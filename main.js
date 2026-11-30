@@ -1,7 +1,7 @@
-import * as E from './engine.js?v=21.1';
+import * as E from './engine.js?v=22';
 import * as A from './audio.js?v=10';
-import * as G from './garage.js?v=21.1';
-import {scenarios,scenarioById} from './scenarios.js?v=17';
+import * as G from './garage.js?v=22';
+import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
 import {partById} from './equipment.js?v=21.1';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
@@ -198,7 +198,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,shield:u.shield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.21.1',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.22',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -372,14 +372,15 @@ function undoLastMove(){
 function moveTo(x,y){
  delay=0;const a=active();if(!g.done&&a){const result=E.resolveAction(g,a,{type:'move',x,y});if(result.ok){batching=true;E.reportMove(result,report);finish();render();batching=false;announceAction([result.message,...(result.reactions??[]).map(v=>v.message),E.outcome(g)].filter(Boolean).join(' '));if(document.activeElement.disabled)$('unit').focus();}} // movement
 } // moveTo
-function start(){
+let lastEncounter=null;
+function start(restart=false){
  let next;
- try{next=E.newGame(Date.now(),G.getLoadouts(),$('scenario').value);}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
+ try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
  g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=g.units.find(u=>u.team==='enemy').id;cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');$('missionControls').append($('audioSettings'));render();report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.','turn');squareAt(cursor.x,cursor.y)?.focus();
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
-$('restart').onclick=start;
+$('restart').onclick=()=>start(true);
 function exitMission(toGarage){
  if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
  if($('squareMenu').open)closeActions(false);
@@ -390,9 +391,49 @@ function exitMission(toGarage){
 $('missionGarage').onclick=()=>exitMission(true);
 $('missionMenu').onclick=()=>exitMission(false);
 for(const scenario of scenarios){const option=document.createElement('option');option.value=scenario.id;option.textContent=scenario.name+' ('+scenario.width+' by '+scenario.height+')';$('scenario').append(option);} // scenario choices
-function scenarioInfo(){const s=scenarioById($('scenario').value);$('scenarioDescription').textContent=s.description+' '+s.width+' columns, '+s.height+' rows. Objective: destroy all enemies.';G.refreshDeployment(s.units.filter(u=>u.team==='friendly').map(u=>u.id));} // scenarioInfo
-G.initGarage(start);
-$('scenario').onchange=scenarioInfo;scenarioInfo();
+function roster(team){
+ return Array.from({length:maxSquadSize},(_,i)=>$(team+'Slot'+i).value).filter(Boolean);
+} // roster
+function encounterConfig(){
+ return composeEncounter($('scenario').value,roster('friendly'),roster('enemy'));
+} // encounterConfig
+function refreshEncounter(){
+ const f=roster('friendly'),e=roster('enemy');
+ let error='';
+ try{encounterConfig();}catch(ex){error=ex.message;} // validate
+ $('encounterSummary').textContent=f.length+' friendly versus '+e.length+' enemy combatants.';
+ G.refreshDeployment([...f,...e],error);
+} // refreshEncounter
+function createRoster(team){
+ const holder=$(team+'Roster');
+ for(let i=0;i<maxSquadSize;i++){
+  const id=team+'Slot'+i,label=document.createElement('label'),select=document.createElement('select'),wrap=document.createElement('div');
+  label.htmlFor=id;label.textContent=(team==='friendly'?'Friendly':'Enemy')+' slot '+(i+1);
+  select.id=id;
+  for(const entry of [{id:'',name:'Empty',description:'No combatant'},...combatants]){
+   const opt=document.createElement('option');opt.value=entry.id;opt.textContent=entry.name+(entry.id?' - '+entry.description:'');select.append(opt);
+  } // choices
+  select.onchange=refreshEncounter;wrap.append(label,select);holder.append(wrap);
+ } // slots
+} // createRoster
+function defaultRoster(){
+ const s=scenarioById($('scenario').value);
+ for(const team of ['friendly','enemy']){
+  const choices=s.units.filter(u=>u.team===team).map(u=>u.build);
+  for(let i=0;i<maxSquadSize;i++)$(team+'Slot'+i).value=choices[i]??'';
+ } // defaults
+ refreshEncounter();
+} // defaultRoster
+function scenarioInfo(){
+ const s=scenarioById($('scenario').value);
+ $('scenarioDescription').textContent=s.name+'. '+s.description+' '+s.width+' columns, '+s.height+' rows.';
+ refreshEncounter();
+} // scenarioInfo
+createRoster('friendly');createRoster('enemy');
+G.initGarage(()=>start());
+$('scenario').onchange=scenarioInfo;
+$('defaultRoster').onclick=defaultRoster;
+defaultRoster();scenarioInfo();
 $('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
 $('volume').oninput=$('sound').onchange;
 $('unit').onchange=()=>{unitId=$('unit').value;A.play('select');render();report($('stats').textContent);}; // unit selection
