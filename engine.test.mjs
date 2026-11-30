@@ -214,3 +214,26 @@ assert.equal(danger.threats.length,1);
 assert.equal(danger.threats[0].damage,22);
 assert.equal(danger.level,'Low');
 console.log('Threat assessment and movement undo tests passed.');
+
+console.log('Scenario architecture tests starting.');
+for(const id of ['scrap-yard','duel','skirmish','clustered','fortified','mirror','ambush','siege']){
+ const game=E.newGame(123,{},id);
+ assert.equal(game.scenario,id);
+ for(const u of game.units){
+  assert.ok(E.inBounds(game,u.x,u.y));
+  assert.ok(!E.wallsOf(game).has(E.key(u.x,u.y)));
+  for(const p of E.reachable(game,u))assert.ok(E.inBounds(game,p.x,p.y));
+ } // units
+ assert.equal(E.inBounds(game,game.width,0),false);
+ assert.equal(E.inBounds(game,0,game.height),false);
+} // scenarios
+const siege=E.newGame(123,{},'siege');
+assert.equal(siege.width,12);
+assert.equal(siege.height,10);
+assert.equal(E.inBounds(siege,11,9),true);
+const duel=E.newGame(123,{},'duel');
+assert.equal(duel.units.length,2);
+assert.equal(duel.width,8);
+assert.equal(E.inBounds(duel,8,0),false);
+assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
+console.log('Scenario architecture tests passed.');
