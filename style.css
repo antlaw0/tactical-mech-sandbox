@@ -75,3 +75,6 @@ body.in-mission #audioSettings{display:block}
 [hidden]{display:none!important}
 #garage input[type=number],#garage input[type=text]{display:block;width:100%;max-width:30rem;min-height:48px;padding:.5rem;background:#253c51;color:#fff;border:1px solid #8ca6bc;border-radius:.35rem}
 #garage h3{margin-top:1.5rem}#garageComparison,#garageSummary,#garageStatus{line-height:1.6}#garage button{margin-right:.4rem}
+
+body.in-mission #board{width:min(100vw,calc(56dvh * var(--map-ratio,1)),680px)}
+@media(orientation:portrait) and (max-width:600px){body.in-mission #board{width:min(100vw,calc(65dvh * var(--map-ratio,1)))}}
