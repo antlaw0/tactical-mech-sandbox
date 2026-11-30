@@ -1,0 +1,191 @@
+import * as E from './engine.js?v=16';
+import * as P from './equipment.js?v=16';
+const $=id=>document.getElementById(id);
+const KEY='tactical-mech-sandbox.garage.v1';
+const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
+const clone=value=>JSON.parse(JSON.stringify(value));
+const defaults=()=>Object.fromEntries(ids.map(id=>[id,E.defaultLoadout(id)]));
+let state={version:1,current:defaults(),saved:[]},selected='atlas',slot='head',storageNotice='';
+function validateShape(loadout){
+ if(!loadout||!Array.isArray(loadout.items)||!loadout.reserves||typeof loadout.reserves!=='object'||!loadout.magazines||typeof loadout.magazines!=='object')throw new Error('Invalid loadout');
+ for(const item of loadout.items)if(!item||typeof item.instanceId!=='string'||typeof item.definitionId!=='string'||!Array.isArray(item.slots))throw new Error('Invalid equipment instance');
+ for(const [type,n] of Object.entries(loadout.reserves))if(!E.ammoTypes[type]||!Number.isInteger(n)||n<0)throw new Error('Invalid reserve ammunition');
+ for(const n of Object.values(loadout.magazines))if(!Number.isInteger(n)||n<0)throw new Error('Invalid magazine');
+} // validateShape
+function restore(){
+ try{
+  const raw=localStorage.getItem(KEY);
+  if(!raw)return;
+  const parsed=JSON.parse(raw);
+  if(parsed.version!==1||!Array.isArray(parsed.saved))throw new Error('Unsupported save format');
+  for(const id of ids)validateShape(parsed.current[id]);
+  for(const entry of parsed.saved){if(typeof entry.name!=='string')throw new Error('Invalid save name');validateShape(entry.loadout);} // saved records
+  state=parsed;
+  storageNotice='Restored local garage configurations.';
+ }catch(error){storageNotice='Could not restore garage data: '+error.message+'. Using default configurations. Stored data has not been changed.';} // recovery
+} // restore
+function persist(){
+ try{localStorage.setItem(KEY,JSON.stringify(state));storageNotice='Changes saved on this device.';return true;}
+ catch(error){storageNotice='Local save failed: '+error.message+'. Changes are available only for this page session.';return false;} // storage failure
+} // persist
+function status(message){
+ $('garageStatus').textContent=message+' '+storageNotice;
+} // status
+function current(){return state.current[selected];} // current
+function partText(p){
+ const details=[p.name,'Armor '+p.armor,'weight '+p.weight];
+ if(p.apMod)details.push('AP modifier '+(p.apMod>0?'+':'')+p.apMod);
+ if(p.movement!==undefined)details.push('base MP '+p.movement,'capacity '+p.capacity);
+ if(p.energy!==undefined)details.push('Energy '+p.energy,'regeneration '+p.regen);
+ if(p.storage)details.push('reserve storage +'+p.storage);
+ if(p.accuracy&&!p.weapon)details.push('accuracy +'+Math.round(p.accuracy*100)+' percentage points');
+ if(p.evasion)details.push('evasion +'+Math.round(p.evasion*100)+' percentage points');
+ for(const [type,value] of Object.entries(p.resistances??{}))details.push(type+' resistance '+Math.round(value*100)+' percent');
+ if(p.weapon){
+  details.push('damage '+p.damage+' '+p.type,'range '+p.min+' to '+p.max,'AP '+p.apCost,'base accuracy '+Math.round(p.accuracy*100)+' percent','falloff '+(p.falloff*100).toFixed(1)+' percentage points per square');
+  if(p.ammoType)details.push(p.ammoType+' ammo '+p.ammoCost+' per attack','magazine '+p.magazine,'reload AP '+p.reloadAP);
+  if(p.energyCost)details.push('Energy cost '+p.energyCost);
+  if(p.blastRadius)details.push('blast radius '+p.blastRadius);
+ } // weapon
+ return details.join(', ');
+} // partText
+export function inspectLoadout(id,loadout){
+ const d=P.deriveBuild(loadout.items),errors=[...d.errors];
+ let ammoWeight=0,storage=0;
+ for(const [type,info] of Object.entries(E.ammoTypes)){
+  const n=loadout.reserves[type]??0;
+  if(!Number.isInteger(n)||n<0){errors.push('Invalid '+type+' reserve');continue;} // invalid
+  ammoWeight+=n*info.weight;storage+=n*info.storage;
+ } // reserves
+ for(const w of d.weapons.filter(w=>w.ammoType)){
+  const n=loadout.magazines[w.id]??w.magazine;
+  if(!Number.isInteger(n)||n<0||n>w.magazine){errors.push('Invalid magazine for '+w.name);continue;} // invalid
+  ammoWeight+=n*E.ammoTypes[w.ammoType].weight;
+ } // magazines
+ const weight=Math.round((d.weight+ammoWeight)*100)/100,m=P.movementFor(d.baseMP,weight,d.capacity);
+ if(storage>d.storage)errors.push('Reserve storage exceeded by '+(storage-d.storage));
+ if(m.ratio>2&&!errors.includes('Weight exceeds 200 percent of capacity'))errors.push('Loaded weight exceeds 200 percent of capacity');
+ if(!errors.length){try{E.buildUnit({id,team:'friendly'},loadout.items,loadout);}catch(error){errors.push(error.message);}} // final engine validation
+ return {...d,weight,ammoWeight:Math.round(ammoWeight*100)/100,usedStorage:storage,maxMP:m.movement,weightRatio:m.ratio,weightPenalty:m.penalty,errors,valid:!errors.length}; // preview
+} // inspectLoadout
+function summary(d){
+ return 'Armor '+d.armor+'. AP '+d.maxAP+'. MP '+d.maxMP+'. RP '+d.maxRP+'. Energy '+d.energy+', regeneration '+d.regen+'. Loaded weight '+d.weight+' of '+d.capacity+' ('+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity')+'). Ammo weight '+d.ammoWeight+'. Movement penalty '+d.weightPenalty+'. Reserve storage '+d.usedStorage+' of '+d.storage+'. Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points. Evasion '+Math.round(d.evasion*100)+' percentage points. '+(d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')+'.');
+} // summary
+function option(select,value,label){
+ const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);
+} // option
+function renderSlots(){
+ const select=$('garageSlot');select.replaceChildren();
+ for(const s of P.slots){
+  const item=current().items.find(i=>i.slots.includes(s));
+  option(select,s,P.slotNames[s]+': '+(item?P.partById(item.definitionId)?.name??item.definitionId:'Empty')+(item?.slots.length>1?' (shared mount)':''));
+ } // slots
+ select.value=slot;renderCatalog();
+} // renderSlots
+function candidates(){
+ return P.catalog.flatMap(p=>p.mounts.filter(m=>m.includes(slot)).map(m=>({p,m})));
+} // candidates
+function renderCatalog(){
+ const select=$('garagePart');select.replaceChildren();
+ const choices=candidates();
+ if(!P.requiredSlots.includes(slot))option(select,'empty','Remove equipped item');
+ choices.forEach(({p,m},i)=>option(select,String(i),p.name+(m.length>1?' (occupies '+m.map(s=>P.slotNames[s]).join(' and ')+')':'')+', Armor '+p.armor+', weight '+p.weight));
+ const equipped=current().items.find(i=>i.slots.includes(slot));
+ const index=choices.findIndex(({p,m})=>p.id===equipped?.definitionId&&m.length===equipped.slots.length&&m.every(s=>equipped.slots.includes(s)));
+ if(index>=0)select.value=String(index);else if(!P.requiredSlots.includes(slot))select.value='empty';
+ renderComparison();
+} // renderCatalog
+function proposed(){
+ const choice=$('garagePart').value,entry=choice==='empty'?null:candidates()[Number(choice)];
+ if(choice!=='empty'&&!entry)return null;
+ const mount=entry?.m??[slot],draft=clone(current());
+ const removed=draft.items.filter(i=>i.slots.some(s=>mount.includes(s)));
+ if(entry&&removed.length===1&&removed[0].definitionId===entry.p.id&&removed[0].slots.length===mount.length&&mount.every(s=>removed[0].slots.includes(s)))return {draft,removed:[],unchanged:true,entry}; // identical item
+ draft.items=draft.items.filter(i=>!removed.includes(i));
+ for(const item of removed)delete draft.magazines[item.instanceId];
+ if(entry)draft.items.push(P.makeInstance(entry.p.id,mount,selected+'-mount-'+mount[0]));
+ return {draft,removed,entry}; // proposed loadout
+} // proposed
+function renderComparison(){
+ const proposal=proposed();
+ if(!proposal){$('garageComparison').textContent='Select a part.';return;} // no selection
+ const before=inspectLoadout(selected,current()),after=inspectLoadout(selected,proposal.draft);
+ const changes=[['Armor',before.armor,after.armor],['AP',before.maxAP,after.maxAP],['MP',before.maxMP,after.maxMP],['Energy',before.energy,after.energy],['Regeneration',before.regen,after.regen],['Weight',before.weight,after.weight],['Capacity',before.capacity,after.capacity],['Storage capacity',before.storage,after.storage]].filter(([,a,b])=>a!==b).map(([name,a,b])=>name+' '+a+' to '+b);
+ $('garageComparison').textContent=(proposal.entry?partText(proposal.entry.p):'Remove item')+'. '+(proposal.removed.length?'Replaces '+proposal.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(', ')+'. ':'')+(changes.length?changes.join('; ')+'. ':'No stat changes. ')+(!after.valid?'Result cannot deploy: '+after.errors.join('; '):'Result ready to deploy.');
+} // renderComparison
+function renderAmmo(){
+ const holder=$('garageAmmo');holder.replaceChildren();
+ function field(id,label,value,max,change){
+  const wrap=document.createElement('div'),l=document.createElement('label'),input=document.createElement('input');
+  l.htmlFor=id;l.textContent=label;input.id=id;input.type='number';input.min='0';input.step='1';if(max!==undefined)input.max=String(max);input.value=String(value);
+  input.addEventListener('change',()=>{
+   const n=input.valueAsNumber;
+   if(!Number.isInteger(n)||n<0||(max!==undefined&&n>max)){input.value=String(value);status('Enter a whole number from 0'+(max!==undefined?' to '+max:'')+'.');return;} // rejected
+   change(n);value=n;persist();refreshSummary();renderComparison();status('Ammunition updated.');
+  }); // change
+  wrap.append(l,input);holder.append(wrap);
+ } // field
+ for(const [type,info] of Object.entries(E.ammoTypes))field('reserve-'+type,type+' reserve ammunition (storage '+info.storage+' per unit)',current().reserves[type]??0,undefined,n=>{current().reserves[type]=n;}); // reserve
+ for(const w of P.deriveBuild(current().items).weapons.filter(w=>w.ammoType))field('mag-'+w.id,w.name+' starting magazine, maximum '+w.magazine,current().magazines[w.id]??w.magazine,w.magazine,n=>{current().magazines[w.id]=n;}); // magazine
+} // renderAmmo
+function refreshSummary(){
+ $('garageSummary').textContent=summary(inspectLoadout(selected,current()));
+ const checks=ids.map(id=>[id,inspectLoadout(id,state.current[id])]);
+ $('deploymentStatus').textContent=checks.map(([id,d])=>names[id]+': '+(d.valid?'ready':d.errors.join('; '))).join('. ')+'. '+storageNotice;
+ const valid=checks.every(([,d])=>d.valid);
+ $('start').disabled=!valid;$('garageStart').disabled=!valid;
+} // refreshSummary
+function renderSaves(){
+ const select=$('garageSaved'),old=select.value;select.replaceChildren();
+ option(select,'','Select saved loadout');
+ state.saved.forEach((entry,i)=>option(select,String(i),entry.name));
+ if([...select.options].some(o=>o.value===old))select.value=old;
+ $('garageLoad').disabled=!select.value;$('garageDelete').disabled=!select.value;
+} // renderSaves
+function render(){
+ $('garageMech').value=selected;renderSlots();renderAmmo();renderSaves();refreshSummary();
+} // render
+export function getLoadouts(){return clone(state.current);} // getLoadouts
+export function showGarage(){
+ $('setup').hidden=true;$('garage').hidden=false;render();$('garageHeading').focus();status('Editing '+names[selected]+'.');
+} // showGarage
+export function showSetup(){
+ $('garage').hidden=true;$('setup').hidden=false;refreshSummary();$('enterGarage').focus();
+} // showSetup
+export function initGarage(start){
+ restore();
+ $('enterGarage').onclick=showGarage;
+ $('garageBack').onclick=showSetup;
+ $('garageStart').onclick=()=>start();
+ $('garageMech').onchange=()=>{selected=$('garageMech').value;slot='head';render();status('Editing '+names[selected]+'.');}; // mech
+ $('garageSlot').onchange=()=>{slot=$('garageSlot').value;renderCatalog();}; // slot
+ $('garagePart').onchange=renderComparison;
+ $('garageEquip').onclick=()=>{
+  const p=proposed();if(!p)return;
+  state.current[selected]=p.draft;persist();render();
+  status(p.unchanged?'Already equipped.':(p.entry?'Equipped '+p.entry.p.name+'.':'Removed equipment.')+(p.removed.length?' Removed '+p.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(', ')+'.':''));
+ }; // equip
+ $('garageSave').onclick=()=>{
+  const name=$('garageName').value.trim();
+  if(!name){status('Enter a name for this loadout.');$('garageName').focus();return;} // name
+  const existing=state.saved.findIndex(e=>e.name===name);
+  if(existing>=0&&!confirm('Replace saved loadout '+name+'?'))return;
+  const entry={name,loadout:clone(current())};
+  if(existing>=0)state.saved[existing]=entry;else state.saved.push(entry);
+  persist();renderSaves();$('garageSaved').value=String(existing>=0?existing:state.saved.length-1);$('garageLoad').disabled=false;$('garageDelete').disabled=false;refreshSummary();status('Saved '+name+'.');
+ }; // save
+ $('garageSaved').onchange=()=>{$('garageLoad').disabled=!$('garageSaved').value;$('garageDelete').disabled=!$('garageSaved').value;}; // saved selection
+ $('garageLoad').onclick=()=>{
+  const entry=state.saved[Number($('garageSaved').value)];if(!$('garageSaved').value||!entry)return;
+  state.current[selected]=clone(entry.loadout);persist();render();status('Loaded '+entry.name+' onto '+names[selected]+'.');
+ }; // load
+ $('garageDelete').onclick=()=>{
+  const i=Number($('garageSaved').value),entry=state.saved[i];if(!$('garageSaved').value||!entry||!confirm('Delete saved loadout '+entry.name+'?'))return;
+  state.saved.splice(i,1);persist();renderSaves();refreshSummary();status('Deleted '+entry.name+'.');
+ }; // delete
+ $('garageReset').onclick=()=>{
+  if(!confirm('Restore factory equipment for '+names[selected]+'? Named saves will be kept.'))return;
+  state.current[selected]=E.defaultLoadout(selected);persist();render();status('Restored factory loadout for '+names[selected]+'.');
+ }; // reset
+ render();status('Garage ready.');
+} // initGarage
