@@ -239,7 +239,11 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  const observing=typeof g?.onAction==='function';
  const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
  const result=resolveActionCore(g,a,action,random);
- if(observing)g.onAction({round:g.round,actor:a?.id,type:action.type,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before,result:{ok:result.ok,reasons:result.reasons,message:result.message,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}}))}); // diagnostic event
+ if(observing){
+ const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,ap:u.ap,mp:u.mp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
+ const relevant=new Set(before.filter((v,i)=>v.id===a?.id||v.id===action.target?.id||JSON.stringify(v)!==JSON.stringify(after[i])).map(v=>v.id)); // actor, target and changed units
+ g.onAction({round:g.round,actor:a?.id,type:action.type,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
+ } // observing
  return result;
 } // resolveAction
 export function fire(a,b,w,g,random=g?.random??Math.random){
