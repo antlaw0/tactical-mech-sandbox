@@ -62,7 +62,8 @@ export function composeEncounter(mapId,friendly,enemy){
   for(let y=0;y<base.height;y++)for(let x=0;x<base.width;x++)cells.push({x,y}); // candidate cells
   const dist=p=>Math.min(...anchors.map(a=>Math.abs(p.x-a.x)+Math.abs(p.y-a.y)));
   cells.sort((a,b)=>dist(a)-dist(b)||a.y-b.y||a.x-b.x);
-  const preferred=[...anchors,...cells];
+  const opposing=base.units.filter(u=>u.team!==team);
+  const preferred=[...anchors,...cells.filter(p=>!opposing.some(v=>v.x===p.x&&v.y===p.y))]; // reserve opposing deployment anchors
   for(const [i,id] of roster.entries()){
    const c=combatants.find(v=>v.id===id);
    if(!c)throw Error('Unknown combatant '+id);
