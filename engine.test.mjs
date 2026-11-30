@@ -91,3 +91,16 @@ assert.equal(P.movementFor(2,200,100).movement,1);
 assert.equal(P.deriveBuild(P.presetBuild('viper',P.presets.viper)).maxAP,8);
 assert.equal(E.weaponsFor(E.newGame(1).units[0]).length,3);
 console.log('Equipment tests passed.');
+
+const rangeGame=E.newGame(12);
+const atlas=rangeGame.units[0],laser=E.weaponsFor(atlas).find(w=>w.definitionId==='laser');
+const rangeAttacker={...atlas,x:0,y:0},near={id:'range-target',team:'enemy',x:1,y:0,hp:100},far={...near,x:6};
+const nearShot=E.attackPreview(rangeAttacker,near,laser,{units:[rangeAttacker,near]});
+const farShot=E.attackPreview(rangeAttacker,far,laser,{units:[rangeAttacker,far]});
+assert.equal(nearShot.available,true);
+assert.equal(farShot.available,true);
+assert.equal(Math.round(nearShot.chance*100),90);
+assert.equal(Math.round(farShot.chance*100),65);
+assert.equal(farShot.rangePenalty,.25);
+assert.equal(E.attackPreview(rangeAttacker,{...far,x:7},laser,{units:[rangeAttacker,{...far,x:7}]}).available,false);
+console.log('Range accuracy tests passed.');
