@@ -253,7 +253,7 @@ export function movementThreat(g,u,x,y){
 export const abilitiesFor=u=>u?.abilities??[];
 export function utilityPreview(g,u,target,ability){
  const a=abilitiesFor(u).find(v=>v.id===ability?.id),reasons=[];
- if(!u||!alive(u)||g?.done||!a||!target||!alive(target))return {available:false,reasons:['Utility or target unavailable'],amount:0}; // invalid
+ if(!u||!alive(u)||g?.done||!a||!target||!alive(target)||!g?.units.includes(target)||!g.units.includes(u))return {available:false,reasons:['Utility or target unavailable'],amount:0}; // invalid
  if(a.target==='self'&&target!==u||a.target==='ally'&&target.team!==u.team)reasons.push('Invalid utility target');
  if(distance(u,target)>a.range)reasons.push('Target out of range');
  if(u.ap<a.ap)reasons.push('Requires '+a.ap+' AP');
