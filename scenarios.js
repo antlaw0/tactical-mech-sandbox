@@ -16,6 +16,17 @@ export const scenarios=[
  map('mirror','Mirror duel',10,10,scrap,[atlas(1,7),unit('mirror','Mirror Atlas','enemy','atlas',8,2)],'Identical Atlas equipment on both sides.'),
  map('ambush','Ambush',8,8,[[3,2,'scrap barricade'],[4,3,'rock'],[2,4,'scrap barricade']],[atlas(2,3),viper(2,5),reaper(1,2),titan(5,3),wraith(5,6)],'Two versus three. Enemies start near the squad.'),
  map('siege','Siege',12,10,[[5,2,'concrete barrier'],[5,3,'concrete barrier'],[5,4,'scrap barricade'],[5,5,'scrap barricade'],[5,6,'concrete barrier'],[8,3,'rock'],[8,6,'rock']],[atlas(1,4),viper(1,6),titan(7,4),wraith(10,5)],'Two versus two. A fortified defensive line on a wider map.')
+,
+ // Expanded test environments. Default deployments remain available.
+ map('open-range','Open Range',14,12,[],[atlas(2,9),viper(4,9),reaper(4,2),titan(7,2),wraith(10,2)],'Open battlefield for range, accuracy, movement speed and weapon damage comparisons.'),
+ map('urban-maze','Urban Maze',12,12,[[3,2,'concrete barrier'],[3,3,'concrete barrier'],[3,4,'concrete barrier'],[3,6,'concrete barrier'],[3,7,'concrete barrier'],[3,8,'concrete barrier'],[7,3,'concrete barrier'],[8,3,'concrete barrier'],[9,3,'concrete barrier'],[7,7,'rock'],[8,7,'rock'],[9,7,'rock'],[5,5,'scrap barricade']],[atlas(1,10),viper(4,10),reaper(5,1),titan(8,1),wraith(10,5)],'Interlocking walls and corridors test guided missiles, flanking and broken sight lines.'),
+ map('crossfire','Crossfire Alley',12,10,[[4,2,'concrete barrier'],[4,3,'concrete barrier'],[4,4,'concrete barrier'],[4,6,'concrete barrier'],[4,7,'concrete barrier'],[8,2,'rock'],[8,3,'rock'],[8,6,'rock'],[8,7,'rock']],[atlas(1,5),viper(1,7),reaper(10,4),titan(10,6),wraith(10,1)],'Narrow passages and exposed crossings test overwatch, movement interruption and chokepoints.'),
+ map('cover-lab','Cover Laboratory',12,10,[[4,2,'scrap barricade'],[6,2,'scrap barricade'],[4,4,'scrap barricade'],[6,4,'scrap barricade'],[8,4,'scrap barricade'],[4,6,'concrete barrier'],[6,6,'concrete barrier'],[8,6,'rock']],[atlas(1,2),viper(1,6),reaper(10,2),titan(10,4),wraith(10,6)],'Parallel firing lanes with single and multiple low-cover obstacles and full barriers.'),
+ map('blast-yard','Blast Yard',10,10,[[4,4,'scrap barricade'],[5,5,'concrete barrier'],[6,5,'rock']],[atlas(2,7),viper(3,7),reaper(6,2),titan(7,2),wraith(6,3)],'Tightly grouped starting positions test splash damage, scatter, friendly fire and blast shielding.'),
+ map('knife-fight','Knife Fight',7,7,[[3,3,'rock'],[1,3,'scrap barricade'],[5,3,'scrap barricade']],[atlas(2,4),viper(4,4),reaper(2,2),titan(4,2),wraith(3,1)],'Compact close-quarters arena for minimum range, sidearms and emergency defenses.'),
+ map('long-march','Long March',18,12,[[8,2,'rock'],[8,3,'rock'],[8,8,'rock'],[8,9,'rock'],[11,5,'concrete barrier'],[11,6,'concrete barrier']],[atlas(1,5),viper(1,7),reaper(16,4),titan(16,6),wraith(16,8)],'Large battlefield tests endurance, mobility, ammunition supply and long-range engagements.'),
+ map('support-bay','Support Bay',10,10,[[4,3,'concrete barrier'],[4,4,'concrete barrier'],[5,6,'rock'],[6,6,'rock']],[atlas(2,7),viper(3,7),reaper(6,2),titan(7,2),wraith(8,2)],'Adjacent friendly deployment and sheltered routes for repair, shielding and support tactics.'),
+ map('island-bridge','Island Bridge',13,11,Array.from({length:11},(_,y)=>y===5?null:[6,y,'concrete barrier']).filter(Boolean),[atlas(2,5),viper(2,7),reaper(10,4),titan(10,6),wraith(11,2)],'Single central crossing separates teams; tests defensive positions, guided path limits and congestion.')
 ]; // scenarios
 export function scenarioById(id){
  const s=scenarios.find(v=>v.id===id);
@@ -31,3 +42,35 @@ export function validateScenario(s){
  if(!s.units.some(u=>u.team==='friendly')||!s.units.some(u=>u.team==='enemy'))throw new Error('Both teams required');
  return s;
 } // validateScenario
+
+export const combatants=Object.freeze([
+ {id:'atlas',name:'Atlas',build:'atlas',profile:'assault',description:'Your current Atlas garage loadout.'},
+ {id:'viper',name:'Viper',build:'viper',profile:'assault',description:'Your current Viper garage loadout.'},
+ {id:'reaper',name:'Reaper Scout',build:'reaper',profile:'scout',description:'Fast light mech with machine gun and pistol.'},
+ {id:'titan',name:'Titan',build:'titan',profile:'defender',description:'Heavy armored defender with autocannon and missiles.'},
+ {id:'wraith',name:'Wraith',build:'wraith',profile:'sniper',description:'Long-range sniper with light rocket launcher.'}
+]); // combatant roster
+export const maxSquadSize=5;
+export function composeEncounter(mapId,friendly,enemy){
+ const base=scenarioById(mapId);
+ const lists=[['friendly',friendly],['enemy',enemy]];
+ const used=new Set(base.terrain.map(([x,y])=>x+','+y)),units=[];
+ for(const [team,roster] of lists){
+  if(!Array.isArray(roster)||roster.length<1||roster.length>maxSquadSize)throw Error('Select one to five combatants per side');
+  const anchors=base.units.filter(u=>u.team===team);
+  const cells=[];
+  for(let y=0;y<base.height;y++)for(let x=0;x<base.width;x++)cells.push({x,y}); // candidate cells
+  const dist=p=>Math.min(...anchors.map(a=>Math.abs(p.x-a.x)+Math.abs(p.y-a.y)));
+  cells.sort((a,b)=>dist(a)-dist(b)||a.y-b.y||a.x-b.x);
+  const preferred=[...anchors,...cells];
+  for(const [i,id] of roster.entries()){
+   const c=combatants.find(v=>v.id===id);
+   if(!c)throw Error('Unknown combatant '+id);
+   const pos=preferred.find(p=>!used.has(p.x+','+p.y));
+   if(!pos)throw Error('Not enough deployment cells');
+   used.add(pos.x+','+pos.y);
+   units.push(unit(team+'-'+(i+1),c.name+' ('+(team==='friendly'?'Friendly':'Enemy')+' '+(i+1)+')',team,c.build,pos.x,pos.y,c.profile));
+  } // roster slots
+ } // teams
+ return validateScenario({...base,units}); // custom encounter
+} // composeEncounter
