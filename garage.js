@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=20';
+import * as E from './engine.js?v=20.1';
 import * as P from './equipment.js?v=18';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
