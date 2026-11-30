@@ -241,7 +241,17 @@ export function outcome(g){
  return '';
 } // outcome
 const profiles={assault:{risk:.15,cover:2,range:0},scout:{risk:.35,cover:3,range:0},defender:{risk:.6,cover:6,range:0},sniper:{risk:.45,cover:3,range:5}}; // AI weights
-export function choosePlan(g,u){
+export function expectedAttackValue(a,b,w,g,q,value){
+ if(!w.blastRadius)return q.chance*value;
+ const score=p=>blastPreview(a,p,w,g).reduce((sum,e)=>sum+(e.unit.team===a.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0);
+ let total=q.chance*value;
+ for(let i=0;i<q.low.length;i++)total+=q.baseChance*Math.pow(.5,i+1)*score(q.low[i]);
+ const options=scatterOptions(a,b,w,g);
+ if(options.length)total+=(1-q.baseChance)*options.reduce((sum,p)=>sum+score(p),0)/options.length;
+ return total;
+} // expectedAttackValue
+export function baselinePlan(g,u){return choosePlan(g,u,{scatterAware:false});} // baselinePlan
+export function choosePlan(g,u,{scatterAware=true}={}){
  const foes=g.units.filter(v=>alive(v)&&v.team!==u.team),profile=profiles[u.profile]??profiles.assault;
  let best=null,approach=null;
  const spots=[{x:u.x,y:u.y,cost:0},...reachable(g,u)];
@@ -258,7 +268,7 @@ export function choosePlan(g,u){
     if(!q.available)continue;
     const value=w.blastRadius?q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0):Math.min(v.hp,q.damage)+(q.damage>=v.hp?20:0);
     if(value<=0)continue;
-    const score=q.chance*value-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
+    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,value):q.chance*value)-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
     if(!best||score>best.score)best={p,target:v,weapon:w,score}; // best shot
    } // weapons
   } // targets
@@ -273,7 +283,7 @@ export function choosePlan(g,u){
     const q=attackPreview(simulated,v,w,simGame);if(!q.available)continue;
     const value=q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0);
     if(value<=0)continue;
-    const score=q.chance*value-p.cost*.7-exposure*profile.risk;
+    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,value):q.chance*value)-p.cost*.7-exposure*profile.risk;
     if(!best||score>best.score)best={p,target:v,weapon:w,score}; // square attack
    } // targets
   } // area weapons
