@@ -2,7 +2,7 @@ import * as E from './engine.js?v=18.1';
 import * as A from './audio.js?v=10';
 import * as G from './garage.js?v=18';
 import {scenarios,scenarioById} from './scenarios.js?v=17';
-import {partById,slotNames} from './equipment.js?v=18';
+import {partById} from './equipment.js?v=18';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -154,7 +154,7 @@ function beginReport(){
 } // beginReport
 function exportReport(){
  if(!battleReport||!g)return '';
- return JSON.stringify({...battleReport,outcome:E.outcome(g)||'In progress',round:g.round,finalUnits:g.units.map(snapshotUnit)},null,2);
+ return JSON.stringify({...battleReport,outcome:E.outcome(g)||'In progress',round:g.round,finalUnits:g.units.map(snapshotUnit)}); // compact for pasting
 } // exportReport
 async function copyBattleReport(){
  const value=exportReport();if(!value)return;
