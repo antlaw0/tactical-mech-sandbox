@@ -56,7 +56,7 @@ function playNow(kind,delay=0){
 } // play
 
 // Optional prerecorded voice assets; browser synthesis is the fallback.
-const voiceAssets={}; // Populate with event key to relative audio URL mappings.
+const voiceAssets={}; // Add supplied recordings here, for example target_eliminated: './voices/target_eliminated.wav'.
 let voiceEnabled=true,voiceLevel=.7,voiceRate=1.4,voiceResolve=null,voiceTimer=null,voiceAudio=null;
 export function voiceAvailable(){return typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';} // availability
 export function voiceSettings(on,volume,rate){voiceEnabled=on;voiceLevel=volume;voiceRate=rate;if(!on)cancelVoice();} // settings
