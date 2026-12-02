@@ -1,5 +1,6 @@
 import * as E from './engine.js?v=22';
-import * as A from './audio.js?v=10';
+import * as A from './audio.js?v=23';
+import {phaseSummary,activationSummary,cinematicEvents,createPresenter} from './presentation.js?v=23';
 import * as G from './garage.js?v=22';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
 import {partById} from './equipment.js?v=21.1';
@@ -183,6 +184,7 @@ function activateSquare(x,y){
 } // activateSquare
 function announceAction(msg){
  if(!msg)return;
+ if(phasePlaying)stopPhase();
  lastAction=msg;
  clearTimeout(actionTimer);
  $('actionSpeech').textContent='';
@@ -191,6 +193,13 @@ function announceAction(msg){
  actionTimer=setTimeout(()=>{$('actionSpeech').textContent=msg;},140);
 } // announceAction
 let battleReport=null;
+let phasePlaying=false,phaseCollecting=false,lastPhaseSummary='',phaseToken=0;
+const presenter=createPresenter({play:kind=>A.play(kind),speak:(msg,key)=>A.speak(msg,key),cancelSpeech:()=>A.cancelVoice()});
+function stopPhase(){phaseToken++;presenter.stop();phasePlaying=false;phaseCollecting=false;$('skipPhase').disabled=true;} // cancel presentation
+function skipPhase(){if(!phasePlaying)return;stopPhase();announceAction(lastPhaseSummary); } // skip to summary
+$('skipPhase').onclick=skipPhase;
+$('repeatPhase').onclick=()=>announceAction(lastPhaseSummary||'No enemy phase yet.');
+
 function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
@@ -198,7 +207,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,shield:u.shield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.22',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.23',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -221,7 +230,7 @@ function report(msg,sound=''){
  const li=document.createElement('li');li.textContent=briefMessage(msg);$('log').prepend(li);
  $('announcement').textContent=msg;
  if(!batching)announceAction(msg);
- if(sound){A.play(sound,delay);if(['gun','laser','missile'].includes(sound)){A.play(msg.includes('. Miss.')?'miss':'hit',delay+(sound==='missile'?.65:.35));delay+=.85;}else delay+=.35;} // sound sequence
+ if(sound&&!phaseCollecting){A.play(sound,delay);if(['gun','laser','missile'].includes(sound)){A.play(msg.includes('. Miss.')?'miss':'hit',delay+(sound==='missile'?.65:.35));delay+=.85;}else delay+=.35;} // sound sequence
 } // report
 function options(el,items,selected){
  el.replaceChildren();
@@ -374,6 +383,7 @@ function moveTo(x,y){
 } // moveTo
 let lastEncounter=null;
 function start(restart=false){
+ stopPhase();lastPhaseSummary='';
  let next;
  try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
@@ -383,6 +393,7 @@ $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>start(true);
 function exitMission(toGarage){
  if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
+ stopPhase();
  if($('squareMenu').open)closeActions(false);
  keyboardLocked=false;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');
  $('game').before($('audioSettings'));
@@ -434,6 +445,8 @@ G.initGarage(()=>start());
 $('scenario').onchange=scenarioInfo;
 $('defaultRoster').onclick=defaultRoster;
 defaultRoster();scenarioInfo();
+$('assistantVoice').onchange=$('voiceVolume').oninput=$('voiceRate').oninput=()=>A.voiceSettings($('assistantVoice').checked,Number($('voiceVolume').value)/100,Number($('voiceRate').value));
+$('assistantVoice').onchange();
 $('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
 $('volume').oninput=$('sound').onchange;
 $('unit').onchange=()=>{unitId=$('unit').value;A.play('select');render();report($('stats').textContent);}; // unit selection
@@ -449,13 +462,43 @@ $('terrain').onclick=()=>{
  const msg='Obstacles near '+a.name+': '+[...E.wallsOf(g)].map(k=>{const [x,y]=k.split(',').map(Number);return {x,y};}).filter(p=>E.distance(a,p)<=4).map(p=>E.terrainOf(g).get(E.key(p.x,p.y))+' '+E.coverType(p.x,p.y,g)+' cover at '+E.coord(p.x,p.y)+', '+relative(a,p)).join('; ')+'. '+E.reachable(g,a).length+' reachable destinations.';
  $('scanResult').textContent=msg;report(msg);
 }; // terrain
-$('end').onclick=()=>{
- if(g.done)return;setTargetingMode(false);delay=0;const entries=[];batching=true;
- E.enemyRound(g,(msg,sound)=>{entries.push(msg);report(msg,sound);});
- finish();render();
- if(!g.done){report('Round '+g.round+'. Friendly turn.','turn');$('announcement').textContent=entries.join(' ')+' Round '+g.round+'. Friendly turn.';if(keyboardLocked)returnSquare();else $('unit').focus();}
- else {$('announcement').textContent=entries.join(' ')+' '+E.outcome(g);if(keyboardLocked)leaveKeyboardMode();$('restart').focus();} // round end focus
- batching=false;announceAction($('announcement').textContent);
+$('end').onclick=async()=>{
+ if(g.done||phasePlaying)return;
+ setTargetingMode(false);delay=0;clearTimeout(actionTimer);$('actionSpeech').textContent='';$('cursorSpeech').textContent='';
+ const before=g.units.map(u=>({id:u.id,name:u.name,team:u.team,hp:u.hp,max:u.max}));
+ const startIndex=battleReport.actions.length,entries=[],mode=$('phaseMode').value;
+ batching=true;phaseCollecting=true;
+ try{
+  E.enemyRound(g,(msg,sound)=>{entries.push(msg);report(msg,sound);});
+  finish();
+  if(!g.done)report('Round '+g.round+'. Friendly turn.','turn');
+ }finally{batching=false;phaseCollecting=false;} // logging remains synchronous
+ const summary=phaseSummary(before,g.units,E.outcome(g),g.round);
+ lastPhaseSummary=summary;
+ const actions=battleReport.actions.slice(startIndex);
+ $('announcement').textContent=summary;
+ render();
+ // Combat is already resolved. Audio playback never blocks command availability.
+ if(g.done){if(keyboardLocked)leaveKeyboardMode();$('restart').focus();}
+ else if(keyboardLocked)returnSquare();else $('unit').focus();
+ if(mode==='instant'){announceAction(summary);return;} // immediate
+ if(mode==='detailed'){announceAction(entries.join(' ')+' '+summary);return;} // debug
+ const events=mode==='cinematic'?cinematicEvents(actions,g.units):activationSummary(actions,g.units).map(text=>({text}));
+ const voice=$('assistantVoice').checked&&A.voiceAvailable();
+ if(mode==='tactical'&&!voice){announceAction(activationSummary(actions,g.units).join(' ')+' '+summary);return;} // screen-reader fallback
+ if(mode==='cinematic'&&voice){
+  for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){
+   const now=g.units.find(u=>u.id===old.id);
+   if(now.hp<=0)events.push({text:old.name+' lost.'});
+   else if(old.hp-now.hp>=old.max*.3)events.push({text:old.name+'. Heavy damage.'});
+   else if(now.hp<=old.max*.25&&now.hp<old.hp)events.push({text:old.name+'. Armor critical.'});
+  } // important warnings
+ } // cinematic voice
+ phasePlaying=true;$('skipPhase').disabled=false;const token=++phaseToken;
+ try{await presenter.run(events,{speed:Number($('phaseSpeed').value)});}
+ finally{
+  if(token===phaseToken){phasePlaying=false;$('skipPhase').disabled=true;announceAction(summary);} // only current sequence
+ } // playback
 }; // enemy round
 
 function cycleCombatant(team,backward=false){
@@ -472,6 +515,8 @@ function cycleCombatant(team,backward=false){
  $('cursorSpeech').textContent=(team==='friendly'?'Commanding ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant
 $('cursorPad').addEventListener('keydown',event=>{
+ if(phasePlaying&&event.key==='Escape'){event.preventDefault();skipPhase();return;} // skip playback
+ if(phasePlaying)stopPhase();
  const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}; // directions
  const d=dirs[event.key];
  if(event.key==='Escape'||event.key==='Tab'){leaveKeyboardMode(event.key==='Tab'&&event.shiftKey);event.preventDefault();return;} // explicit exit
