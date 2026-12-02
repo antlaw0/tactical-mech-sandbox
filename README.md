@@ -115,3 +115,7 @@ All 61 catalog entries have concise tactical descriptions covering strengths and
 ## Custom encounters (0.22)
 
 17 named battlefield configurations, independent friendly/enemy rosters of one to five combatants, repeated templates allowed. Atlas and Viper use current garage builds on either team; other templates use presets. Map selection preserves roster; default roster button restores map defaults. Extra combatants occupy open cells near their team's original deployment anchors. Restart retains encounter. Garage live description includes part name first.
+
+## Enemy phase audio (0.23)
+
+Cinematic (default), Instant summary, Tactical voice and Detailed narration modes. Combat resolution remains synchronous; the independent presentation queue can be canceled with Escape in battlefield keyboard mode or Skip enemy presentation. Full action diagnostics are retained. Browser speech synthesis is optional, with screen-reader summary fallback. The optional voice asset map in audio.js accepts event keys and relative recording URLs; no recordings are bundled. Cinematic sound montage is capped at 18 events. User commands can cancel playback. Browser-specific speech and assistive-technology behavior requires manual testing.
