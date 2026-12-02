@@ -54,3 +54,33 @@ function playNow(kind,delay=0){
  case 'select':tone(700,950,.08,.09,'sine',delay);break;
  } // switch
 } // play
+
+// Optional prerecorded voice assets; browser synthesis is the fallback.
+const voiceAssets={}; // Populate with event key to relative audio URL mappings.
+let voiceEnabled=true,voiceLevel=.7,voiceRate=1.4,voiceResolve=null,voiceTimer=null,voiceAudio=null;
+export function voiceAvailable(){return typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';} // availability
+export function voiceSettings(on,volume,rate){voiceEnabled=on;voiceLevel=volume;voiceRate=rate;if(!on)cancelVoice();} // settings
+export function cancelVoice(){
+ if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;} // timeout
+ if(voiceAudio){voiceAudio.pause();voiceAudio=null;} // clip
+ if(voiceAvailable())window.speechSynthesis.cancel();
+ if(voiceResolve){const done=voiceResolve;voiceResolve=null;done();} // release pending playback
+} // cancelVoice
+export function speak(text,key){
+ cancelVoice();
+ if(!voiceEnabled||!voiceLevel)return Promise.resolve();
+ return new Promise(resolve=>{
+  voiceResolve=resolve;
+  const complete=()=>{if(voiceResolve===resolve){clearTimeout(voiceTimer);voiceTimer=null;voiceResolve=null;voiceAudio=null;resolve();}}; // finish
+  const synth=()=>{
+   if(voiceResolve!==resolve)return;
+   if(!voiceAvailable()){complete();return;} // unsupported
+   const utterance=new window.SpeechSynthesisUtterance(text);utterance.rate=voiceRate;utterance.volume=voiceLevel;utterance.onend=complete;utterance.onerror=complete;
+   try{window.speechSynthesis.speak(utterance);}catch(error){complete();} // fallback
+  }; // speech
+  voiceTimer=setTimeout(()=>{if(voiceResolve===resolve)cancelVoice();},Math.max(3000,text.length*100/voiceRate)); // bounded wait
+  if(key&&voiceAssets[key]){
+   const clip=new Audio(voiceAssets[key]);voiceAudio=clip;clip.volume=voiceLevel;clip.onended=complete;clip.onerror=synth;clip.play().catch(synth);
+  }else synth(); // optional asset
+ }); // promise
+} // speak
