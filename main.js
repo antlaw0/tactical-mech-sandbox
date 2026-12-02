@@ -86,6 +86,7 @@ function setTargetingMode(enabled){
  $('targetingMode').textContent=enabled?'Targeting mode on. Turn off':'Targeting mode off. Turn on';
 } // setTargetingMode
 function fireAt(a,b,w){
+ if(phasePlaying)stopPhase();
  delay=0;A.init();const result=E.resolveAction(g,a,{type:'attack',target:b,weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
  batching=true;report(result.message,result.sound);finish();render();batching=false;
@@ -93,6 +94,7 @@ function fireAt(a,b,w){
  $('fireResult').textContent=feedback;announceAction(feedback);
 } // fireAt
 function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,utilityOnly=false){
+ if(phasePlaying)stopPhase();
  if(g.done)return;
  const u=g.units.find(v=>E.alive(v)&&v.x===x&&v.y===y),a=active();
  menuOrigin={x:cursor.x,y:cursor.y};
@@ -272,6 +274,7 @@ function refreshCursor(announce=false){
  if(announce)$('cursorSpeech').textContent=keyboardLocked?(squareAt(cursor.x,cursor.y)?.getAttribute('aria-label')||msg):msg;
 } // refreshCursor
 function setCursor(x,y){
+ if(phasePlaying)stopPhase();
  if(!E.inBounds(g,x,y)){$('cursorSpeech').textContent='Battlefield edge. '+E.coord(cursor.x,cursor.y);return;} // boundary
  cursor={x,y};refreshCursor(true);A.play('select');
 } // setCursor
@@ -463,7 +466,8 @@ $('terrain').onclick=()=>{
  $('scanResult').textContent=msg;report(msg);
 }; // terrain
 $('end').onclick=async()=>{
- if(g.done||phasePlaying)return;
+ if(g.done)return;
+ if(phasePlaying)stopPhase();
  setTargetingMode(false);delay=0;clearTimeout(actionTimer);$('actionSpeech').textContent='';$('cursorSpeech').textContent='';
  const before=g.units.map(u=>({id:u.id,name:u.name,team:u.team,hp:u.hp,max:u.max}));
  const startIndex=battleReport.actions.length,entries=[],mode=$('phaseMode').value;
@@ -490,9 +494,10 @@ $('end').onclick=async()=>{
   for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){
    const now=g.units.find(u=>u.id===old.id);
    if(now.hp<=0)events.push({text:old.name+' lost.'});
-   else if(old.hp-now.hp>=old.max*.3)events.push({text:old.name+'. Heavy damage.'});
-   else if(now.hp<=old.max*.25&&now.hp<old.hp)events.push({text:old.name+'. Armor critical.'});
+   else if(now.hp<=old.max*.25&&now.hp<old.hp)events.push({text:'Armor critical. '+old.name+'.'});
+   else if(old.hp-now.hp>=old.max*.3)events.push({text:'Heavy damage. '+old.name+'.'});
   } // important warnings
+  if(before.some(u=>u.team==='enemy'&&u.hp>0&&g.units.find(v=>v.id===u.id)?.hp<=0))events.push({text:'Target eliminated.',key:'target_eliminated'});
  } // cinematic voice
  phasePlaying=true;$('skipPhase').disabled=false;const token=++phaseToken;
  try{await presenter.run(events,{speed:Number($('phaseSpeed').value)});}
