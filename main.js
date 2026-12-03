@@ -63,7 +63,7 @@ function reloadAt(a,w){
 function buildInfo(u){
  if(!u.build)return '';
  const d=u.build;
- return ' Weight '+d.weight+' of '+d.capacity+'. '+Math.round(d.weightRatio*100)+' percent capacity. Movement penalty '+d.weightPenalty+'. Maximum actions '+d.maxAP+'. Maximum movement '+d.maxMP+'. Equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join(', ')||'none')+'.'+resourceInfo(u)+' '+E.weaponsFor(u).map(w=>w.name+weaponResources(u,w)).join('; ')+'.';
+ return ' '+E.resistanceText(u)+'. Weight '+d.weight+' of '+d.capacity+'. '+Math.round(d.weightRatio*100)+' percent capacity. Movement penalty '+d.weightPenalty+'. Maximum actions '+d.maxAP+'. Maximum movement '+d.maxMP+'. Equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join(', ')||'none')+'.'+resourceInfo(u)+' '+E.weaponsFor(u).map(w=>w.name+weaponResources(u,w)).join('; ')+'.';
 } // buildInfo
 function intelligence(u){
  const enemies=g.units.filter(v=>E.alive(v)&&v.team!==u.team);
@@ -251,7 +251,7 @@ function losText(a,b,game=g){
  return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):low.length?low.length+' low-cover obstruction'+(low.length===1?'':'s')+': '+low.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
 } // losText
 function describe(a,b){
- return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+losText(a,b)+', '+(E.sight(a,b,g)?(E.partialCover(a,b,g)?'partial firing line':'unobstructed firing line'):'full obstruction');
+ return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+E.resistanceText(b)+', '+losText(a,b)+', '+(E.sight(a,b,g)?(E.partialCover(a,b,g)?'partial firing line':'unobstructed firing line'):'full obstruction');
 } // describe
 function cursorUnit(){
  return g.units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
