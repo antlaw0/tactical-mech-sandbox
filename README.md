@@ -123,3 +123,7 @@ Cinematic (default), Instant summary, Tactical voice and Detailed narration mode
 ## Sequential Tactical audio (0.23.1)
 
 Default enemy presentation plays individual movement steps, chassis-specific cues, weapon-specific synthesis, concise action speech and severity-specific impacts. Nested reaction records are interleaved at their actual trigger coordinates without changing combat state or diagnostic data. Normal speech and effect pacing are defaults. Instant, Cinematic and Detailed modes remain available. Audio quality and screen-reader interaction require manual listening tests.
+
+## 0.24 Damage specialization
+
+Fortified core: kinetic resistance 30%, explosive resistance 10%, energy vulnerability 10%. Armored head and reinforced arms each add 10% kinetic resistance. Insulated core: 30% energy resistance, 10% kinetic vulnerability. Blast-resistant core: 30% explosive resistance, 5% energy vulnerability. Ceramic and blast plating provide 20% resistance to their respective types. Combined resistance capped at 75%, vulnerability at 50%. Penetration reduces positive resistance only. Siege cannon damage 55, penetration 60%; all resource costs unchanged. Garage and battlefield inspection expose damage profiles; attack previews show effective resistance. Sequential Tactical remains default. Accuracy, stances, critical hits and utility limits unchanged.
