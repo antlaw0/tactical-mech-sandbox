@@ -1,5 +1,5 @@
 import {scenarioById,validateScenario} from './scenarios.js?v=22';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=21.1';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=24';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -120,8 +120,15 @@ export function sight(a,b,g){return sightBlockers(a,b,g).length===0;} // sight
 export function squareTarget(g,x,y){
  return g?.units.find(u=>alive(u)&&u.x===x&&u.y===y)??{x,y,square:true,name:coord(x,y)};
 } // squareTarget
+export function effectiveResistance(w,u){
+ const raw=Math.max(-.5,Math.min(.75,u?.resistances?.[w.type]??0));
+ return raw>0?raw*(1-Math.max(0,Math.min(1,w.penetration??0))):raw;
+} // effectiveResistance
+export function resistanceText(u){
+ return ['kinetic','energy','explosive'].map(type=>{const n=Math.round((u?.resistances?.[type]??0)*100);return type+' '+(n<0?'vulnerability '+(-n):'resistance '+n)+' percent';}).join('. ');
+} // resistanceText
 function damageAgainst(w,u,multiplier=1){
- const resistance=Math.max(0,Math.min(1,u.resistances?.[w.type]??0))*(1-Math.max(0,Math.min(1,w.penetration??0)));
+ const resistance=effectiveResistance(w,u);
  return Math.max(0,Math.floor(w.damage*multiplier*(1-resistance)*(u.braced?.8:1)));
 } // damageAgainst
 export function blastPreview(a,impact,w,g){
@@ -194,7 +201,7 @@ export function attackPreview(a,b,w,g){
  const chance=baseChance*Math.pow(.5,line.low.length);
  const damage=damageAgainst(w,b);
  const blast=w.blastRadius?blastPreview(a,b,w,g):[];
- return {available:reasons.length===0,reasons,cost,chance,baseChance,damage,covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute}; // preview
+ return {available:reasons.length===0,reasons,cost,chance,baseChance,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute}; // preview
 } // attackPreview
 export function canFire(a,b,w,g){
  return attackPreview(a,b,w,g).available;
