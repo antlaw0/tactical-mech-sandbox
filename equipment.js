@@ -14,10 +14,10 @@ const descriptions=Object.freeze({
  "head-armored": "Heavy protection and kinetic resistance; adds weight without improving targeting.",
  "core-light": "Light frame with extra AP; low Armor and limited reserve storage.",
  "core-standard": "Balanced Armor, weight and ammunition storage for general-purpose builds.",
- "core-heavy": "High Armor, kinetic resistance and large reserves; heavy and reduces AP.",
+ "core-heavy": "High Armor and kinetic protection; vulnerable to energy, heavy and reduces AP.",
  "core-balanced": "Storage-focused core with good weight efficiency, but less Armor than the standard core.",
- "core-insulated": "Resists energy weapons; heavier and carries fewer reserves than the standard core.",
- "core-blast": "Resists explosive damage with strong Armor, at increased weight.",
+ "core-insulated": "Strong energy resistance; vulnerable to kinetic damage and carries fewer reserves.",
+ "core-blast": "Strong explosive resistance and Armor; slight energy vulnerability and high weight.",
  "arms-light": "Low weight for mobile builds, with limited Armor.",
  "arms-standard": "General-purpose arms balancing protection and weight.",
  "arms-precision": "Improves weapon accuracy; heavier and less protective than standard arms.",
@@ -53,7 +53,7 @@ const descriptions=Object.freeze({
  "plasma-cannon": "Energy-powered splash damage; heavy, power-hungry and occupies both hands.",
  "grenade-launcher": "Compact explosive splash weapon; short range and bulky artillery ammunition.",
  "guided-missile": "Accurate missiles navigate around obstacles; heavier and less damaging than standard missiles.",
- "siege-cannon": "High-damage armor-piercing cannon; heavy, expensive to fire and occupies both shoulders.",
+ "siege-cannon": "Heavy anti-armor cannon with high damage and penetration; costly ammunition and both shoulder mounts.",
  "armor-plate": "Substantial permanent Armor bonus; heavy and consumes a shoulder slot.",
  "ammo-rack": "Extra reserve ammunition storage; adds weight and occupies a shoulder.",
  "ammo-rack-heavy": "Massive reserve storage; occupies both shoulders and adds weight.",
@@ -75,7 +75,7 @@ export const catalog=[
  structural('head-tactical','Tactical head','head',6,9,{apMod:1,accuracy:.03}),
  structural('core-light','Lightweight core','core',22,16,{apMod:1,storage:15}),
  structural('core-standard','Standard core','core',40,30,{storage:30}),
- structural('core-heavy','Fortified core','core',65,48,{apMod:-1,storage:50,resistances:{kinetic:.1}}),
+ structural('core-heavy','Fortified core','core',65,48,{apMod:-1,storage:50,resistances:{kinetic:.30,energy:-.10,explosive:.10}}),
  structural('arms-light','Light arms','arms',8,6),
  structural('arms-standard','Standard arms','arms',15,12),
  structural('arms-precision','Precision arms','arms',10,16,{accuracy:.05}),
@@ -102,10 +102,10 @@ export const catalog=[
  utility('processor','Combat processor',shoulder,3,9,{apMod:1}),
  // Expanded catalog: 0.18. Original IDs and values are unchanged.
  structural('head-targeting','Targeting head','head',7,8,{accuracy:.08}),
- structural('head-armored','Armored head','head',18,13,{resistances:{kinetic:.05}}),
+ structural('head-armored','Armored head','head',18,13,{resistances:{kinetic:.10}}),
  structural('core-balanced','Expedition core','core',34,26,{storage:40}),
- structural('core-insulated','Insulated core','core',46,38,{storage:25,resistances:{energy:.20}}),
- structural('core-blast','Blast-resistant core','core',48,39,{storage:30,resistances:{explosive:.20}}),
+ structural('core-insulated','Insulated core','core',46,38,{storage:25,resistances:{energy:.30,kinetic:-.10}}),
+ structural('core-blast','Blast-resistant core','core',48,39,{storage:30,resistances:{explosive:.30,energy:-.05}}),
  structural('arms-heavy','Reinforced arms','arms',24,20,{resistances:{kinetic:.05}}),
  structural('arms-stabilized','Stabilized arms','arms',12,18,{accuracy:.08}),
  structural('mobility-hover','Hover chassis','mobility',16,23,{movement:7,capacity:100,evasion:.05}),
@@ -121,10 +121,10 @@ export const catalog=[
  weapon('plasma-cannon','Plasma cannon',bothHands,6,24,'energy','laser',2,6,26,4,{falloff:.07,energyCost:32,blastRadius:1,scatterRadius:1}),
  weapon('grenade-launcher','Grenade launcher',hand,3,12,'explosive','missile',2,4,22,3,{falloff:.08,ammoType:'artillery',ammoCost:1,magazine:3,reloadAP:3,blastRadius:1,scatterRadius:1}),
  weapon('guided-missile','Guided missile launcher',shoulder,4,21,'explosive','missile',3,9,26,3,{accuracy:.96,falloff:.015,ammoType:'missile',ammoCost:1,magazine:2,reloadAP:4,blastRadius:1,scatterRadius:1}),
- weapon('siege-cannon','Siege cannon',bothShoulders,8,34,'kinetic','gun',3,8,44,5,{falloff:.04,ammoType:'heavy',ammoCost:3,magazine:6,reloadAP:4,penetration:.40}),
+ weapon('siege-cannon','Siege cannon',bothShoulders,8,34,'kinetic','gun',3,8,55,5,{falloff:.04,ammoType:'heavy',ammoCost:3,magazine:6,reloadAP:4,penetration:.60}),
  utility('light-armor-plate','Light armor plating',shoulder,14,10),
- utility('ceramic-plate','Ceramic armor plating',shoulder,15,16,{resistances:{energy:.15}}),
- utility('blast-plate','Blast shield plating',shoulder,15,17,{resistances:{explosive:.15}}),
+ utility('ceramic-plate','Ceramic armor plating',shoulder,15,16,{resistances:{energy:.20}}),
+ utility('blast-plate','Blast shield plating',shoulder,15,17,{resistances:{explosive:.20}}),
  utility('targeting-module','Targeting module',shoulder,3,10,{accuracy:.05}),
  utility('capacitor-module','Auxiliary capacitor',shoulder,4,12,{energy:40}),
  utility('power-module','Auxiliary power module',shoulder,4,14,{regen:12}),
@@ -165,6 +165,7 @@ export function deriveBuild(items){
  for(const slot of requiredSlots)if(!used.has(slot))errors.push('Missing '+slotNames[slot]);
  const mobility=movementFor(baseMP,weight,capacity);
  if(mobility.ratio>2)errors.push('Weight exceeds 200 percent of capacity');
+ for(const type of ['kinetic','energy','explosive'])resistances[type]=Math.max(-.5,Math.min(.75,resistances[type]??0)); // cap stacked resistance and vulnerability
  return {valid:errors.length===0,errors,armor,weight,capacity,baseMP,maxMP:mobility.movement,weightRatio:mobility.ratio,weightPenalty:mobility.penalty,maxAP:Math.max(1,maxAP),maxRP:1,accuracy,evasion,resistances,energy,regen,storage,weapons,abilities}; // derived stats
 } // deriveBuild
 export function presetBuild(id,parts){
