@@ -119,3 +119,7 @@ All 61 catalog entries have concise tactical descriptions covering strengths and
 ## Enemy phase audio (0.23)
 
 Cinematic (default), Instant summary, Tactical voice and Detailed narration modes. Combat resolution remains synchronous; the independent presentation queue can be canceled with Escape in battlefield keyboard mode or Skip enemy presentation. Full action diagnostics are retained. Browser speech synthesis is optional, with screen-reader summary fallback. The optional voice asset map in audio.js accepts event keys and relative recording URLs; no recordings are bundled. Cinematic sound montage is capped at 18 events. User commands can cancel playback. Browser-specific speech and assistive-technology behavior requires manual testing.
+
+## Sequential Tactical audio (0.23.1)
+
+Default enemy presentation plays individual movement steps, chassis-specific cues, weapon-specific synthesis, concise action speech and severity-specific impacts. Nested reaction records are interleaved at their actual trigger coordinates without changing combat state or diagnostic data. Normal speech and effect pacing are defaults. Instant, Cinematic and Detailed modes remain available. Audio quality and screen-reader interaction require manual listening tests.
