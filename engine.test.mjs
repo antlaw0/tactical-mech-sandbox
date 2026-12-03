@@ -375,3 +375,15 @@ console.log('Utility absorption and finite uses tests passed.');
 
 for(const part of P.catalog){assert.ok(typeof part.description==='string'&&part.description.trim().length>0&&part.description.length<=180);} // description coverage
 console.log('Catalog descriptions tests passed.');
+
+const tank24=E.newGame(123).units.find(u=>u.id==='titan');
+assert.equal(tank24.resistances.kinetic,.30);
+assert.equal(tank24.resistances.energy,-.10);
+const siege24=P.partById('siege-cannon');
+assert.equal(siege24.damage,55);
+assert.equal(siege24.penetration,.60);
+assert.ok(Math.abs(E.effectiveResistance(siege24,tank24)-.12)<1e-9);
+assert.equal(E.effectiveResistance({...siege24,type:'energy'},tank24),-.10);
+assert.equal(E.effectiveResistance({type:'kinetic'}, {resistances:{kinetic:2}}),.75);
+assert.equal(E.effectiveResistance({type:'energy'}, {resistances:{energy:-2}}),-.5);
+console.log('Resistance specialization tests passed.');
