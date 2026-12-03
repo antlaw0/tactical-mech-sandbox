@@ -1,6 +1,6 @@
 import * as E from './engine.js?v=22';
-import * as A from './audio.js?v=23';
-import {phaseSummary,activationSummary,cinematicEvents,createPresenter} from './presentation.js?v=23';
+import * as A from './audio.js?v=23.1';
+import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter} from './presentation.js?v=23.1';
 import * as G from './garage.js?v=22';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
 import {partById} from './equipment.js?v=21.1';
@@ -209,7 +209,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,shield:u.shield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.23',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.23.1',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -487,10 +487,11 @@ $('end').onclick=async()=>{
  else if(keyboardLocked)returnSquare();else $('unit').focus();
  if(mode==='instant'){announceAction(summary);return;} // immediate
  if(mode==='detailed'){announceAction(entries.join(' ')+' '+summary);return;} // debug
- const events=mode==='cinematic'?cinematicEvents(actions,g.units):activationSummary(actions,g.units).map(text=>({text}));
+ const events=mode==='cinematic'?cinematicEvents(actions,g.units):sequentialEvents(actions,g.units);
  const voice=$('assistantVoice').checked&&A.voiceAvailable();
- if(mode==='tactical'&&!voice){announceAction(activationSummary(actions,g.units).join(' ')+' '+summary);return;} // screen-reader fallback
+ if(mode==='tactical'&&!voice){announceAction(events.filter(e=>e.text).map(e=>e.text).join(' ')+' '+summary);return;} // screen-reader fallback
  if(mode==='cinematic'&&voice){
+  for(const event of actions.filter(e=>e.reaction&&e.result?.ok)){const actor=g.units.find(u=>u.id===event.actor),target=g.units.find(u=>u.id===event.target?.id);events.push({text:(actor?.name??'Friendly mech')+' overwatch. '+(event.result.hit?'Hit. ':'Miss. ')+(target?.name??'Target')+'. '+event.result.damage+' total Armor damage.'});} // reaction summary
   for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){
    const now=g.units.find(u=>u.id===old.id);
    if(now.hp<=0)events.push({text:old.name+' lost.'});
