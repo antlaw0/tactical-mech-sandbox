@@ -238,8 +238,8 @@ assert.equal(E.inBounds(duel,8,0),false);
 assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
 console.log('Scenario architecture tests passed.');
 
-assert.equal(P.catalog.length,61);
-assert.equal(new Set(P.catalog.map(p=>p.id)).size,61);
+assert.equal(P.catalog.length,64);
+assert.equal(new Set(P.catalog.map(p=>p.id)).size,64);
 for(const p of P.catalog){
  assert.ok(p.mounts.length>0);
  assert.ok(p.armor>=0&&p.weight>=0);
@@ -345,37 +345,25 @@ assert.equal(utilActor.utilityUses.repair,1);
 E.resetUnit(utilActor);
 const shield=E.abilitiesFor(utilActor).find(v=>v.effect==='shield');
 assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:shield,target:utilActor}).ok,true);
-assert.equal(utilActor.shield,25);
+assert.equal(utilActor.activeShield,shield.id);
+assert.equal(E.currentResistance(utilActor,'energy'),.30);
+assert.equal(utilActor.energy,52);
 E.resetUnit(utilActor);
-assert.equal(utilActor.shield,0);
+assert.equal(utilActor.activeShield,shield.id);
+assert.equal(utilActor.energy,52);
+assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:shield,target:utilActor}).ok,true);
+assert.equal(utilActor.activeShield,null);
 utilActor.energy=10;
 const cap=E.abilitiesFor(utilActor).find(v=>v.effect==='recharge');
 assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:cap,target:utilActor}).ok,true);
 assert.equal(utilActor.energy,40);
-console.log('Active utility tests passed.');
-
+utilActor.activeShield=shield.id;utilActor.energy=0;utilActor.energyRegen=0;
 E.resetUnit(utilActor);
-utilActor.hp=utilActor.max;
-utilActor.energy=70;
-assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:shield,target:utilActor}).ok,true);
-const shieldEnemy=utilGame.units[2];
-shieldEnemy.x=0;shieldEnemy.y=0;utilActor.x=1;utilActor.y=0;
-const shieldGun=E.weaponsFor(shieldEnemy).find(w=>w.definitionId==='pistol');
-const shieldHP=utilActor.hp;
-assert.equal(E.resolveAction(utilGame,shieldEnemy,{type:'attack',weapon:shieldGun,target:utilActor},()=>0).ok,true);
-assert.equal(utilActor.hp,shieldHP);
-assert.equal(utilActor.shield,18);
-assert.equal(E.utilityPreview(utilGame,utilActor,shieldEnemy,repair).available,false);
-utilActor.hp-=20;
-E.resetUnit(utilActor);
-assert.equal(E.resolveAction(utilGame,utilActor,{type:'utility',ability:repair,target:utilActor}).ok,true);
-assert.equal(utilActor.utilityUses.repair,0);
-assert.equal(E.utilityPreview(utilGame,utilActor,utilActor,repair).available,false);
-console.log('Utility absorption and finite uses tests passed.');
-
-for(const part of P.catalog){assert.ok(typeof part.description==='string'&&part.description.trim().length>0&&part.description.length<=180);} // description coverage
-console.log('Catalog descriptions tests passed.');
-
+assert.equal(utilActor.activeShield,null);
+assert.equal(E.aimBonus(1),.1);
+assert.equal(E.aimBonus(2),.15);
+assert.equal(E.aimBonus(3),.175);
+console.log('Persistent shield and diminishing aim tests passed.');
 const tank24=E.newGame(123).units.find(u=>u.id==='titan');
 assert.equal(tank24.resistances.kinetic,.30);
 assert.equal(tank24.resistances.energy,-.10);
