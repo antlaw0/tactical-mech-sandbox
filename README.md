@@ -131,3 +131,7 @@ Fortified core: kinetic resistance 30%, explosive resistance 10%, energy vulnera
 ## 0.25 Accuracy and continuous energy shields
 
 Weapon accuracy is now weapon-specific (70–90% base), maximum pre-cover hit chance 95%, Aim bonuses 10/15/17.5 percentage points cumulative. AI considers marginal accuracy improvement and preserves defensive AP in some situations. Shield points removed: compact hand and heavy shoulder energy shields activate for 1 AP and 10/18 Energy, then cost the same Energy at each own turn reset after regeneration; insufficient upkeep disables them. Only one active energy shield per mech; off is free. Physical hand/shoulder shields grant passive Armor and resistance. Resistance caps and penetration apply to combined active resistance. Existing shield-generator IDs remain compatible. Sequential Tactical remains unchanged. Repair balance remains pending.
+
+## 0.25.1 Target navigation
+
+E selects nearest living enemy relative to active friendly mech. Alt+E and Alt+Shift+E cycle strictly unobstructed targets (no full or low cover or intervening mechs). Ctrl+E and Ctrl+Shift+E cycle all living enemies by Manhattan distance. Buttons provide equivalent forward selection. Target announcement includes resistance profile, range, line of sight, available weapons, predicted damage and accuracy. Selection consumes no AP or MP.
