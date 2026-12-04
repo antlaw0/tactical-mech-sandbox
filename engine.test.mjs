@@ -406,5 +406,16 @@ assert.equal(E.selectRankedTarget(targetGame251,seeker251,'blocked','all',true).
 targetGame251.units=targetGame251.units.filter(u=>u!==clear251);
 assert.equal(E.selectRankedTarget(targetGame251,seeker251,'blocked','clear').id,'far');
 targetGame251.terrain.set('0,2','scrap barricade');targetGame251.walls.add('0,2');
-assert.equal(E.selectRankedTarget(targetGame251,seeker251,'far','clear'),null);
+assert.equal(E.selectRankedTarget(targetGame251,seeker251,'far','clear').id,'far');
 console.log('Ranked target selection tests passed.');
+
+assert.equal(E.sight(seeker251,far251,targetGame251),true);
+assert.equal(E.partialCover(seeker251,far251,targetGame251),true);
+const ally252=E.createUnit({id:'ally252',team:'friendly',x:0,y:1,hp:50});
+const allyFar252=E.createUnit({id:'allyFar252',team:'friendly',x:2,y:0,hp:50});
+targetGame251.units=[seeker251,ally252,allyFar252];
+assert.deepEqual(E.rankedTargets(targetGame251,seeker251,false,'friendly').map(v=>v.id),['ally252','allyFar252']);
+assert.deepEqual(E.rankedTargets(targetGame251,seeker251,true,'friendly').map(v=>v.id),['ally252']);
+assert.equal(E.selectRankedTarget(targetGame251,seeker251,'ally252','all',false,'friendly').id,'allyFar252');
+assert.equal(E.selectRankedTarget(targetGame251,seeker251,'allyFar252','all',false,'friendly').id,'ally252');
+console.log('Friendly selection and low cover visibility tests passed.');
