@@ -628,3 +628,15 @@ export function assessThreat(g,u,x,y){
  const level=expected===0?'No identified direct or intended splash threat':expected>=u.hp?'Extreme':expected>=u.hp*.5?'High':expected>=u.hp*.2?'Moderate':'Low';
  return {available:true,threats,expected,level,message:coord(x,y)+'. '+u.name+'. '+level+'. Estimated incoming damage '+Math.round(expected)+' of '+u.hp+' current armor. '+(threats.length?threats.map(t=>t.enemy+' can '+(t.position.cost?'move to '+coord(t.position.x,t.position.y)+' and ':'')+(t.reload?'reload and ':'')+'fire '+t.weapon+' at '+coord(t.impact.x,t.impact.y)+'. Up to '+t.shots+' attacks, '+t.damage+' damage each, '+Math.round(t.chance*100)+' percent accuracy.').join(' '):'No legal damaging shot found.')+' Estimate assumes independent enemy moves and repeated use of one weapon; scatter and combined weapon sequences are not included.'}; // assessment
 } // assessThreat
+
+export function rankedTargets(g,u,clearOnly=false){
+ if(!u||!alive(u))return [];
+ return g.units.filter(v=>alive(v)&&v.team!==u.team&&(!clearOnly||sight(u,v,g)&&!partialCover(u,v,g))).sort((a,b)=>distance(u,a)-distance(u,b)||a.y-b.y||a.x-b.x||a.id.localeCompare(b.id));
+} // rankedTargets
+export function selectRankedTarget(g,u,currentId,mode='nearest',backward=false){
+ const targets=rankedTargets(g,u,mode==='clear');
+ if(!targets.length)return null;
+ if(mode==='nearest')return targets[0];
+ const i=targets.findIndex(v=>v.id===currentId);
+ return targets[i<0?(backward?targets.length-1:0):(i+(backward?-1:1)+targets.length)%targets.length];
+} // selectRankedTarget
