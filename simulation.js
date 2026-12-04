@@ -61,6 +61,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     if(action.type==='overwatch')stats.overwatchSetups++;
     return result;
    }; // execute
+   const shieldAction=E.shieldChoice(g,u);if(shieldAction)execute(shieldAction); // shield policy
    for(let i=0;i<100&&E.alive(u)&&u.ap>0&&!E.outcome(g);i++){
     const plan=(planners[team]??E.choosePlan)(g,u);
     if(!plan)break;
