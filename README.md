@@ -135,3 +135,7 @@ Weapon accuracy is now weapon-specific (70–90% base), maximum pre-cover hit ch
 ## 0.25.1 Target navigation
 
 E selects nearest living enemy relative to active friendly mech. Alt+E and Alt+Shift+E cycle strictly unobstructed targets (no full or low cover or intervening mechs). Ctrl+E and Ctrl+Shift+E cycle all living enemies by Manhattan distance. Buttons provide equivalent forward selection. Target announcement includes resistance profile, range, line of sight, available weapons, predicted damage and accuracy. Selection consumes no AP or MP.
+
+## 0.25.2 Friendly and enemy navigation
+
+F/E selects nearest other friendly/enemy. Alt+F/E cycles units in line of sight, including low cover; Ctrl+F/E cycles all by distance. Add Shift to Alt or Ctrl for reverse cycling. Friendly cycling commands selected mech and retains original reference during consecutive cycling to avoid bouncing. Low cover still halves hit probability per intervening tile.
