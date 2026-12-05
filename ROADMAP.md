@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 5, 2026. Current version 0.25.3. Next development milestone 0.26. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 5, 2026. Current version 0.26. Next development milestone 0.27. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -13,9 +13,7 @@ Last updated December 5, 2026. Current version 0.25.3. Next development mileston
 - 0.25.1–0.25.2: nearest and LOS/all distance-ranked enemy and friendly navigation, low cover included in LOS cycles, reverse cycling, spoken evaluation; 18 regression groups passed on latest engine change.
 - 0.25.3: friendly current/max Energy in navigation and tactical/full square labels; standalone modifier keys no longer cancel enemy presentation. Modifier filtering, sequence continuity and main syntax checked in JS harness. No combat balance changes. Actual NVDA verification pending.
 
-## Next: 0.26 Stability, Agility and Evade
-User wants lightweight mechs to avoid damage and heavy mechs to absorb it, rather than all mechs using identical Brace. Design and implement equipment-derived Stability and Agility, passive evasion tied to mobility and possibly weight utilization, variable Brace effectiveness, active Evade stance and AI choice between them. Keep same combat rules for both teams. Surface in garage, target evaluation, action previews, threat assessment, battle reports and audio. Add keyboard/menu/mobile controls and update F1.
-Provisional starting proposal, NOT approved final numbers: scout legs Brace 10%/Evade 30 percentage points, hover 10%/35, standard 20%/20, quad 25%/15, heavy 30%/10, treads 40%/5. Two AP each, mutually exclusive stances, movement/attack cancels, own reset expiry. Need determine stacking, passive evasion caps, interactions with aim/overwatch/shield, splash versus evasion, exact order of operations and AI expected mitigation. No additional resource number. Avoid excessive miss rates or near immunity. Test balanced and specialized builds across close and long ranges.
+- 0.26: equipment-derived Stability and Agility, passive evasion, variable Brace and active Evade. Both stances cost 2 AP. Evade uses V or the active mech’s actions, with sequential audio and battle diagnostics. AI compares expected incoming damage from direct and intended splash threats. Starting values and hit calculation are in GAME_DESIGN.md. Engine regression suite and 160 seeded battles across eight scenarios passed. Live NVDA and VoiceOver verification and manual balance playtesting are pending.
 
 ## 0.27 Critical hits
 Pending. Proposed weapon-specific conditional-on-hit critical chance and multiplier, e.g. pistol/MG/laser 5% x1.5, autocannon/siege 10% x1.5, sniper/railgun 15% x1.75. Proposed direct-hit-only criticals for explosives, not entire blast. Not finalized. Determine resistance/brace interaction, RNG determinism, damage preview and AI expected value, report critical roll and audio. Potential precision equipment bonuses.
@@ -39,4 +37,4 @@ Controlled simulations, repeated seeds, compare same loadouts and scenarios befo
 - Latest battle report user stated victory, previous assistant described both surviving and Titan completed enemy phase; raw report should be reopened for exact statistics before using them as verified historical evidence. Do not infer gameplay interruption from skipped audio alone.
 
 ## New chat handoff
-Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Implement and test 0.26 next unless user prioritizes another task. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.
+Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Implement and test 0.27 next unless the 0.26 playtest surfaces issues or the user prioritizes another task. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.

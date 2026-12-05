@@ -288,7 +288,7 @@ assert.equal(ta.aim,0);
 E.resetUnit(ta);
 const unbraced=E.attackPreview(ta,tb,tw,tacticsGame).damage;
 assert.equal(E.resolveAction(tacticsGame,tb,{type:'brace'}).ok,true);
-assert.equal(E.attackPreview(ta,tb,tw,tacticsGame).damage,Math.floor(unbraced*.8));
+assert.equal(E.attackPreview(ta,tb,tw,tacticsGame).damage,Math.floor(unbraced*(1-tb.stability)));
 assert.equal(E.resolveAction(tacticsGame,tb,{type:'brace'}).ok,false);
 E.resetUnit(tb);
 assert.equal(tb.braced,false);
@@ -419,3 +419,43 @@ assert.deepEqual(E.rankedTargets(targetGame251,seeker251,true,'friendly').map(v=
 assert.equal(E.selectRankedTarget(targetGame251,seeker251,'ally252','all',false,'friendly').id,'allyFar252');
 assert.equal(E.selectRankedTarget(targetGame251,seeker251,'allyFar252','all',false,'friendly').id,'ally252');
 console.log('Friendly selection and low cover visibility tests passed.');
+
+const evasionWeapon={...E.weapons[0],accuracy:.75,falloff:.05,max:9}; // test weapon
+const evasionShooter=E.createUnit({id:'shooter',team:'enemy',name:'Shooter',x:0,y:0,hp:100,maxAP:3,maxMP:0,equippedWeapons:[evasionWeapon]}); // attacker
+const evasionTarget=E.createUnit({id:'light',team:'friendly',name:'Light mech',x:1,y:0,hp:100,maxAP:6,evasion:.10,agility:.35,stability:.10}); // hover profile
+const evasionGame={units:[evasionShooter,evasionTarget],terrain:new Map(),width:10,height:10}; // controlled map
+assert.equal(E.defensiveStanceChoice(evasionGame,evasionTarget).type,'evade');
+assert.equal(E.attackPreview(evasionShooter,evasionTarget,evasionWeapon,evasionGame).chance,.65);
+assert.equal(E.resolveAction(evasionGame,evasionTarget,{type:'evade'}).ok,true);
+assert.equal(evasionTarget.ap,4);
+let evadeShot=E.attackPreview(evasionShooter,evasionTarget,evasionWeapon,evasionGame);
+assert.equal(Math.round(evadeShot.chance*100),40);
+assert.equal(Math.round(evadeShot.activeEvasion*100),25);
+assert.match(E.evasionText(evadeShot),/10 passive and 25 from Evade/);
+evasionTarget.x=5;
+assert.equal(Math.round(E.attackPreview(evasionShooter,evasionTarget,evasionWeapon,evasionGame).chance*100),20);
+evasionGame.terrain.set('2,0','scrap barricade');
+evadeShot=E.attackPreview(evasionShooter,evasionTarget,evasionWeapon,evasionGame);
+assert.equal(evadeShot.chance,.05);
+assert.ok(evadeShot.coverMiss>0);
+assert.ok(E.blastPreview(evasionShooter,evasionTarget,{...evasionWeapon,blastRadius:1},evasionGame).some(v=>v.unit===evasionTarget&&v.damage===22)); // splash avoids hit check
+assert.equal(E.resolveAction(evasionGame,evasionTarget,{type:'brace'}).ok,true);
+assert.equal(evasionTarget.evading,false);
+assert.equal(E.resolveAction(evasionGame,evasionTarget,{type:'evade'}).ok,true);
+assert.equal(evasionTarget.braced,false);
+assert.equal(E.resolveAction(evasionGame,evasionTarget,{type:'move',x:5,y:1}).ok,true);
+assert.equal(evasionTarget.evading,false);
+assert.equal(E.undoMovement(evasionGame).ok,true);
+assert.equal(evasionTarget.evading,true);
+E.resetUnit(evasionTarget);
+assert.equal(evasionTarget.evading,false);
+Object.assign(evasionTarget,{stability:.40,agility:.05,evasion:0}); // tank profile
+assert.equal(E.defensiveStanceChoice(evasionGame,evasionTarget).type,'brace');
+E.resetUnit(watcher);
+mover.hp=10;mover.x=4;mover.y=0;mover.mp=4;
+assert.equal(E.resolveAction(owGame,watcher,{type:'overwatch',weapon:owWeapon}).ok,true);
+assert.equal(E.resolveAction(owGame,watcher,{type:'evade'}).ok,true);
+assert.equal(E.resolveAction(owGame,mover,{type:'move',x:1,y:0}).reactions.length,1);
+assert.equal(watcher.evading,false);
+assert.equal(owEvents.findLast(e=>e.reaction).before.find(u=>u.id===watcher.id).evading,true);
+console.log('Stability, Evade, and stance lifecycle tests passed.');

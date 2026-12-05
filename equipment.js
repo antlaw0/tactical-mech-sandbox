@@ -82,10 +82,10 @@ export const catalog=[
  structural('arms-light','Light arms','arms',8,6),
  structural('arms-standard','Standard arms','arms',15,12),
  structural('arms-precision','Precision arms','arms',10,16,{accuracy:.05}),
- structural('mobility-light','Scout legs','mobility',12,14,{movement:6,capacity:85}),
- structural('mobility-standard','Standard legs','mobility',20,24,{movement:4,capacity:140}),
- structural('mobility-heavy','Heavy legs','mobility',30,38,{movement:3,capacity:210}),
- structural('mobility-treads','Tank treads','mobility',40,48,{movement:2,capacity:260}),
+ structural('mobility-light','Scout legs','mobility',12,14,{movement:6,capacity:85,evasion:.08,stability:.10,agility:.30}),
+ structural('mobility-standard','Standard legs','mobility',20,24,{movement:4,capacity:140,evasion:.03,stability:.20,agility:.20}),
+ structural('mobility-heavy','Heavy legs','mobility',30,38,{movement:3,capacity:210,stability:.30,agility:.10}),
+ structural('mobility-treads','Tank treads','mobility',40,48,{movement:2,capacity:260,stability:.40,agility:.05}),
  structural('reactor-light','Light reactor','reactor',5,8,{energy:40,regen:15}),
  structural('reactor-standard','Standard reactor','reactor',10,15,{energy:70,regen:25}),
  structural('reactor-output','High-output reactor','reactor',12,25,{energy:80,regen:50}),
@@ -111,8 +111,8 @@ export const catalog=[
  structural('core-blast','Blast-resistant core','core',48,39,{storage:30,resistances:{explosive:.30,energy:-.05}}),
  structural('arms-heavy','Reinforced arms','arms',24,20,{resistances:{kinetic:.05}}),
  structural('arms-stabilized','Stabilized arms','arms',12,18,{accuracy:.08}),
- structural('mobility-hover','Hover chassis','mobility',16,23,{movement:7,capacity:100,evasion:.05}),
- structural('mobility-quad','Quadruped chassis','mobility',28,34,{movement:5,capacity:165}),
+ structural('mobility-hover','Hover chassis','mobility',16,23,{movement:7,capacity:100,evasion:.10,stability:.10,agility:.35}),
+ structural('mobility-quad','Quadruped chassis','mobility',28,34,{movement:5,capacity:165,evasion:.02,stability:.25,agility:.15}),
  structural('reactor-efficient','Efficient reactor','reactor',8,13,{energy:55,regen:35}),
  structural('reactor-industrial','Industrial reactor','reactor',20,42,{energy:120,regen:55}),
  weapon('assault-rifle','Assault rifle',hand,4,10,'kinetic','gun',1,5,15,2,{accuracy:0.82,falloff:.065,ammoType:'light',ammoCost:3,magazine:24,reloadAP:2}),
@@ -150,7 +150,7 @@ export function movementFor(base,weight,capacity){
 } // movementFor
 export function deriveBuild(items){
  const errors=[],used=new Set(),ids=new Set(),resistances={};
- let armor=0,weight=0,baseMP=0,capacity=0,maxAP=6,accuracy=0,evasion=0,energy=0,regen=0,storage=0;
+ let armor=0,weight=0,baseMP=0,capacity=0,maxAP=6,accuracy=0,evasion=0,stability=.20,agility=.20,energy=0,regen=0,storage=0;
  const weapons=[],abilities=[];
  for(const item of items){
   const p=partById(item.definitionId);
@@ -162,7 +162,7 @@ export function deriveBuild(items){
   if(mount.some(s=>used.has(s))){errors.push(p.name+' overlaps occupied slots');continue;} // occupied
   mount.forEach(s=>used.add(s));
   armor+=p.armor;weight+=p.weight;maxAP+=p.apMod??0;accuracy+=p.accuracy&&!p.weapon?p.accuracy:0;evasion+=p.evasion??0;
-  if(mount.includes('mobility')){baseMP=p.movement;capacity=p.capacity;} // mobility
+  if(mount.includes('mobility')){baseMP=p.movement;capacity=p.capacity;stability=p.stability;agility=p.agility;} // mobility
   energy+=p.energy??0;regen+=p.regen??0;storage+=p.storage??0;
   for(const [type,value] of Object.entries(p.resistances))resistances[type]=(resistances[type]??0)+value;
   if(p.ability)abilities.push({...p.ability,id:item.instanceId,definitionId:p.id,name:p.name+' ('+mount.map(s=>slotNames[s]).join(' and ')+')'}); // active utility
@@ -172,7 +172,7 @@ export function deriveBuild(items){
  const mobility=movementFor(baseMP,weight,capacity);
  if(mobility.ratio>2)errors.push('Weight exceeds 200 percent of capacity');
  for(const type of ['kinetic','energy','explosive'])resistances[type]=Math.max(-.5,Math.min(.75,resistances[type]??0)); // cap stacked resistance and vulnerability
- return {valid:errors.length===0,errors,armor,weight,capacity,baseMP,maxMP:mobility.movement,weightRatio:mobility.ratio,weightPenalty:mobility.penalty,maxAP:Math.max(1,maxAP),maxRP:1,accuracy,evasion,resistances,energy,regen,storage,weapons,abilities}; // derived stats
+ return {valid:errors.length===0,errors,armor,weight,capacity,baseMP,maxMP:mobility.movement,weightRatio:mobility.ratio,weightPenalty:mobility.penalty,maxAP:Math.max(1,maxAP),maxRP:1,accuracy,evasion:Math.min(.10,evasion),stability,agility,resistances,energy,regen,storage,weapons,abilities}; // derived stats
 } // deriveBuild
 export function presetBuild(id,parts){
  return parts.map(([definitionId,...mountedSlots],i)=>makeInstance(definitionId,mountedSlots,id+'-part-'+i)); // fresh instances

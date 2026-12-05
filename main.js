@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=25.2';
-import * as A from './audio.js?v=23.1';
-import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=25.3';
-import * as G from './garage.js?v=25';
+import * as E from './engine.js?v=26';
+import * as A from './audio.js?v=26';
+import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=26';
+import * as G from './garage.js?v=26';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
-import {partById} from './equipment.js?v=25';
+import {partById} from './equipment.js?v=26';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -28,7 +28,7 @@ function resourceInfo(u){
  return ' Energy '+u.energy+' of '+u.maxEnergy+', regenerates '+u.energyRegen+' per turn. Reserve storage '+E.reserveStorage(u)+' of '+u.build.storage+'. '+Object.entries(u.reserves).map(([type,n])=>type+' reserve '+n).join(', ')+'.';
 } // resourceInfo
 function tacticalText(u){
- return u?' Energy shield '+(E.abilitiesFor(u).find(v=>v.id===u.activeShield)?.name??'off')+'. Aim '+Math.round(E.aimBonus(u.aim)*1000)/10+' percentage points. '+(u.braced?'Braced, 20 percent damage reduction.':'Not braced.')+' RP '+(u.rp??0)+'. '+(u.overwatch?'Overwatch: '+E.weaponsFor(u).find(w=>w.id===u.overwatch)?.name+'.':'Not on overwatch.'):'';
+ return u?' Energy shield '+(E.abilitiesFor(u).find(v=>v.id===u.activeShield)?.name??'off')+'. Aim '+Math.round(E.aimBonus(u.aim)*1000)/10+' percentage points. '+(u.braced?'Braced, '+Math.round(E.stanceBonus(u,'brace')*100)+' percent damage reduction.':u.evading?'Evading.':'No defensive stance.')+E.evasionText({passiveEvasion:u.evasion,activeEvasion:u.evading?E.stanceBonus(u,'evade'):0}).replace('Target evasion:', 'Evasion:')+' RP '+(u.rp??0)+'. '+(u.overwatch?'Overwatch: '+E.weaponsFor(u).find(w=>w.id===u.overwatch)?.name+'.':'Not on overwatch.'):'';
 } // tacticalText
 function reserveWatch(u,w){
  const result=E.resolveAction(g,u,{type:'overwatch',weapon:w});
@@ -55,6 +55,7 @@ function tacticalAction(type){
 } // tacticalAction
 $('aimAction').onclick=()=>tacticalAction('aim');
 $('braceAction').onclick=()=>tacticalAction('brace');
+$('evadeAction').onclick=()=>tacticalAction('evade');
 function reloadAt(a,w){
  delay=0;const result=E.resolveAction(g,a,{type:'reload',weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
@@ -148,14 +149,14 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,util
   $('squareMenuTitle').textContent='Target '+E.coord(x,y)+(u?', '+u.name:'');
   for(const w of E.weaponsFor(a)){
    const p=E.attackPreview(a,selected,w,g);
-   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type+resistanceNote(p)+weaponResources(a,w)+blastText(a,w,p),p.reasons.join('. '),()=>{setTargetingMode(false);fireAt(a,selected,w);});
+   add('Fire '+w.name+'. '+p.damage+' damage, '+p.cost+' action point cost, '+(a?a.ap:0)+' remaining, '+Math.round(p.chance*100)+' percent accuracy at range '+p.range+', distance penalty '+Math.round((p.rangePenalty??0)*100)+' percentage points, '+w.type+resistanceNote(p)+weaponResources(a,w)+blastText(a,w,p)+E.evasionText(p),p.reasons.join('. '),()=>{setTargetingMode(false);fireAt(a,selected,w);});
   } // weapons
   if(u)add('Inspect target','',()=>{$('menuFeedback').textContent=intelligence(u)+' '+(a?describe(a,u):'');},true);
  }else if(u){
   add('Command '+u.name,'',()=>{unitId=u.id;render();report('Commanding '+u.name);});
   if(u.id===a?.id){
    addReloads(u);addWatch(u);addUtilities(u);
-   for(const [type,label] of [['aim','Aim, 1 AP, diminishing accuracy bonus'],['brace','Brace, 2 AP, reduce incoming damage 20 percent']]){
+   for(const [type,label] of [['aim','Aim, 1 AP, diminishing accuracy bonus'],['brace','Brace, 2 AP, reduce incoming damage '+Math.round(E.stanceBonus(a,'brace')*100)+' percent'],['evade','Evade, 2 AP, reduce incoming hit chance by up to '+Math.round(E.stanceBonus(a,'evade')*100)+' additional percentage points']]){
     add(label,E.tacticalPreview(g,u,type).reasons.join('. '),()=>tacticalAction(type));
    } // tactical menu
   } // active mech
@@ -208,10 +209,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.25.3',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.26',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -252,7 +253,7 @@ function losText(a,b,game=g){
  return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):low.length?low.length+' low-cover obstruction'+(low.length===1?'':'s')+': '+low.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
 } // losText
 function describe(a,b){
- return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+E.resistanceText(b)+', '+losText(a,b)+', '+(E.sight(a,b,g)?(E.partialCover(a,b,g)?'partial firing line':'unobstructed firing line'):'full obstruction');
+ return b.name+', '+E.coord(b.x,b.y)+', '+relative(a,b)+', range '+E.distance(a,b)+', '+b.hp+' of '+b.max+' armor, '+E.resistanceText(b)+'.'+E.evasionText({passiveEvasion:b.evasion,activeEvasion:b.evading?E.stanceBonus(b,'evade'):0})+' '+losText(a,b)+', '+(E.sight(a,b,g)?(E.partialCover(a,b,g)?'partial firing line':'unobstructed firing line'):'full obstruction');
 } // describe
 function cursorUnit(){
  return g.units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
@@ -288,7 +289,7 @@ function selectCursor(restoreFocus=true){
 function render(){
  $('utilityAction').disabled=g.done||!E.abilitiesFor(active()).length;
  $('overwatchAction').disabled=g.done||!E.weaponsFor(active()).some(w=>E.overwatchPreview(g,active(),w).available);
- for(const [id,type] of [['aimAction','aim'],['braceAction','brace']]){
+ for(const [id,type] of [['aimAction','aim'],['braceAction','brace'],['evadeAction','evade']]){
   const p=E.tacticalPreview(g,active(),type);$(id).disabled=!p.available;$(id).title=p.reasons.join('. ');
  } // tactical buttons
  $('threatResult').textContent='';
@@ -302,7 +303,7 @@ function render(){
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
  for(const w of E.weaponsFor(a)){
-  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP, '+w.type+resistanceNote(preview)+weaponResources(a,w)+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '))+blastText(a,w,preview);
+  const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,g);btn.textContent=w.name+' (range '+w.min+' to '+w.max+', damage '+(b?preview.damage:w.damage)+', '+preview.cost+' AP, '+w.type+resistanceNote(preview)+weaponResources(a,w)+(b?', '+Math.round(preview.chance*100)+' percent accuracy':'')+')'+(preview.available?'':', unavailable: '+preview.reasons.join('. '))+blastText(a,w,preview)+E.evasionText(preview);
   btn.dataset.weapon=w.id;
   btn.disabled=g.done||!a||!b||!E.canFire(a,b,w,g);
   btn.onclick=()=>{
@@ -553,6 +554,7 @@ $('cursorPad').addEventListener('keydown',event=>{
  else if(event.key.toLowerCase()==='o'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();openWatch();} // overwatch
  else if(event.key.toLowerCase()==='a'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('aim');} // aim
  else if(event.key.toLowerCase()==='b'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('brace');} // brace
+ else if(event.key.toLowerCase()==='v'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('evade');} // evade
  else if(event.key.toLowerCase()==='d'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();assessCursor();} // danger assessment
  else if(event.key.toLowerCase()==='u'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();undoLastMove();} // undo movement
  else if(event.key.toLowerCase()==='t'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(!g.done)openActions(cursor.x,cursor.y,false,true);} // target square

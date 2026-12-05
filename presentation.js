@@ -28,7 +28,7 @@ export function cinematicEvents(actions,units){
  for(const event of actions){
   if(!event.result?.ok)continue;
   if(event.type==='move')result.push({sound:'move',duration:160});
-  if(event.type==='reload'||event.type==='aim'||event.type==='brace'||event.type==='overwatch')continue;
+  if(event.type==='reload'||event.type==='aim'||event.type==='brace'||event.type==='evade'||event.type==='overwatch')continue;
   if(event.type==='attack'){
    const actor=units.find(u=>u.id===event.actor),weapon=actor?.equippedWeapons?.find(w=>w.id===event.weapon);
    result.push({sound:weapon?.kind??'gun',duration:250});
@@ -98,10 +98,11 @@ export function sequentialEvents(actions,units){
   } // movement
   for(const v of pending.splice(0))attack(v);
   if(e.type==='attack')attack(e);
-  else if(['aim','brace','reload','overwatch','utility'].includes(e.type)){
+  else if(['aim','brace','evade','reload','overwatch','utility'].includes(e.type)){
    sound(e.type,450);
    const w=find(e.actor)?.equippedWeapons?.find(w=>w.id===e.weapon);
-   say(name(e.actor)+(e.type==='aim'?' aims.':e.type==='brace'?' braces.':e.type==='reload'?' reloads '+(w?.name?.split(' (')[0]??'weapon')+'.':e.type==='overwatch'?' sets overwatch.': ' uses '+(e.result.effect??'utility')+'. '+(e.result.amount??0)+'.'));
+   if(e.type==='brace'||e.type==='evade'){say(e.result.message);continue;} // announce stance and its strength
+   say(name(e.actor)+(e.type==='aim'?' aims.':e.type==='reload'?' reloads '+(w?.name?.split(' (')[0]??'weapon')+'.':e.type==='overwatch'?' sets overwatch.': ' uses '+(e.result.effect??'utility')+'. '+(e.result.amount??0)+'.'));
   } // tactical actions
  } // events
  for(const v of pending)attack(v);

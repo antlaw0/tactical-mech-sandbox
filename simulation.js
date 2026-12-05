@@ -17,7 +17,7 @@ export function assertState(g){
  } // units
 } // assertState
 export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true},tactics={friendly:true,enemy:true},overwatch={friendly:true,enemy:true}}={}){
- const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,repairs:0,utilityActions:0,damage:{friendly:0,enemy:0},friendlyFire:0};
+ const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,evades:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,repairs:0,utilityActions:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(swap)for(const u of g.units)u.team=u.team==='friendly'?'enemy':'friendly';
  for(const u of g.units)if(profiles[u.team])u.profile=profiles[u.team];
  assertState(g);
@@ -58,6 +58,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     if(action.type==='reload'){stats.reloads++;perUnit[u.id].reloads++;} // reload
     if(action.type==='aim')stats.aims++;
     if(action.type==='brace')stats.braces++;
+    if(action.type==='evade')stats.evades++;
     if(action.type==='overwatch')stats.overwatchSetups++;
     return result;
    }; // execute
@@ -84,7 +85,8 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
    const utility=E.utilityChoice(g,u);if(utility)execute(utility);
    const watch=overwatch[team]?E.overwatchChoice(g,u):null;
    if(watch)execute({type:'overwatch',weapon:watch});
-   if(tactics[team]&&E.shouldBrace(g,u))execute({type:'brace'});
+   const stance=tactics[team]?E.defensiveStanceChoice(g,u):null;
+   if(stance)execute(stance);
    u.aim=0;
   } // units
  } // phase
@@ -104,5 +106,5 @@ export function batch({count=100,seed=1,...options}={}){
  const mean=key=>results.reduce((sum,r)=>sum+r[key],0)/count;
  const perWeapon={},perUnit={};
  for(const r of results)for(const [dest,source] of [[perWeapon,r.perWeapon],[perUnit,r.perUnit]])for(const [id,values] of Object.entries(source)){const totals=dest[id]??={};for(const [k,v] of Object.entries(values))totals[k]=(totals[k]??0)+v;} // aggregate
- return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageAims:mean('aims'),averageBraces:mean('braces'),averageOverwatchSetups:mean('overwatchSetups'),averageReactionAttacks:mean('reactionAttacks'),averageReactionDamage:mean('reactionDamage'),averageGuidedAttacks:mean('guidedAttacks'),averageUtilityActions:mean('utilityActions'),averageRepairs:mean('repairs'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
+ return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageAims:mean('aims'),averageBraces:mean('braces'),averageEvades:mean('evades'),averageOverwatchSetups:mean('overwatchSetups'),averageReactionAttacks:mean('reactionAttacks'),averageReactionDamage:mean('reactionDamage'),averageGuidedAttacks:mean('guidedAttacks'),averageUtilityActions:mean('utilityActions'),averageRepairs:mean('repairs'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
 } // batch

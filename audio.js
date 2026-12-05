@@ -76,6 +76,7 @@ function playNow(kind,delay=0){
  case 'impact-shield':tone(1200,400,.28,.22,'sine',delay);tone(600,240,.28,.15,'triangle',delay);break;
  case 'reaction':tone(880,880,.10,.19,'square',delay);tone(1320,1320,.16,.17,'square',delay+.14);break;
  case 'aim':tone(450,850,.22,.13,'sine',delay);break;
+ case 'evade':tone(420,680,.18,.18,'sine',delay);break;
  case 'brace':noise(.21,.25,500,delay);tone(140,70,.25,.22,'triangle',delay);break;
  case 'reload':noise(.075,.24,2100,delay);noise(.10,.24,1100,delay+.20);break;
  case 'overwatch':tone(650,900,.12,.16,'triangle',delay);tone(900,900,.16,.15,'triangle',delay+.15);break;

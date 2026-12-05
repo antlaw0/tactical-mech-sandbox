@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.25.3.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.26.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=25.3)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=26)
 
 ## Canonical project documentation
 
@@ -149,6 +149,10 @@ E selects nearest living enemy relative to active friendly mech. Alt+E and Alt+S
 ## 0.25.2 Friendly and enemy navigation
 
 F/E selects nearest other friendly/enemy. Alt+F/E cycles units in line of sight, including low cover; Ctrl+F/E cycles all by distance. Add Shift to Alt or Ctrl for reverse cycling. Friendly cycling commands selected mech and retains original reference during consecutive cycling to avoid bouncing. Low cover still halves hit probability per intervening tile.
+
+## 0.26 Stability, Agility, and Evade
+
+Press B to Brace or V to Evade in keyboard battlefield mode. Both cost 2 AP and are available in the active mech's action menu. Mobility equipment determines Brace damage reduction and the active Evade bonus. Passive evasion is capped at 10 percentage points and combined evasion at 35. The garage lists each build's defensive stats.
 
 ## 0.25.3 Accessibility correction
 
