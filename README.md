@@ -139,3 +139,7 @@ E selects nearest living enemy relative to active friendly mech. Alt+E and Alt+S
 ## 0.25.2 Friendly and enemy navigation
 
 F/E selects nearest other friendly/enemy. Alt+F/E cycles units in line of sight, including low cover; Ctrl+F/E cycles all by distance. Add Shift to Alt or Ctrl for reverse cycling. Friendly cycling commands selected mech and retains original reference during consecutive cycling to avoid bouncing. Low cover still halves hit probability per intervening tile.
+
+## 0.25.3 Accessibility correction
+
+Standalone modifier keys (including Control used to stop NVDA speech) no longer cancel enemy presentation. Escape explicitly skips the presentation; normal gameplay commands may still interrupt it. Friendly navigation and tactical/full battlefield square announcements include current and maximum Energy. No combat rules changed.
