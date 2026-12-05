@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.26.1.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.26.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=26.1)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=26.2)
 
 ## Canonical project documentation
 
@@ -161,3 +161,5 @@ Press B to Brace or V to Evade in keyboard battlefield mode. Both cost 2 AP and 
 ## 0.25.3 Accessibility correction
 
 Standalone modifier keys (including Control used to stop NVDA speech) no longer cancel enemy presentation. Escape explicitly skips the presentation; normal gameplay commands may still interrupt it. Friendly navigation and tactical/full battlefield square announcements include current and maximum Energy. No combat rules changed.
+
+Heavy Artillery (4–10 squares, two shoulders) and the Grenade Launcher (2–4 squares, one hand) use indirect fire. Shots and scatter can cross obstacles. Cover still affects blast damage from the impact square. Normal and Overwatch shots share trajectory rules. Line-of-sight navigation still reports actual sight.

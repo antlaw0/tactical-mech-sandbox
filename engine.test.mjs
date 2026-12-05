@@ -459,3 +459,25 @@ assert.equal(E.resolveAction(owGame,mover,{type:'move',x:1,y:0}).reactions.lengt
 assert.equal(watcher.evading,false);
 assert.equal(owEvents.findLast(e=>e.reaction).before.find(u=>u.id===watcher.id).evading,true);
 console.log('Stability, Evade, and stance lifecycle tests passed.');
+
+const arcArtillery=P.partById('artillery'),arcGrenade=P.partById('grenade-launcher'),arcLaser=P.partById('laser');
+const arcShooter=E.createUnit({id:'arc-attacker',name:'Gunner',team:'friendly',x:0,y:0,hp:100,maxAP:6,energy:30,equippedWeapons:[arcArtillery,arcGrenade,arcLaser],magazines:{artillery:1,'grenade-launcher':3},reserves:{artillery:0}}); // test gunner
+const arcTarget=E.createUnit({id:'arc-target',name:'Target',team:'enemy',x:4,y:0,hp:100}); // protected from direct fire
+const arcGame={units:[arcShooter,arcTarget],terrain:new Map([['1,0','scrap barricade'],['2,0','concrete barrier']]),width:10,height:5}; // test battlefield
+assert.equal(E.sight(arcShooter,arcTarget,arcGame),false);
+assert.equal(E.attackPreview(arcShooter,arcTarget,arcLaser,arcGame).available,false);
+for(const w of [arcArtillery,arcGrenade]){
+ const p=E.attackPreview(arcShooter,arcTarget,w,arcGame);
+ assert.equal(p.available,true);
+ assert.equal(p.coverMiss,0);
+ assert.equal(p.low.length,0);
+ assert.equal(E.attackPreview(arcShooter,{x:1,y:0,square:true},w,arcGame).available,false);
+ assert.ok(E.scatterOptions(arcShooter,arcTarget,w,arcGame).some(p=>!E.sight(arcShooter,p,arcGame)));
+} // both indirect weapons
+const wallProtected=E.createUnit({id:'blast-cover',name:'Blast cover',team:'enemy',x:2,y:1,hp:100}); // covered from blast below
+arcGame.units.push(wallProtected);
+arcGame.terrain.set('3,1','concrete barrier');
+assert.ok(!E.blastPreview(arcShooter,{x:4,y:1},arcArtillery,arcGame).some(e=>e.unit===wallProtected));
+assert.equal(E.resolveAction(arcGame,arcShooter,{type:'attack',weapon:arcArtillery,target:arcTarget},()=>0).indirect,true);
+assert.equal(arcTarget.hp,45);
+console.log('Indirect fire trajectory, scatter and blast cover tests passed.');

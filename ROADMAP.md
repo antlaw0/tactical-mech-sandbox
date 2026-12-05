@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 5, 2026. Current version 0.26.1. Next development milestone 0.27. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 5, 2026. Current version 0.26.2. Next development milestone 0.27. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -16,6 +16,8 @@ Last updated December 5, 2026. Current version 0.26.1. Next development mileston
 - 0.26: equipment-derived Stability and Agility, passive evasion, variable Brace and active Evade. Both stances cost 2 AP. Evade uses V or the active mech’s actions, with sequential audio and battle diagnostics. AI compares expected incoming damage from direct and intended splash threats. Starting values and hit calculation are in GAME_DESIGN.md. Engine regression suite and 160 seeded battles across eight scenarios passed. Live NVDA and VoiceOver verification and manual balance playtesting are pending.
 
 - 0.26.1: garage equipment options expose part stats, projected loaded weight and capacity, and deployment warnings while cycling. Preview and equip use the same replacement rules. Live screen-reader verification pending.
+
+- 0.26.2: indirect fire for Heavy Artillery and Grenade Launcher. Rebaseline earlier artillery build comparisons for the new rules.
 
 ## 0.27 Critical hits
 Pending. Proposed weapon-specific conditional-on-hit critical chance and multiplier, e.g. pistol/MG/laser 5% x1.5, autocannon/siege 10% x1.5, sniper/railgun 15% x1.75. Proposed direct-hit-only criticals for explosives, not entire blast. Not finalized. Determine resistance/brace interaction, RNG determinism, damage preview and AI expected value, report critical roll and audio. Potential precision equipment bonuses.

@@ -66,6 +66,7 @@ export function sequentialEvents(actions,units){
   const actor=find(e.actor),w=actor?.equippedWeapons?.find(w=>w.id===e.weapon),r=e.result;
   if(e.reaction){sound('reaction',450);say(name(e.actor)+'. Overwatch engaged.');} // reaction alert
   else say(name(e.actor)+' fires '+(w?.name?.split(' (')[0]??'weapon')+'.');
+  if(r.indirect)say('Indirect fire.');
   sound(w?.definitionId??w?.kind??'gun',750);
   if(!r.hit){sound('miss',500);say('Miss.');} // missed intended target
   if(w?.blastRadius&&r.impact){sound('explosion',650);} // explosive impact

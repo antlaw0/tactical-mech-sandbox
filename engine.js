@@ -1,5 +1,5 @@
 import {scenarioById,validateScenario} from './scenarios.js?v=22';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=26';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=26.2';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -159,7 +159,7 @@ export function scatterOptions(a,b,w,g){
  for(let y=Math.max(0,b.y-radius);y<=Math.min(heightOf(g)-1,b.y+radius);y++){
   for(let x=Math.max(0,b.x-radius);x<=Math.min(widthOf(g)-1,b.x+radius);x++){
    const p={x,y};
-   if(distance(p,b)>0&&distance(p,b)<=radius&&(sight(a,p,g)||(w.definitionId==='guided-missile'&&guidedPath(a,p,w,g))))options.push(p);
+   if(distance(p,b)>0&&distance(p,b)<=radius&&(w.indirect||sight(a,p,g)||(w.definitionId==='guided-missile'&&guidedPath(a,p,w,g))))options.push(p);
   } // columns
  } // rows
  return options;
@@ -194,7 +194,7 @@ export function attackPreview(a,b,w,g){
  const energyCost=w.energyCost??0,ammoCost=w.ammoCost??0,loaded=a.magazines?.[w.id]??0;
  if(energyCost>(a.energy??0))reasons.push('Requires '+energyCost+' Energy; '+(a.energy??0)+' remaining');
  if(ammoCost>loaded)reasons.push('Requires '+ammoCost+' loaded '+w.ammoType+' ammo; '+loaded+' remaining');
- const directRange=distance(a,b);let range=directRange,line=sightDetails(a,b,g),guidedRoute=null;
+ const directRange=distance(a,b);let range=directRange,line=w.indirect?{blockers:[],low:[]}:sightDetails(a,b,g),guidedRoute=null;
  if(w.definitionId==='guided-missile'&&directRange>=w.min&&(line.blockers.length||line.low.length)){
   guidedRoute=guidedPath(a,b,w,g);
   if(guidedRoute){range=guidedRoute.length;line={blockers:[],low:[]};} // navigable route
@@ -216,7 +216,7 @@ export function attackPreview(a,b,w,g){
  const baseChance=chance+coverMiss;
  const damage=damageAgainst(w,b);
  const blast=w.blastRadius?blastPreview(a,b,w,g):[];
- return {available:reasons.length===0,reasons,cost,chance,baseChance,coverMiss,passiveEvasion,activeEvasion,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute}; // preview
+ return {available:reasons.length===0,reasons,cost,chance,baseChance,coverMiss,passiveEvasion,activeEvasion,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute,indirect:!!w.indirect}; // preview
 } // attackPreview
 export function evasionText(preview){
  const parts=[];
@@ -412,8 +412,8 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
  } // direct attack
  if(reaction){a.braced=false;a.evading=false;} // clear stance after the reaction resolves
- const message=(reaction?'Overwatch: ':'')+a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',reaction,hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute}; // result
+ const message=(reaction?'Overwatch: ':'')+a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+(p.indirect?'Indirect fire. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
+ return {ok:true,type:'attack',reaction,hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute,indirect:p.indirect}; // result
 } // resolveAction
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
@@ -423,7 +423,7 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  if(observing){
  const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
  const relevant=new Set(before.filter((v,i)=>v.id===a?.id||v.id===action.target?.id||JSON.stringify(v)!==JSON.stringify(after[i])).map(v=>v.id)); // actor, target and changed units
- g.onAction({round:g.round,actor:a?.id,type:action.type,ability:action.ability?.id,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,amount:result.amount,effect:result.effect,path:result.path,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,passiveEvasion:result.passiveEvasion,activeEvasion:result.activeEvasion,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
+ g.onAction({round:g.round,actor:a?.id,type:action.type,ability:action.ability?.id,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,amount:result.amount,effect:result.effect,path:result.path,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,passiveEvasion:result.passiveEvasion,activeEvasion:result.activeEvasion,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,indirect:result.indirect,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
  } // observing
  return result;
 } // resolveAction

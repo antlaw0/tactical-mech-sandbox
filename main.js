@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=26';
+import * as E from './engine.js?v=26.2';
 import * as A from './audio.js?v=26';
-import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=26';
-import * as G from './garage.js?v=26.1';
+import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=26.2';
+import * as G from './garage.js?v=26.2';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
-import {partById} from './equipment.js?v=26';
+import {partById} from './equipment.js?v=26.2';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -76,11 +76,11 @@ function attackReason(a,b,w){
 } // attackReason
 function resistanceNote(p){const n=Math.round((p.resistance??0)*100);return n<0?', target vulnerability '+(-n)+' percent':n>0?', effective resistance '+n+' percent':', no effective resistance';} // resistanceNote
 function blastText(a,w,p){
- const route=p.guidedRoute?' Guided route, '+p.range+' squares, via '+p.guidedRoute.map(v=>E.coord(v.x,v.y)).join(', ')+'. ':'';
+ const route=w.indirect?' Indirect fire arcs over obstacles. ':p.guidedRoute?' Guided route, '+p.range+' squares, via '+p.guidedRoute.map(v=>E.coord(v.x,v.y)).join(', ')+'. ':'';
  if(!w.blastRadius||!p.available)return route;
  const hits=p.blast??[];
  const friendly=hits.some(e=>e.unit.team===a.team);
- return route+' Blast radius '+w.blastRadius+'. On intended impact: '+(hits.length?hits.map(e=>e.unit.team+' '+e.unit.name+', '+e.damage+' damage').join('; '):'no mechs affected')+'. '+(friendly?'Warning: friendly fire. ':'')+'Misses may scatter or hit cover and damage other mechs.';
+ return route+' Blast radius '+w.blastRadius+'. On intended impact: '+(hits.length?hits.map(e=>e.unit.team+' '+e.unit.name+', '+e.damage+' damage').join('; '):'no mechs affected')+'. '+(friendly?'Warning: friendly fire. ':'')+(w.indirect?'Misses may scatter and damage other mechs.':'Misses may scatter or hit cover and damage other mechs.');
 } // blastText
 function setTargetingMode(enabled){
  targetingMode=enabled;
@@ -209,10 +209,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.26.1',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.26.2',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -526,7 +526,7 @@ function cycleCombatant(team,backward=false,mode='all'){
  if(friendly){unitId=next.id;friendlyCycle.selected=next.id;}else targetId=next.id;
  cursor={x:next.x,y:next.y};render();A.play('select');
  const details=origin?describe(origin,next):next.name;
- const availability=!friendly&&a?E.weaponsFor(a).map(w=>({w,p:E.attackPreview(a,next,w,g)})).filter(({p})=>p.available).map(({w,p})=>w.name+', '+p.damage+' predicted damage, '+Math.round(p.chance*100)+' percent accuracy'+weaponResources(a,w)):[];
+ const availability=!friendly&&a?E.weaponsFor(a).map(w=>({w,p:E.attackPreview(a,next,w,g)})).filter(({p})=>p.available).map(({w,p})=>w.name+', '+p.damage+' predicted damage, '+Math.round(p.chance*100)+' percent accuracy'+(w.indirect?', indirect fire':'')+weaponResources(a,w)):[];
  const suffix=friendly?' Energy '+next.energy+' of '+next.maxEnergy+'. '+next.ap+' AP, '+next.mp+' MP. '+tacticalText(next):availability.length?' Available weapons: '+availability.join('; ')+'.':' No weapons currently available.';
  $('cursorSpeech').textContent=(friendly?'Commanding ':mode==='nearest'?'Nearest enemy: ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant

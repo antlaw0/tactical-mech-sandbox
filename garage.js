@@ -1,5 +1,5 @@
-import * as E from './engine.js?v=26';
-import * as P from './equipment.js?v=26';
+import * as E from './engine.js?v=26.2';
+import * as P from './equipment.js?v=26.2';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -49,6 +49,7 @@ function partText(p){
   details.splice(1,0,p.damage+' '+p.type+' damage','Base accuracy '+Math.round(p.accuracy*100)+' percent','Range '+p.min+' to '+p.max+' squares',(p.energyCost??0)+' Energy per shot',p.apCost+' AP per shot');
   if(p.falloff)details.push('Loses '+Number((p.falloff*100).toFixed(2))+' accuracy points per square beyond minimum range');
   if(p.ammoType)details.push(p.ammoCost+' '+p.ammoType+' ammo per shot','Magazine '+p.magazine,'Reload '+p.reloadAP+' AP');
+  if(p.indirect)details.push('Indirect fire, arcs over obstacles');
   if(p.blastRadius)details.push('Blast radius '+p.blastRadius+' squares');
   if(p.scatterRadius)details.push('Miss scatter radius '+p.scatterRadius+' squares');
   if(p.id==='guided-missile')details.push('guided flight around obstacles, up to two turns within range');
