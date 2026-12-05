@@ -24,6 +24,27 @@ Last updated December 5, 2026. Current version 0.27. Next development milestone 
 ## 0.28 Balance and quality
 Controlled simulations, repeated seeds, compare same loadouts and scenarios before/after, mixed weapons, armor types, energy budgets, ammo exhaustion, shield stacking and stance choices. Repair module currently 20 Armor, two uses, 3 AP/15 Energy; earlier proposal reduce to 15 and consider duplicate limits, not yet approved/implemented. Earlier proposed shield charge limits obsolete after redesign. Shield upkeep/activation and passive shield stats provisional. Improve AI reload, energy and utility planning, tactical target priorities. Possible target designator, ECM, EMP, energy transfer, shield projection after core stable.
 
+### 0.28 balance baseline
+
+Ran 4,800 AI-vs-AI battles, 100 per build, encounter and ruleset. Seed sequence: 1214882974 + 7919 times the zero-based trial index. Compared 0.26.1 (direct artillery), 0.26.2 (indirect artillery), 0.27 (critical hits), and a scratch-only 0.27 variant with Heavy Artillery reload reduced from 4 AP to 3 AP. Timeouts: 0. Factory means both default loadouts unless stated otherwise. Artillery Atlas and Efficient Viper use the December 5 round-5 victory deployment, including starting ammo. Light-reactor hover Viper uses the earlier December 5 loss with the Evasion Controller. Rosters are Atlas and Viper against Titan and Wraith, with Reaper added in 2v3. Deployment uses composeEncounter.
+
+| Encounter | Friendly builds | 0.26.1 wins | 0.26.2 wins | 0.27 wins | 3 AP variant wins |
+| --- | --- | ---: | ---: | ---: | ---: |
+| scrap-yard 2v3 | factory | 66 | 66 | 57 | 57 |
+| scrap-yard 2v3 | artillery/factory | 96 | 78 | 68 | 68 |
+| scrap-yard 2v3 | artillery/light | 33 | 2 | 5 | 6 |
+| scrap-yard 2v3 | artillery/efficient | 53 | 12 | 12 | 10 |
+| scrap-yard 2v2 | factory | 56 | 56 | 47 | 47 |
+| scrap-yard 2v2 | artillery/factory | 74 | 72 | 91 | 91 |
+| scrap-yard 2v2 | artillery/light | 23 | 24 | 23 | 24 |
+| scrap-yard 2v2 | artillery/efficient | 61 | 61 | 47 | 47 |
+| duel 2v2 | factory | 78 | 78 | 80 | 80 |
+| duel 2v2 | artillery/factory | 98 | 80 | 83 | 83 |
+| duel 2v2 | artillery/light | 47 | 63 | 66 | 67 |
+| duel 2v2 | artillery/efficient | 49 | 86 | 85 | 87 |
+
+Retain the 4 AP reload. The 3 AP variant changed win counts by at most two per 100 in this sample, and artillery shots per battle barely changed. The AI normally reloads an empty weapon only if no usable attack was found, so this test measures the current planner and does not estimate the full benefit of a human reload strategy. The next AI balance experiment should compare opportunity-aware reloading against this baseline. Aim stays single-shot in this baseline. A same-weapon, same-target follow-up at half strength is a separate experiment.
+
 ## Future, not committed to implementation
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
