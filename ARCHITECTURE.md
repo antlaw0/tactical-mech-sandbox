@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.26, December 5, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=26 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.26.1, December 5, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=26.1 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -17,6 +17,8 @@ Static HTML/CSS and native ES modules, no bundler or backend. GitHub Pages; cach
 - audio.js: Web Audio synthesized chassis/weapon/impact cues, independent effects/voice settings, browser speech synthesis with bounded timeout/cancel, optional voiceAssets event-key-to-relative-URL map. No WAV assets supplied. Do not presume all events have static keys yet.
 - simulation.js and simulate.mjs: headless AI-vs-AI simulations, seed, scenario, loadout and strategy options, structured observer tracks attacks/damage/utility use. Invariants for Armor/AP/MP/RP/Energy, ammo, weight, positions, damage accounting. Tests use same engine; no DOM/AT coverage.
 - engine.test.mjs: regression suite. .github/workflows/combat-tests.yml: CI. .nojekyll: static Pages.
+
+Garage equipment option labels use the same proposed loadout and validation as the comparison and equip controls. Rebuild labels when ammo changes and preserve the selected candidate.
 
 ## Engine contracts
 - createUnit/buildUnit/newGame construct independent game entities. weaponsFor and abilitiesFor return equipped definitions; instance IDs identify magazines/abilities. activeShield is ID or null, not numeric shield HP. currentResistance combines base resistances and active shield; effectiveResistance applies penetration. Aim bonus helper aimBonus. Mobility part data supplies stability and agility. Derive builds on deployment so stored loadouts acquire the new stats without migration. stanceBonus is shared by combat and UI.

@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.26, December 5, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.26.1, December 5, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.
@@ -53,3 +53,5 @@ Default Sequential Tactical mode (user-tested and preferred): each movement step
 
 ## Design constraints for future work
 Do not reintroduce shield points or arbitrary named-mech resistance bonuses. Critical hits and alternate initiative are pending. Avoid silently changing approved rules while implementing unrelated features. Exact numeric values remain provisional balance parameters. Keep this document, ARCHITECTURE.md and ROADMAP.md synchronized with each implementation.
+
+Garage previews show projected loaded weight and capacity, accounting for starting magazines, reserves, and any parts displaced by the candidate mount.

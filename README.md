@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.26.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.26.1.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=26)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=26.1)
 
 ## Canonical project documentation
 
@@ -149,6 +149,10 @@ E selects nearest living enemy relative to active friendly mech. Alt+E and Alt+S
 ## 0.25.2 Friendly and enemy navigation
 
 F/E selects nearest other friendly/enemy. Alt+F/E cycles units in line of sight, including low cover; Ctrl+F/E cycles all by distance. Add Shift to Alt or Ctrl for reverse cycling. Friendly cycling commands selected mech and retains original reference during consecutive cycling to avoid bouncing. Low cover still halves hit probability per intervening tile.
+
+## 0.26.1 Garage part previews
+
+In Compatible equipment, each option includes the part stats and projected loaded mech weight. The preview accounts for replaced mounts, starting magazines and reserve ammo. Equip selected part applies the preview.
 
 ## 0.26 Stability, Agility, and Evade
 

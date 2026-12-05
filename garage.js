@@ -40,16 +40,17 @@ function partText(p){
  if(p.energy!==undefined)details.push('Energy capacity +'+p.energy);
  if(p.regen!==undefined)details.push('Energy regeneration +'+p.regen);
  if(p.storage)details.push('reserve storage +'+p.storage);
- if(p.accuracy&&!p.weapon)details.push('accuracy +'+Math.round(p.accuracy*100)+' percentage points');
+ if(p.accuracy&&!p.weapon)details.push('Accuracy modifier '+(p.accuracy>0?'+':'')+Math.round(p.accuracy*100)+' percentage points');
  if(p.stability!==undefined)details.push('Stability: Brace reduces damage '+Math.round(p.stability*100)+' percent');
  if(p.agility!==undefined)details.push('Agility: Evade rated at '+Math.round(p.agility*100)+' percentage points');
  if(p.evasion)details.push('evasion +'+Math.round(p.evasion*100)+' percentage points');
  for(const [type,value] of Object.entries(p.resistances??{}))details.push(type+(value<0?' vulnerability ':' resistance ')+Math.round(Math.abs(value)*100)+' percent');
  if(p.weapon){
-  details.push('damage '+p.damage+' '+p.type,'range '+p.min+' to '+p.max,'AP '+p.apCost,'base accuracy '+Math.round(p.accuracy*100)+' percent','falloff '+(p.falloff*100).toFixed(1)+' percentage points per square');
-  if(p.ammoType)details.push(p.ammoType+' ammo '+p.ammoCost+' per attack','magazine '+p.magazine,'reload AP '+p.reloadAP);
-  if(p.energyCost)details.push('Energy cost '+p.energyCost);
-  if(p.blastRadius)details.push('blast radius '+p.blastRadius);
+  details.splice(1,0,p.damage+' '+p.type+' damage','Base accuracy '+Math.round(p.accuracy*100)+' percent','Range '+p.min+' to '+p.max+' squares',(p.energyCost??0)+' Energy per shot',p.apCost+' AP per shot');
+  if(p.falloff)details.push('Loses '+Number((p.falloff*100).toFixed(2))+' accuracy points per square beyond minimum range');
+  if(p.ammoType)details.push(p.ammoCost+' '+p.ammoType+' ammo per shot','Magazine '+p.magazine,'Reload '+p.reloadAP+' AP');
+  if(p.blastRadius)details.push('Blast radius '+p.blastRadius+' squares');
+  if(p.scatterRadius)details.push('Miss scatter radius '+p.scatterRadius+' squares');
   if(p.id==='guided-missile')details.push('guided flight around obstacles, up to two turns within range');
   if(p.penetration)details.push('ignores '+Math.round(p.penetration*100)+' percent of damage resistance');
  } // weapon
@@ -97,19 +98,39 @@ function renderSlots(){
 function candidates(){
  return P.catalog.flatMap(p=>p.mounts.filter(m=>m.includes(slot)).map(m=>({p,m})));
 } // candidates
-function renderCatalog(){
- const select=$('garagePart');select.replaceChildren();
+function previewWeight(d){
+ const penalty=d.weightPenalty?', movement penalty '+d.weightPenalty:'';
+ return 'Loaded mech weight '+d.weight+' of '+d.capacity+penalty;
+} // previewWeight
+function catalogLabel(entry){
+ const proposal=proposeLoadout(entry),after=inspectLoadout(selected,proposal.draft);
+ const details=entry?partText(entry.p):['Remove equipped item'];
+ if(entry?.m.length>1)details.push('Uses '+entry.m.map(s=>P.slotNames[s]).join(' and '));
+ if(proposal.removed.length)details.push('Replaces '+proposal.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(' and '));
+ if(!after.valid)details.push('Cannot deploy: '+after.errors.join('; '));
+ const weightPosition=entry?.p.weapon?5:1;
+ details.splice(weightPosition,0,previewWeight(after));
+ return details.join('. ');
+} // catalogLabel
+function renderCatalog(keepSelection=false){
+ const select=$('garagePart'),previous=select.value;select.replaceChildren();
  const choices=candidates();
- if(!P.requiredSlots.includes(slot))option(select,'empty','Remove equipped item');
- choices.forEach(({p,m},i)=>option(select,String(i),p.name+(m.length>1?' (occupies '+m.map(s=>P.slotNames[s]).join(' and ')+')':'')+', Armor '+p.armor+', weight '+p.weight));
+ if(!P.requiredSlots.includes(slot))option(select,'empty',catalogLabel(null));
+ choices.forEach((entry,i)=>option(select,String(i),catalogLabel(entry)));
  const equipped=current().items.find(i=>i.slots.includes(slot));
  const index=choices.findIndex(({p,m})=>p.id===equipped?.definitionId&&m.length===equipped.slots.length&&m.every(s=>equipped.slots.includes(s)));
- if(index>=0)select.value=String(index);else if(!P.requiredSlots.includes(slot))select.value='empty';
+ if(keepSelection&&[...select.options].some(o=>o.value===previous))select.value=previous;
+ else if(index>=0)select.value=String(index);
+ else if(!P.requiredSlots.includes(slot))select.value='empty';
  renderComparison();
 } // renderCatalog
 function proposed(){
- const choice=$('garagePart').value,entry=choice==='empty'?null:candidates()[Number(choice)];
- if(choice!=='empty'&&!entry)return null;
+ const choice=$('garagePart').value;
+ if(choice==='empty')return proposeLoadout(null);
+ const entry=choice===''?null:candidates()[Number(choice)];
+ return entry?proposeLoadout(entry):null;
+} // proposed
+function proposeLoadout(entry){
  const mount=entry?.m??[slot],draft=clone(current());
  const removed=draft.items.filter(i=>i.slots.some(s=>mount.includes(s)));
  if(entry&&removed.length===1&&removed[0].definitionId===entry.p.id&&removed[0].slots.length===mount.length&&mount.every(s=>removed[0].slots.includes(s)))return {draft,removed:[],unchanged:true,entry}; // identical item
@@ -117,7 +138,7 @@ function proposed(){
  for(const item of removed)delete draft.magazines[item.instanceId];
  if(entry)draft.items.push(P.makeInstance(entry.p.id,mount,selected+'-mount-'+mount[0]));
  return {draft,removed,entry}; // proposed loadout
-} // proposed
+} // proposeLoadout
 function renderComparison(){
  const proposal=proposed();
  if(!proposal){$('garagePartDescription').textContent='Select a part.';$('garageComparison').textContent='Select a part.';return;} // no selection
@@ -134,7 +155,7 @@ function renderAmmo(){
   input.addEventListener('change',()=>{
    const n=input.valueAsNumber;
    if(!Number.isInteger(n)||n<0||(max!==undefined&&n>max)){input.value=String(value);status('Enter a whole number from 0'+(max!==undefined?' to '+max:'')+'.');return;} // rejected
-   change(n);value=n;persist();refreshSummary();renderComparison();status('Ammunition updated.');
+   change(n);value=n;persist();refreshSummary();renderCatalog(true);status('Ammunition updated.');
   }); // change
   wrap.append(l,input);holder.append(wrap);
  } // field
