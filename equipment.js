@@ -4,7 +4,9 @@ export const requiredSlots=slots.slice(0,5);
 export const slotNames={head:'Head',core:'Core',arms:'Arms',mobility:'Mobility',reactor:'Reactor',leftHand:'Left hand',rightHand:'Right hand',leftShoulder:'Left shoulder',rightShoulder:'Right shoulder'};
 const hand=[['leftHand'],['rightHand']],shoulder=[['leftShoulder'],['rightShoulder']],bothShoulders=[['leftShoulder','rightShoulder']],bothHands=[['leftHand','rightHand']];
 const structural=(id,name,slot,armor,weight,extra={})=>({id,name,armor,weight,mounts:[[slot]],...extra}); // structural definition
-const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,weapon:true,targetTypes:['enemy','ground','terrain'],blastRadius:0,blastFalloff:.5,scatterRadius:0,...extra}); // weapon definition
+const heavyCriticals=new Set(['autocannon','rotary-cannon','siege-cannon']); // heavy guns
+const precisionCriticals=new Set(['sniper','railgun']); // precision guns
+const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,criticalChance:precisionCriticals.has(id)?.15:heavyCriticals.has(id)?.10:.05,criticalMultiplier:precisionCriticals.has(id)?1.75:1.5,weapon:true,targetTypes:['enemy','ground','terrain'],blastRadius:0,blastFalloff:.5,scatterRadius:0,...extra}); // weapon definition
 const utility=(id,name,mounts,armor,weight,extra={})=>({id,name,mounts,armor,weight,...extra}); // utility definition
 const descriptions=Object.freeze({
  "head-light": "Minimal weight and improved evasion, at the expense of Armor.",

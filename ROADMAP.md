@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 5, 2026. Current version 0.26.2. Next development milestone 0.27. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 5, 2026. Current version 0.27. Next development milestone 0.28. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -19,8 +19,7 @@ Last updated December 5, 2026. Current version 0.26.2. Next development mileston
 
 - 0.26.2: indirect fire for Heavy Artillery and Grenade Launcher. Rebaseline earlier artillery build comparisons for the new rules.
 
-## 0.27 Critical hits
-Pending. Proposed weapon-specific conditional-on-hit critical chance and multiplier, e.g. pistol/MG/laser 5% x1.5, autocannon/siege 10% x1.5, sniper/railgun 15% x1.75. Proposed direct-hit-only criticals for explosives, not entire blast. Not finalized. Determine resistance/brace interaction, RNG determinism, damage preview and AI expected value, report critical roll and audio. Potential precision equipment bonuses.
+- 0.27: weapon-specific critical hits, attack and danger previews, AI expected value, spoken announcements, audio cues, and battle report fields. Critical rates are provisional. Engine regressions passed and 160 seeded battles across eight scenarios completed without timeouts. Live audio and screen-reader playtesting are pending.
 
 ## 0.28 Balance and quality
 Controlled simulations, repeated seeds, compare same loadouts and scenarios before/after, mixed weapons, armor types, energy budgets, ammo exhaustion, shield stacking and stance choices. Repair module currently 20 Armor, two uses, 3 AP/15 Energy; earlier proposal reduce to 15 and consider duplicate limits, not yet approved/implemented. Earlier proposed shield charge limits obsolete after redesign. Shield upkeep/activation and passive shield stats provisional. Improve AI reload, energy and utility planning, tactical target priorities. Possible target designator, ECM, EMP, energy transfer, shield projection after core stable.
@@ -41,4 +40,4 @@ Controlled simulations, repeated seeds, compare same loadouts and scenarios befo
 - Latest battle report user stated victory, previous assistant described both surviving and Titan completed enemy phase; raw report should be reopened for exact statistics before using them as verified historical evidence. Do not infer gameplay interruption from skipped audio alone.
 
 ## New chat handoff
-Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Implement and test 0.27 next unless the 0.26 playtest surfaces issues or the user prioritizes another task. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.
+Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Implement and test 0.28 next unless the 0.27 playtest surfaces issues or the user prioritizes another task. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.

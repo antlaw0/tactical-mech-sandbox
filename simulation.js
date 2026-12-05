@@ -17,19 +17,20 @@ export function assertState(g){
  } // units
 } // assertState
 export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',trace=false,planners={},profiles={},swap=false,retreat={friendly:true,enemy:true},tactics={friendly:true,enemy:true},overwatch={friendly:true,enemy:true}}={}){
- const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,reloads:0,moves:0,aims:0,braces:0,evades:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,repairs:0,utilityActions:0,damage:{friendly:0,enemy:0},friendlyFire:0};
+ const g=E.newGame(seed,loadouts,scenario),events=[],stats={attacks:0,hits:0,criticals:0,reloads:0,moves:0,aims:0,braces:0,evades:0,overwatchSetups:0,reactionAttacks:0,reactionHits:0,reactionDamage:0,guidedAttacks:0,repairs:0,utilityActions:0,damage:{friendly:0,enemy:0},friendlyFire:0};
  if(swap)for(const u of g.units)u.team=u.team==='friendly'?'enemy':'friendly';
  for(const u of g.units)if(profiles[u.team])u.profile=profiles[u.team];
  assertState(g);
- const perWeapon={},perUnit=Object.fromEntries(g.units.map(u=>[u.id,{attacks:0,hits:0,damage:0,taken:0,reloads:0,moves:0}]));
+ const perWeapon={},perUnit=Object.fromEntries(g.units.map(u=>[u.id,{attacks:0,hits:0,criticals:0,damage:0,taken:0,reloads:0,moves:0}]));
  // Observe each actual attack, including nested reaction attacks. Do not count move damage twice.
  g.onAction=event=>{
   if(!event.result?.ok)return;
   if(event.type==='utility'){stats.utilityActions++;if(event.result.effect==='repair')stats.repairs+=event.result.amount;return;} // utility
   if(event.type!=='attack')return;
   const actor=g.units.find(v=>v.id===event.actor),weapon=E.weaponsFor(actor).find(w=>w.id===event.weapon);
-  const w=perWeapon[weapon.definitionId??weapon.id]??={attacks:0,hits:0,damage:0,friendlyFire:0};
+  const w=perWeapon[weapon.definitionId??weapon.id]??={attacks:0,hits:0,criticals:0,damage:0,friendlyFire:0};
   stats.attacks++;perUnit[actor.id].attacks++;w.attacks++;
+  if(event.result.critical){stats.criticals++;perUnit[actor.id].criticals++;w.criticals++;} // confirmed critical
   if(event.result.hit){stats.hits++;perUnit[actor.id].hits++;w.hits++;} // hit
   if(event.reaction){stats.reactionAttacks++;if(event.result.hit)stats.reactionHits++;} // reaction
   if(event.result.guidedRoute)stats.guidedAttacks++;
@@ -106,5 +107,5 @@ export function batch({count=100,seed=1,...options}={}){
  const mean=key=>results.reduce((sum,r)=>sum+r[key],0)/count;
  const perWeapon={},perUnit={};
  for(const r of results)for(const [dest,source] of [[perWeapon,r.perWeapon],[perUnit,r.perUnit]])for(const [id,values] of Object.entries(source)){const totals=dest[id]??={};for(const [k,v] of Object.entries(values))totals[k]=(totals[k]??0)+v;} // aggregate
- return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageAims:mean('aims'),averageBraces:mean('braces'),averageEvades:mean('evades'),averageOverwatchSetups:mean('overwatchSetups'),averageReactionAttacks:mean('reactionAttacks'),averageReactionDamage:mean('reactionDamage'),averageGuidedAttacks:mean('guidedAttacks'),averageUtilityActions:mean('utilityActions'),averageRepairs:mean('repairs'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
+ return {perWeapon,perUnit,scenario:options.scenario??'scrap-yard',count,seed,wins,timeouts:results.filter(r=>r.timeout).length,averageRounds:mean('rounds'),averageAttacks:mean('attacks'),averageReloads:mean('reloads'),averageAims:mean('aims'),averageCriticals:mean('criticals'),averageBraces:mean('braces'),averageEvades:mean('evades'),averageOverwatchSetups:mean('overwatchSetups'),averageReactionAttacks:mean('reactionAttacks'),averageReactionDamage:mean('reactionDamage'),averageGuidedAttacks:mean('guidedAttacks'),averageUtilityActions:mean('utilityActions'),averageRepairs:mean('repairs'),averageFriendlyFire:mean('friendlyFire'),hitRate:results.reduce((s,r)=>s+r.hits,0)/Math.max(1,results.reduce((s,r)=>s+r.attacks,0)),results}; // batch
 } // batch

@@ -18,10 +18,10 @@ export function activationSummary(actions,units){
   if(!event.result?.ok||event.type!=='attack')continue;
   const actor=units.find(u=>u.id===event.actor),name=actor?.name??event.actor;
   const key=event.actor+(event.reaction?':reaction':'');
-  const group=groups.get(key)??{name,reaction:event.reaction,shots:0,hits:0,damage:0};
-  group.shots++;group.hits+=Number(!!event.result.hit);group.damage+=event.result.damage??0;groups.set(key,group);
+  const group=groups.get(key)??{name,reaction:event.reaction,shots:0,hits:0,criticals:0,damage:0};
+  group.shots++;group.hits+=Number(!!event.result.hit);group.criticals+=Number(!!event.result.critical);group.damage+=event.result.damage??0;groups.set(key,group);
  } // attacks
- return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+g.damage+' Armor damage.');
+ return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+(g.criticals?g.criticals+' critical hits. ':'')+g.damage+' Armor damage.');
 } // activationSummary
 export function cinematicEvents(actions,units){
  const result=[];
@@ -32,7 +32,7 @@ export function cinematicEvents(actions,units){
   if(event.type==='attack'){
    const actor=units.find(u=>u.id===event.actor),weapon=actor?.equippedWeapons?.find(w=>w.id===event.weapon);
    result.push({sound:weapon?.kind??'gun',duration:250});
-   result.push({sound:event.result.hit||event.result.damage>0?'hit':'miss',duration:200});
+   result.push({sound:event.result.critical?'critical':event.result.hit||event.result.damage>0?'hit':'miss',duration:200});
   } // attack
  } // actions
  // Cap the montage so large squads do not create an extended listening obligation.
@@ -68,6 +68,7 @@ export function sequentialEvents(actions,units){
   else say(name(e.actor)+' fires '+(w?.name?.split(' (')[0]??'weapon')+'.');
   if(r.indirect)say('Indirect fire.');
   sound(w?.definitionId??w?.kind??'gun',750);
+  if(r.critical){sound('critical',450);say('Critical hit.');} // critical cue
   if(!r.hit){sound('miss',500);say('Miss.');} // missed intended target
   if(w?.blastRadius&&r.impact){sound('explosion',650);} // explosive impact
   const victims=e.after.filter(v=>{const b=e.before.find(x=>x.id===v.id);return b&&(b.hp>v.hp||(b.shield??0)>(v.shield??0));}); // actual damage only

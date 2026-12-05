@@ -82,6 +82,7 @@ function playNow(kind,delay=0){
  case 'overwatch':tone(650,900,.12,.16,'triangle',delay);tone(900,900,.16,.15,'triangle',delay+.15);break;
  case 'utility':tone(360,720,.30,.19,'sine',delay);break;
  case 'hit':noise(.25,.5,2800,delay);tone(170,55,.28,.4,'triangle',delay);tone(850,330,.13,.16,'triangle',delay+.025);break;
+ case 'critical':tone(340,920,.18,.22,'triangle',delay);tone(920,620,.21,.2,'sine',delay+.17);break;
  case 'miss':tone(1100,500,.19,.23,'sine',delay);tone(450,180,.23,.22,'sine',delay+.2);break;
  case 'victory': [440,554,659,880].forEach((f,i)=>tone(f,f,.3,.16,'triangle',delay+i*.15));break;
  case 'defeat':tone(220,50,.7,.16,'triangle',delay);break;

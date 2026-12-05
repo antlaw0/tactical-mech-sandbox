@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.26.2, December 5, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.27, December 5, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.
@@ -52,8 +52,10 @@ Default Sequential Tactical mode (user-tested and preferred): each movement step
 - Native controls and mobile equivalent buttons; text-first, no dependence on color or visual diagrams. Must manually test NVDA and VoiceOver.
 
 ## Design constraints for future work
-Do not reintroduce shield points or arbitrary named-mech resistance bonuses. Critical hits and alternate initiative are pending. Avoid silently changing approved rules while implementing unrelated features. Exact numeric values remain provisional balance parameters. Keep this document, ARCHITECTURE.md and ROADMAP.md synchronized with each implementation.
+Do not reintroduce shield points or arbitrary named-mech resistance bonuses. Alternate initiative is pending. Avoid silently changing approved rules while implementing unrelated features. Exact numeric values remain provisional balance parameters. Keep this document, ARCHITECTURE.md and ROADMAP.md synchronized with each implementation.
 
 Garage previews show projected loaded weight and capacity, accounting for starting magazines, reserves, and any parts displaced by the candidate mount.
 
 Heavy Artillery (4–10 squares, two shoulders) and the Grenade Launcher (2–4 squares, one hand) use indirect fire. Shots and scatter can cross obstacles. Cover still affects blast damage from the impact square. Normal and Overwatch shots share trajectory rules. Line-of-sight navigation still reports actual sight.
+
+Critical chance is conditional on a hit. Most weapons start at 5% for 1.5× damage. Autocannon, rotary cannon, and siege cannon start at 10% for 1.5×. Sniper rifle and railgun start at 15% for 1.75×. The damage multiplier applies before resistance and Brace. Splash, scatter and ground-targeted attacks deal ordinary damage. The directly targeted mech can take critical damage from a direct explosive hit.

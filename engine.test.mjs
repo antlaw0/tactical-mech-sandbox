@@ -481,3 +481,26 @@ assert.ok(!E.blastPreview(arcShooter,{x:4,y:1},arcArtillery,arcGame).some(e=>e.u
 assert.equal(E.resolveAction(arcGame,arcShooter,{type:'attack',weapon:arcArtillery,target:arcTarget},()=>0).indirect,true);
 assert.equal(arcTarget.hp,45);
 console.log('Indirect fire trajectory, scatter and blast cover tests passed.');
+
+const critTarget={...arcTarget,hp:100,x:4,y:0,braced:true,stability:.20,resistances:{explosive:.25}}; // hardened primary target
+const critNeighbor={...arcTarget,id:'neighbor',hp:100,x:5,y:0}; // adjacent splash target
+const critGame={...arcGame,units:[arcShooter,critTarget,critNeighbor],terrain:new Map()}; // clear blast
+E.resetUnit(arcShooter);
+arcShooter.magazines.artillery=1;
+const criticalPreview=E.attackPreview(arcShooter,critTarget,arcArtillery,critGame);
+assert.equal(criticalPreview.criticalChance,.05);
+assert.equal(criticalPreview.damage,33);
+assert.equal(criticalPreview.criticalDamage,49);
+const landedCritical=E.resolveAction(critGame,arcShooter,{type:'attack',weapon:arcArtillery,target:critTarget},()=>criticalPreview.chance*.98); // critical direct hit
+assert.equal(landedCritical.critical,true);
+assert.equal(critTarget.hp,51);
+assert.equal(critNeighbor.hp,73);
+E.resetUnit(arcShooter);
+arcShooter.magazines.artillery=1;
+const groundTarget={x:4,y:1,square:true}; // ground impact beside target
+const groundPreview=E.attackPreview(arcShooter,groundTarget,arcArtillery,critGame);
+assert.equal(groundPreview.criticalChance,0);
+assert.equal(E.resolveAction(critGame,arcShooter,{type:'attack',weapon:arcArtillery,target:groundTarget},()=>groundPreview.chance*.99).critical,false);
+assert.equal(P.partById('sniper').criticalChance,.15);
+assert.equal(P.partById('autocannon').criticalChance,.10);
+console.log('Conditional critical hits, mitigation, and direct-only splash tests passed.');

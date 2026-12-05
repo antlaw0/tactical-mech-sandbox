@@ -1,5 +1,5 @@
 import {scenarioById,validateScenario} from './scenarios.js?v=22';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=26.2';
+import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=27';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -138,7 +138,7 @@ function damageAgainst(w,u,multiplier=1){
  const resistance=effectiveResistance(w,u);
  return Math.max(0,Math.floor(w.damage*multiplier*(1-resistance)*(u.braced?1-stanceBonus(u,'brace'):1)));
 } // damageAgainst
-export function blastPreview(a,impact,w,g){
+export function blastPreview(a,impact,w,g,criticalTarget=null){
  const results=[],radius=w.blastRadius??0,originType=coverType(impact.x,impact.y,g);
  for(const u of g?.units??[]){
   if(!alive(u))continue;
@@ -149,7 +149,7 @@ export function blastPreview(a,impact,w,g){
   const line=sightDetails(impact,u,g,{blast:true});
   if(line.blockers.length)continue;
   const multiplier=Math.pow(w.blastFalloff??.5,d)*Math.pow(.5,line.low.length)*(originType==='low'&&d>0?.5:1);
-  const damage=damageAgainst(w,u,multiplier);
+  const damage=damageAgainst(w,u,multiplier*(u===criticalTarget?w.criticalMultiplier:1));
   if(damage>0)results.push({unit:u,damage,distance:d});
  } // affected units
  return results;
@@ -216,7 +216,9 @@ export function attackPreview(a,b,w,g){
  const baseChance=chance+coverMiss;
  const damage=damageAgainst(w,b);
  const blast=w.blastRadius?blastPreview(a,b,w,g):[];
- return {available:reasons.length===0,reasons,cost,chance,baseChance,coverMiss,passiveEvasion,activeEvasion,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute,indirect:!!w.indirect}; // preview
+ const criticalChance=b.square?0:w.criticalChance??0;
+ const criticalDamage=criticalChance?damageAgainst(w,b,w.criticalMultiplier):damage;
+ return {available:reasons.length===0,reasons,cost,chance,baseChance,coverMiss,criticalChance,criticalDamage,passiveEvasion,activeEvasion,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute,indirect:!!w.indirect}; // preview
 } // attackPreview
 export function evasionText(preview){
  const parts=[];
@@ -388,6 +390,9 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(p.energyCost)a.energy-=p.energyCost;
  if(p.ammoCost){a.magazines[w.id]-=p.ammoCost;refreshWeight(a);} // consume on hit or miss
  const roll=random(),hit=roll<p.chance;
+ // Reserve the upper share of successful rolls for critical hits, using one draw per shot.
+ const criticalRoll=hit&&p.criticalChance?roll/p.chance:undefined;
+ const critical=criticalRoll!==undefined&&criticalRoll>=1-p.criticalChance;
  let damage=0,details='',impact=b,affected=[];
  if(w.blastRadius){
   if(!hit){
@@ -401,19 +406,19 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
     impact=options.length?options[Math.min(options.length-1,Math.floor(random()*options.length))]:null;
    } // scatter
   } // miss
-  affected=impact?blastPreview(a,impact,w,g):[];
+  affected=impact?blastPreview(a,impact,w,g,critical?b:null):[];
   for(const entry of affected){
    const applied=applyDamage(entry.unit,entry.damage);entry.damage=applied.damage;damage+=applied.damage;
   } // damage
-  details=(hit?'Hit. ':'Miss. ')+(impact?'Explosion at '+coord(impact.x,impact.y)+'. ':'No impact on battlefield. ')+(affected.length?affected.map(e=>(e.unit.team===a.team?'Friendly fire: ':'')+e.unit.name+' takes '+e.damage+' damage. '+(alive(e.unit)?e.unit.hp+' armor remaining.':'Destroyed.')).join(' '):'Zero damage.');
+  details=(critical?'Critical hit. ':hit?'Hit. ':'Miss. ')+(impact?'Explosion at '+coord(impact.x,impact.y)+'. ':'No impact on battlefield. ')+(affected.length?affected.map(e=>(e.unit.team===a.team?'Friendly fire: ':'')+e.unit.name+' takes '+e.damage+' damage. '+(alive(e.unit)?e.unit.hp+' armor remaining.':'Destroyed.')).join(' '):'Zero damage.');
  }else{
-  const applied=hit&&!b.square?applyDamage(b,p.damage):{damage:0}; // direct damage
+  const applied=hit&&!b.square?applyDamage(b,critical?p.criticalDamage:p.damage):{damage:0}; // direct damage
   damage=applied.damage;
-  details=(hit?'Hit. '+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
+  details=(hit?(critical?'Critical hit. ':'Hit. ')+damage+' damage.':'Miss. Zero damage.')+' '+(b.square?'Terrain unchanged.':alive(b)?b.name+' has '+b.hp+' armor remaining.':'Target destroyed.');
  } // direct attack
  if(reaction){a.braced=false;a.evading=false;} // clear stance after the reaction resolves
  const message=(reaction?'Overwatch: ':'')+a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+(p.indirect?'Indirect fire. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',reaction,hit,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute,indirect:p.indirect}; // result
+ return {ok:true,type:'attack',reaction,hit,critical,criticalRoll,criticalChance:p.criticalChance,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute,indirect:p.indirect}; // result
 } // resolveAction
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
@@ -423,7 +428,7 @@ export function resolveAction(g,a,action,random=g?.random??Math.random){
  if(observing){
  const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
  const relevant=new Set(before.filter((v,i)=>v.id===a?.id||v.id===action.target?.id||JSON.stringify(v)!==JSON.stringify(after[i])).map(v=>v.id)); // actor, target and changed units
- g.onAction({round:g.round,actor:a?.id,type:action.type,ability:action.ability?.id,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,amount:result.amount,effect:result.effect,path:result.path,hit:result.hit,damage:result.damage,chance:result.chance,baseChance:result.baseChance,passiveEvasion:result.passiveEvasion,activeEvasion:result.activeEvasion,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,indirect:result.indirect,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
+ g.onAction({round:g.round,actor:a?.id,type:action.type,ability:action.ability?.id,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,amount:result.amount,effect:result.effect,path:result.path,hit:result.hit,critical:result.critical,criticalRoll:result.criticalRoll,criticalChance:result.criticalChance,damage:result.damage,chance:result.chance,baseChance:result.baseChance,passiveEvasion:result.passiveEvasion,activeEvasion:result.activeEvasion,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,indirect:result.indirect,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
  } // observing
  return result;
 } // resolveAction
@@ -441,6 +446,12 @@ export function outcome(g){
  return '';
 } // outcome
 const profiles={assault:{risk:.15,cover:2,range:0},scout:{risk:.35,cover:3,range:0},defender:{risk:.6,cover:6,range:0},sniper:{risk:.45,cover:3,range:5}}; // AI weights
+function expectedHitDamage(preview){
+ return preview.damage+(preview.criticalChance??0)*((preview.criticalDamage??preview.damage)-preview.damage);
+} // expectedHitDamage
+function hitValue(target,damage){
+ return Math.min(target.hp,damage)+(damage>=target.hp?20:0);
+} // hitValue
 export function expectedAttackValue(a,b,w,g,q,value){
  if(!w.blastRadius)return q.chance*value;
  const score=p=>blastPreview(a,p,w,g).reduce((sum,e)=>sum+(e.unit.team===a.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0);
@@ -461,7 +472,7 @@ export function choosePlan(g,u,{scatterAware=true}={}){
  for(const p of spots){
   const simulated={...u,x:p.x,y:p.y,aim:p.cost?0:u.aim,braced:!p.cost&&u.braced,evading:!p.cost&&u.evading};
   const simGame={...g,units:g.units.map(v=>v.id===u.id?simulated:v)};
-  const exposure=foes.reduce((sum,v)=>sum+Math.max(0,...weaponsFor(v).map(w=>{const q=attackPreview({...v,ap:v.maxAP??2},simulated,w,simGame);return q.available?q.chance*q.damage:0;})),0);
+  const exposure=foes.reduce((sum,v)=>sum+Math.max(0,...weaponsFor(v).map(w=>{const q=attackPreview({...v,ap:v.maxAP??2},simulated,w,simGame);return q.available?q.chance*expectedHitDamage(q):0;})),0);
   for(const v of foes){
    const d=distance(simulated,v);
    const advance=-d-(sight(simulated,v,simGame)?0:4)-p.cost*.15-exposure*profile.risk*.1;
@@ -469,9 +480,11 @@ export function choosePlan(g,u,{scatterAware=true}={}){
    for(const w of weaponsFor(u)){
     const q=attackPreview(simulated,v,w,simGame);
     if(!q.available)continue;
-    const value=w.blastRadius?q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0):Math.min(v.hp,q.damage)+(q.damage>=v.hp?20:0);
+    const value=w.blastRadius?q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0):hitValue(v,q.damage);
     if(value<=0)continue;
-    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,value):q.chance*value)-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
+    const baseDamage=w.blastRadius?q.blast.find(e=>e.unit===v)?.damage??0:q.damage;
+    const adjusted=value+(baseDamage>0?q.criticalChance*(hitValue(v,q.criticalDamage)-hitValue(v,baseDamage)):0);
+    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,adjusted):q.chance*adjusted)-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
     if(!best||score>best.score)best={p,target:v,weapon:w,score}; // best shot
    } // weapons
   } // targets
@@ -506,7 +519,7 @@ export function retreatPlan(g,u){
    const ready={...v,aim:0,braced:false,evading:false,ap:v.maxAP,mp:v.maxMP,energy:Math.min(v.maxEnergy??Infinity,(v.energy??0)+(v.energyRegen??0))};
    const shots=weaponsFor(ready).map(w=>{
     const q=attackPreview(ready,me,w,sim);
-    return q.available?q.chance*q.damage*Math.min(Math.floor(ready.ap/w.apCost),w.ammoCost?Math.floor((ready.magazines?.[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(ready.energy/w.energyCost):Infinity):0;
+    return q.available?q.chance*expectedHitDamage(q)*Math.min(Math.floor(ready.ap/w.apCost),w.ammoCost?Math.floor((ready.magazines?.[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(ready.energy/w.energyCost):Infinity):0;
    }); // possible weapons
    risk+=Math.max(0,...shots);
   } // opposing mechs
@@ -651,8 +664,9 @@ export function assessThreat(g,u,x,y){
      const damage=w.blastRadius?(q.blast.find(e=>e.unit.id===u.id)?.damage??0):q.damage;
      if(!damage)continue;
      const shots=Math.min(Math.floor(variant.unit.ap/w.apCost),w.ammoCost?Math.floor((variant.unit.magazines[w.id]??0)/w.ammoCost):Infinity,w.energyCost?Math.floor(variant.unit.energy/w.energyCost):Infinity);
-     const expected=q.chance*damage*shots;
-     if(!best||expected>best.expected)best={enemy:enemy.name,weapon:w.name,position:pos,impact:{x:target.x,y:target.y},damage,chance:q.chance,passiveEvasion:q.passiveEvasion,activeEvasion:q.activeEvasion,shots,expected,reload:variant.reload}; // best threat
+     const criticalChance=target===projected?q.criticalChance:0;
+     const expected=q.chance*(damage+criticalChance*(q.criticalDamage-damage))*shots;
+     if(!best||expected>best.expected)best={enemy:enemy.name,weapon:w.name,position:pos,impact:{x:target.x,y:target.y},damage,criticalChance,criticalDamage:q.criticalDamage,chance:q.chance,passiveEvasion:q.passiveEvasion,activeEvasion:q.activeEvasion,shots,expected,reload:variant.reload}; // best threat
     } // attacks
    } // weapons
   } // positions
@@ -661,7 +675,7 @@ export function assessThreat(g,u,x,y){
  threats.sort((a,b)=>b.expected-a.expected);
  const expected=threats.reduce((sum,t)=>sum+t.expected,0);
  const level=expected===0?'No identified direct or intended splash threat':expected>=u.hp?'Extreme':expected>=u.hp*.5?'High':expected>=u.hp*.2?'Moderate':'Low';
- return {available:true,threats,expected,level,message:coord(x,y)+'. '+u.name+'. '+level+'. Estimated incoming damage '+Math.round(expected)+' of '+u.hp+' current armor. '+(threats.length?threats.map(t=>t.enemy+' can '+(t.position.cost?'move to '+coord(t.position.x,t.position.y)+' and ':'')+(t.reload?'reload and ':'')+'fire '+t.weapon+' at '+coord(t.impact.x,t.impact.y)+'. Up to '+t.shots+' attacks, '+t.damage+' damage each, '+Math.round(t.chance*100)+' percent accuracy.'+evasionText(t)).join(' '):'No legal damaging shot found.')+' Estimate assumes independent enemy moves and repeated use of one weapon; scatter and combined weapon sequences are not included.'}; // assessment
+ return {available:true,threats,expected,level,message:coord(x,y)+'. '+u.name+'. '+level+'. Estimated incoming damage '+Math.round(expected)+' of '+u.hp+' current armor. '+(threats.length?threats.map(t=>t.enemy+' can '+(t.position.cost?'move to '+coord(t.position.x,t.position.y)+' and ':'')+(t.reload?'reload and ':'')+'fire '+t.weapon+' at '+coord(t.impact.x,t.impact.y)+'. Up to '+t.shots+' attacks, '+t.damage+' damage each, '+Math.round(t.chance*100)+' percent accuracy.'+(t.criticalChance?' Critical hit damage '+t.criticalDamage+', '+Math.round(t.criticalChance*100)+' percent on hit.':'')+evasionText(t)).join(' '):'No legal damaging shot found.')+' Estimate assumes independent enemy moves and repeated use of one weapon; scatter and combined weapon sequences are not included.'}; // assessment
 } // assessThreat
 
 export function rankedTargets(g,u,clearOnly=false,team=null){
