@@ -504,3 +504,17 @@ assert.equal(E.resolveAction(critGame,arcShooter,{type:'attack',weapon:arcArtill
 assert.equal(P.partById('sniper').criticalChance,.15);
 assert.equal(P.partById('autocannon').criticalChance,.10);
 console.log('Conditional critical hits, mitigation, and direct-only splash tests passed.');
+
+const reloadTarget={...arcTarget,hp:100,x:4,y:0}; // target reachable by both weapons
+const reloadGunner={...arcShooter,ap:6,maxAP:6,mp:0,energy:15,maxEnergy:15,energyRegen:15,equippedWeapons:[arcArtillery,arcLaser],magazines:{artillery:0},reserves:{artillery:1}}; // one Laser shot and one reserve shell
+const reloadGame={...arcGame,units:[reloadGunner,reloadTarget],terrain:new Map()}; // open firing line
+assert.equal(E.choosePlan(reloadGame,reloadGunner,{proactiveReload:false}).weapon.id,arcLaser.id);
+assert.equal(E.choosePlan(reloadGame,reloadGunner).reload.id,arcArtillery.id);
+assert.equal(reloadGunner.magazines.artillery,0);
+assert.equal(E.resolveAction(reloadGame,reloadGunner,{type:'reload',weapon:arcArtillery}).ok,true);
+assert.equal(E.choosePlan(reloadGame,reloadGunner).weapon.id,arcLaser.id);
+reloadGunner.ap=6;reloadGunner.magazines.artillery=0;reloadGunner.reserves.artillery=1;reloadTarget.x=3;
+assert.equal(E.choosePlan(reloadGame,reloadGunner).weapon.id,arcLaser.id);
+reloadTarget.x=4;reloadGunner.energy=45;
+assert.equal(E.choosePlan(reloadGame,reloadGunner).weapon.id,arcLaser.id);
+console.log('AI proactive reload, backup shot, and range tests passed.');

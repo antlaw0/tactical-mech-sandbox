@@ -464,8 +464,41 @@ export function expectedAttackValue(a,b,w,g,q,value){
  if(options.length)total+=(1-q.baseChance)*options.reduce((sum,p)=>sum+score(p),0)/options.length;
  return total;
 } // expectedAttackValue
-export function baselinePlan(g,u){return choosePlan(g,u,{scatterAware:false});} // baselinePlan
-export function choosePlan(g,u,{scatterAware=true}={}){
+export function baselinePlan(g,u){return choosePlan(g,u,{scatterAware:false,proactiveReload:false});} // baselinePlan
+// Estimate pressure at the current square with its present or projected resources.
+function firingPotential(g,u,foes,weaponList,scatterAware){
+ let best=0;
+ for(const w of weaponList)for(const target of foes){
+  const q=attackPreview(u,target,w,g);
+  if(!q.available)continue;
+  const shots=Math.min(Math.floor(u.ap/w.apCost),w.ammoCost?Math.floor(q.loaded/w.ammoCost):Infinity,w.energyCost?Math.floor(u.energy/w.energyCost):Infinity);
+  const value=w.blastRadius?q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*hitValue(e.unit,e.damage),0):hitValue(target,q.damage);
+  const primaryDamage=w.blastRadius?q.blast.find(e=>e.unit===target)?.damage??0:q.damage;
+  const weighted=value+(primaryDamage?q.criticalChance*(hitValue(target,q.criticalDamage)-hitValue(target,primaryDamage)):0);
+  const shot=scatterAware?expectedAttackValue(u,target,w,g,q,weighted):q.chance*weighted;
+  best=Math.max(best,shots*shot);
+ } // available firing options
+ return best;
+} // firingPotential
+function reloadOpportunity(g,u,foes,choices,best,scatterAware){
+ if(!choices.length)return null;
+ const weapons=weaponsFor(u);
+ const potential=(unit,list=weapons)=>firingPotential(g,unit,foes,list,scatterAware); // current position
+ const next={...u,aim:0,ap:u.maxAP,energy:Math.min(u.maxEnergy??Infinity,(u.energy??0)+(u.energyRegen??0))}; // next turn
+ const now=Math.max(best.score,potential(u)),nextWithoutReload=potential(next);
+ let choice=null,bestGain=0;
+ for(const w of choices){
+  const p=reloadPreview(u,w,g);
+  const afterReload={...u,ap:u.ap-p.cost,magazines:{...u.magazines,[w.id]:p.loaded+p.amount}}; // simulated reload
+  const recovery=Math.max(0,potential({...next,magazines:afterReload.magazines},[w])-nextWithoutReload);
+  const remaining=potential(afterReload);
+  // Preserve current firepower before valuing a shot in a future turn.
+  if(remaining+1e-9<now)continue;
+  if(recovery>bestGain){choice=w;bestGain=recovery;} // best reload opportunity
+ } // empty magazines
+ return choice;
+} // reloadOpportunity
+export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
  const foes=g.units.filter(v=>alive(v)&&v.team!==u.team),profile=profiles[u.profile]??profiles.assault;
  let best=null,approach=null;
  const spots=[{x:u.x,y:u.y,cost:0},...reachable(g,u)];
@@ -504,8 +537,9 @@ export function choosePlan(g,u,{scatterAware=true}={}){
    } // targets
   } // area weapons
  } // positions
- const reload=weaponsFor(u).filter(w=>w.ammoType&&(u.magazines?.[w.id]??0)<w.ammoCost&&reloadPreview(u,w,g).available).sort((a,b)=>b.damage-a.damage)[0];
- if(!best&&reload)return {p:{x:u.x,y:u.y,cost:0},reload}; // reload when no usable shot
+ const reloads=weaponsFor(u).filter(w=>w.ammoType&&(u.magazines?.[w.id]??0)<w.ammoCost&&reloadPreview(u,w,g).available).sort((a,b)=>b.damage-a.damage);
+ const reload=best?(proactiveReload?reloadOpportunity(g,u,foes,reloads,best,scatterAware):null):reloads[0];
+ if(reload)return {p:{x:u.x,y:u.y,cost:0},reload}; // load a better option
  return best??approach;
 } // choosePlan
 // Use remaining MP after attacks to reduce exposure without abandoning useful range.

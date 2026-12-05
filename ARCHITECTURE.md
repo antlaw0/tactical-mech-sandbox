@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.27, December 5, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=27 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.28, December 5, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=28 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -48,3 +48,5 @@ At start of new chat read these three docs, then inspect relevant current source
 Heavy Artillery (4–10 squares, two shoulders) and the Grenade Launcher (2–4 squares, one hand) use indirect fire. Shots and scatter can cross obstacles. Cover still affects blast damage from the impact square. Normal and Overwatch shots share trajectory rules. Line-of-sight navigation still reports actual sight.
 
 A critical uses the upper portion of the original hit roll, normalized by final hit chance. This adds no RNG draw. Reports retain the hit roll and record the normalized critical roll, configured conditional chance, and critical result.
+
+choosePlan can reload an empty weapon while another is usable when the current firing estimate is preserved and the reloaded weapon improves the next turn estimate. Both estimates use current positions, ammo, Energy and AP. Pass proactiveReload: false for the 0.27 reload policy.

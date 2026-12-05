@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 5, 2026. Current version 0.27. Next development milestone 0.28. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 5, 2026. Current version 0.28. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -43,7 +43,11 @@ Ran 4,800 AI-vs-AI battles, 100 per build, encounter and ruleset. Seed sequence:
 | duel 2v2 | artillery/light | 47 | 63 | 66 | 67 |
 | duel 2v2 | artillery/efficient | 49 | 86 | 85 | 87 |
 
-Retain the 4 AP reload. The 3 AP variant changed win counts by at most two per 100 in this sample, and artillery shots per battle barely changed. The AI normally reloads an empty weapon only if no usable attack was found, so this test measures the current planner and does not estimate the full benefit of a human reload strategy. The next AI balance experiment should compare opportunity-aware reloading against this baseline. Aim stays single-shot in this baseline. A same-weapon, same-target follow-up at half strength is a separate experiment.
+Retain the 4 AP reload. The 3 AP variant changed win counts by at most two per 100 in this sample, and artillery shots per battle barely changed. The AI normally reloads an empty weapon only if no usable attack was found, so this test measures the current planner and does not estimate the full benefit of a human reload strategy. The reloading comparison below uses this baseline. Aim stays single-shot in this baseline. A same-weapon, same-target follow-up at half strength is a separate experiment.
+
+### 0.28 AI reload update
+
+Compared two reload policies over 1,200 seeded battles each using the same 12 build and encounter combinations. A policy willing to trade immediate shots for future fire increased artillery usage but dropped the efficient-hover Duel matchup from 85 to 55 wins. The shipped policy requires the mech to preserve estimated immediate firepower and improve next-turn firing potential at the current square. It changed one win count by one battle (light-reactor hover on Duel, 66 to 67 wins). All simulations completed. Targeted engine tests cover reloading alongside a backup shot, preserving an available stronger turn, and respecting minimum range.
 
 ## Future, not committed to implementation
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.

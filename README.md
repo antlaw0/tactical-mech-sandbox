@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.27.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.28.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=27)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=28)
 
 ## Canonical project documentation
 
@@ -167,3 +167,7 @@ Heavy Artillery (4–10 squares, two shoulders) and the Grenade Launcher (2–4 
 ## 0.27 Critical hits
 
 Critical chance is conditional on a hit. Most weapons start at 5% for 1.5× damage. Autocannon, rotary cannon, and siege cannon start at 10% for 1.5×. Sniper rifle and railgun start at 15% for 1.75×. The damage multiplier applies before resistance and Brace. Splash, scatter and ground-targeted attacks deal ordinary damage. The directly targeted mech can take critical damage from a direct explosive hit.
+
+## 0.28 AI reloading
+
+The AI can reload an empty weapon while another is usable when it can preserve its current firing potential and improve its next-turn options.
