@@ -107,3 +107,6 @@ export function sequentialEvents(actions,units){
  for(const v of pending)attack(v);
  return events;
 } // sequentialEvents
+
+// Standalone modifier presses are not gameplay commands or presentation skips.
+export function isModifierKey(key){return ['Control','Shift','Alt','Meta','AltGraph','CapsLock','NumLock','ScrollLock','Insert'].includes(key);} // isModifierKey
