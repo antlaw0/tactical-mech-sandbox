@@ -1,6 +1,6 @@
 import * as E from './engine.js?v=25.2';
 import * as A from './audio.js?v=23.1';
-import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter} from './presentation.js?v=23.1';
+import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=25.3';
 import * as G from './garage.js?v=25';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=22';
 import {partById} from './equipment.js?v=25';
@@ -211,7 +211,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,falloff:w.falloff,penetration:w.penetration,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.25.2',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.25.3',scenario:g.scenario,scenarioName:g.scenarioName,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
 } // beginReport
@@ -260,7 +260,7 @@ function cursorUnit(){
 function refreshCursor(announce=false){
  const u=cursorUnit(),a=active(),b=target(),type=E.terrainOf(g).get(E.key(cursor.x,cursor.y));
  const p=a&&!g.done?E.reachable(g,a).find(p=>p.x===cursor.x&&p.y===cursor.y):null;
- const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max:type?type+', '+E.coverType(cursor.x,cursor.y,g)+' cover':'open ground'];
+ const parts=[E.coord(cursor.x,cursor.y),u?u.team+' mech '+u.name+', armor '+u.hp+' of '+u.max+(u.team==='friendly'?', Energy '+u.energy+' of '+u.maxEnergy:''):type?type+', '+E.coverType(cursor.x,cursor.y,g)+' cover':'open ground'];
  if(a&&u!==a)parts.push(relative(a,cursor)+' of '+a.name);
  if(p)parts.push('reachable, movement cost '+p.cost);
  else if(!u&&!type&&a)parts.push('not reachable this turn');
@@ -351,7 +351,7 @@ function render(){
   const p=dest.find(p=>p.x===x&&p.y===y);
   const mode=$('verbosity').value;
   const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y,g)+' cover':'open');
-  const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+'. Movement '+u.mp+'. Actions '+u.ap+'. '+tacticalText(u)+' '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
+  const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+(u.team==='friendly'?'. Energy '+u.energy+' of '+u.maxEnergy:'')+'. Movement '+u.mp+'. Actions '+u.ap+'. '+tacticalText(u)+' '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
   cell.setAttribute('aria-label',description);
   cell.onfocus=()=>{cursor={x,y};refreshCursor(false);}; // keyboard focus
   cell.onclick=()=>activateSquare(x,y); // contextual activation
@@ -526,7 +526,7 @@ function cycleCombatant(team,backward=false,mode='all'){
  cursor={x:next.x,y:next.y};render();A.play('select');
  const details=origin?describe(origin,next):next.name;
  const availability=!friendly&&a?E.weaponsFor(a).map(w=>({w,p:E.attackPreview(a,next,w,g)})).filter(({p})=>p.available).map(({w,p})=>w.name+', '+p.damage+' predicted damage, '+Math.round(p.chance*100)+' percent accuracy'+weaponResources(a,w)):[];
- const suffix=friendly?' '+next.ap+' AP, '+next.mp+' MP. '+tacticalText(next):availability.length?' Available weapons: '+availability.join('; ')+'.':' No weapons currently available.';
+ const suffix=friendly?' Energy '+next.energy+' of '+next.maxEnergy+'. '+next.ap+' AP, '+next.mp+' MP. '+tacticalText(next):availability.length?' Available weapons: '+availability.join('; ')+'.':' No weapons currently available.';
  $('cursorSpeech').textContent=(friendly?'Commanding ':mode==='nearest'?'Nearest enemy: ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant
 $('nearestEnemy').onclick=()=>cycleCombatant('enemy',false,'nearest');
@@ -536,7 +536,8 @@ $('nearestFriendly').onclick=()=>cycleCombatant('friendly',false,'nearest');
 $('clearFriendly').onclick=()=>cycleCombatant('friendly',false,'clear');
 $('nextFriendly').onclick=()=>cycleCombatant('friendly',false,'all');
 $('cursorPad').addEventListener('keydown',event=>{
- if(phasePlaying&&event.key==='Escape'){event.preventDefault();skipPhase();return;} // skip playback
+ if(isModifierKey(event.key))return; // NVDA speech interruption and modifier chords must not cancel combat playback
+ if(phasePlaying&&event.key==='Escape'){event.preventDefault();skipPhase();return;} // explicit skip
  if(phasePlaying)stopPhase();
  if(event.key.toLowerCase()!=='f'&&!['Alt','Control','Shift'].includes(event.key))friendlyCycle=null;
  const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}; // directions
