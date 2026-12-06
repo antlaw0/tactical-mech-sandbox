@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 5, 2026. Current version 0.28. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 6, 2026. Current version 0.29. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -49,6 +49,11 @@ Retain the 4 AP reload. The 3 AP variant changed win counts by at most two per 1
 
 Compared two reload policies over 1,200 seeded battles each using the same 12 build and encounter combinations. A policy willing to trade immediate shots for future fire increased artillery usage but dropped the efficient-hover Duel matchup from 85 to 55 wins. The shipped policy requires the mech to preserve estimated immediate firepower and improve next-turn firing potential at the current square. It changed one win count by one battle (light-reactor hover on Duel, 66 to 67 wins). All simulations completed. Targeted engine tests cover reloading alongside a backup shot, preserving an available stronger turn, and respecting minimum range.
 
+## 0.29 Preset catalog and simulation matrix
+
+The garage previews named presets and built-in reference builds before loading them. The matrix runner can combine different builds per combatant on both sides, using the same seeds across matchups. Garage exports supply personal drafts and named presets. Existing combat and balance rules are unchanged.
+The default matrix completed 480 battles across 24 matchups. Forty hit the 30-round cap: Shield Bulwark plus Field Support versus map defaults accounted for 19 on Scrap Yard and 20 on Fortified Positions. Plasma Burst plus Close-Range Brawler versus map defaults accounted for one on Fortified Positions.
+
 ## Future, not committed to implementation
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
@@ -65,4 +70,4 @@ Compared two reload policies over 1,200 seeded battles each using the same 12 bu
 - Latest battle report user stated victory, previous assistant described both surviving and Titan completed enemy phase; raw report should be reopened for exact statistics before using them as verified historical evidence. Do not infer gameplay interruption from skipped audio alone.
 
 ## New chat handoff
-Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Implement and test 0.28 next unless the 0.27 playtest surfaces issues or the user prioritizes another task. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.
+Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Use the 0.29 preset matrix for further Energy and utility testing. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.

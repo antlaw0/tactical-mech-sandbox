@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.28, December 5, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=28 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.29, December 6, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=29 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -15,6 +15,8 @@ Static HTML/CSS and native ES modules, no bundler or backend. GitHub Pages; cach
 - main.js: UI state, active friendly/target IDs, cursor, modal menus, keyboard lock, rendering, audio orchestration, encounter start/restart, action observer/report export. Do not put game balance logic here. Friendly cycling holds origin over consecutive cycle commands. Low cover permitted by engine sight/rankedTargets.
 - presentation.js: pure phaseSummary, activationSummary, cinematicEvents, sequentialEvents, createPresenter, isModifierKey. Sequential events reconstruct per-step movement and nested reaction timing from structured actions, not by rerunning simulation. Cancellable generation token prevents stale sequence completion; presentation must not change gameplay.
 - audio.js: Web Audio synthesized chassis/weapon/impact cues, independent effects/voice settings, browser speech synthesis with bounded timeout/cancel, optional voiceAssets event-key-to-relative-URL map. No WAV assets supplied. Do not presume all events have static keys yet.
+- loadout-presets.js: Built-in Atlas and Viper presets shared by the garage and simulator. Each selection creates an independent loadout. Personal presets remain in the existing version 1 garage storage. New saves record their source mech and older entries remain usable without source metadata.
+- preset-matrix.mjs: Builds the Cartesian product of maps and named squads. Overrides equipment by individual combatant ID so two Atlas or Viper slots can use different presets. Reads an optional garage JSON export.
 - simulation.js and simulate.mjs: headless AI-vs-AI simulations, seed, scenario, loadout and strategy options, structured observer tracks attacks/damage/utility use. Invariants for Armor/AP/MP/RP/Energy, ammo, weight, positions, damage accounting. Tests use same engine; no DOM/AT coverage.
 - engine.test.mjs: regression suite. .github/workflows/combat-tests.yml: CI. .nojekyll: static Pages.
 

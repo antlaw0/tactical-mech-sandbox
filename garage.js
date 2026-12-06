@@ -1,5 +1,6 @@
 import * as E from './engine.js?v=28';
 import * as P from './equipment.js?v=27';
+import {loadoutPresets} from './loadout-presets.js?v=29';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -174,13 +175,56 @@ function refreshSummary(){
  const valid=!encounterError&&checks.every(([,d])=>d.valid);
  $('start').disabled=!valid;$('garageStart').disabled=!valid;
 } // refreshSummary
-function renderSaves(){
- const select=$('garageSaved'),old=select.value;select.replaceChildren();
- option(select,'','Select saved loadout');
- state.saved.forEach((entry,i)=>option(select,String(i),entry.name));
- if([...select.options].some(o=>o.value===old))select.value=old;
- $('garageLoad').disabled=!select.value;$('garageDelete').disabled=!select.value;
+function chosenPreset(){
+ const [source,key]=$('garageSaved').value.split(':');
+ if(source==='saved')return state.saved[Number(key)];
+ const preset=loadoutPresets.find(entry=>entry.id===key);
+ if(preset)return {...preset,loadout:preset.makeLoadout()}; // fresh built-in copy
+} // chosenPreset
+function previewPreset(announce=false){
+ const entry=chosenPreset(),personal=$('garageSaved').value.startsWith('saved:');
+ $('garageLoad').disabled=!entry;$('garageDelete').disabled=!personal;
+ $('garagePresetPreview').hidden=!entry;
+ if(!entry)return;
+ const d=inspectLoadout(selected,entry.loadout);
+ $('garagePresetTitle').textContent=entry.name;
+ $('garagePresetPurpose').textContent=entry.purpose??(names[entry.chassis]?'Saved from '+names[entry.chassis]+'.':'Personal loadout from this browser.');
+ lines('garagePresetEquipment',entry.loadout.items.map(item=>{
+  const part=P.partById(item.definitionId);
+  return item.slots.map(s=>P.slotNames[s]??s).join(' and ')+': '+(part?partText(part).join('. '):item.definitionId);
+ })); // mounted parts
+ lines('garagePresetStats',summary(d));
+ lines('garagePresetAmmo',[
+  ...Object.keys(E.ammoTypes).map(type=>type+' reserve: '+(entry.loadout.reserves[type]??0)),
+  ...d.weapons.filter(w=>w.ammoType).map(w=>w.name+': '+(entry.loadout.magazines[w.id]??w.magazine)+' of '+w.magazine+' starting rounds')
+ ]); // ammunition
+ if(announce)status(entry.name+'. Armor '+d.armor+', '+d.maxAP+' AP, '+d.maxMP+' MP, '+d.energy+' Energy. Full details follow.');
+} // previewPreset
+function renderSaves(nextSelection=$('garageSaved').value){
+ const select=$('garageSaved');select.replaceChildren();
+ option(select,'','Select a loadout preset');
+ function group(label){
+  const options=document.createElement('optgroup');options.label=label;select.append(options);return options;
+ } // group
+ if(state.saved.length){
+  const personal=group('Your saved loadouts');
+  state.saved.forEach((entry,i)=>option(personal,'saved:'+i,entry.name+(names[entry.chassis]?' (saved from '+names[entry.chassis]+')':'')));
+ } // personal presets
+ for(const id of [selected,...ids.filter(id=>id!==selected)]){
+  const builtIn=group(names[id]+' built-in presets');
+  for(const entry of loadoutPresets.filter(preset=>preset.chassis===id))option(builtIn,'built-in:'+entry.id,entry.name);
+ } // catalog groups
+ if([...select.options].some(o=>o.value===nextSelection))select.value=nextSelection;
+ previewPreset();
 } // renderSaves
+function exportPresets(){
+ const data={version:1,current:state.current,saved:state.saved}; // personal configurations only
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');
+ link.href=url;link.download='tactical-mech-garage.json';document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ status('Exported your Atlas and Viper drafts and named loadouts as JSON.');
+} // exportPresets
 function render(){
  $('garageMech').value=selected;renderSlots();renderAmmo();renderSaves();refreshSummary();
 } // render
@@ -209,18 +253,20 @@ export function initGarage(start){
   if(!name){status('Enter a name for this loadout.');$('garageName').focus();return;} // name
   const existing=state.saved.findIndex(e=>e.name===name);
   if(existing>=0&&!confirm('Replace saved loadout '+name+'?'))return;
-  const entry={name,loadout:clone(current())};
+  const entry={name,chassis:selected,loadout:clone(current())}; // personal save
   if(existing>=0)state.saved[existing]=entry;else state.saved.push(entry);
-  persist();renderSaves();$('garageSaved').value=String(existing>=0?existing:state.saved.length-1);$('garageLoad').disabled=false;$('garageDelete').disabled=false;refreshSummary();status('Saved '+name+'.');
+  persist();renderSaves('saved:'+(existing>=0?existing:state.saved.length-1));refreshSummary();status('Saved '+name+'.');
  }; // save
- $('garageSaved').onchange=()=>{$('garageLoad').disabled=!$('garageSaved').value;$('garageDelete').disabled=!$('garageSaved').value;}; // saved selection
+ $('garageSaved').onchange=()=>previewPreset(true);
+ $('garageExport').onclick=exportPresets;
  $('garageLoad').onclick=()=>{
-  const entry=state.saved[Number($('garageSaved').value)];if(!$('garageSaved').value||!entry)return;
+  const entry=chosenPreset();if(!entry)return;
   state.current[selected]=clone(entry.loadout);persist();render();status('Loaded '+entry.name+' onto '+names[selected]+'.');
  }; // load
  $('garageDelete').onclick=()=>{
-  const i=Number($('garageSaved').value),entry=state.saved[i];if(!$('garageSaved').value||!entry||!confirm('Delete saved loadout '+entry.name+'?'))return;
-  state.saved.splice(i,1);persist();renderSaves();refreshSummary();status('Deleted '+entry.name+'.');
+  const [source,key]=$('garageSaved').value.split(':'),i=Number(key),entry=state.saved[i];
+  if(source!=='saved'||!entry||!confirm('Delete saved loadout '+entry.name+'?'))return;
+  state.saved.splice(i,1);persist();renderSaves('');refreshSummary();status('Deleted '+entry.name+'.');
  }; // delete
  $('garageReset').onclick=()=>{
   if(!confirm('Restore factory equipment for '+names[selected]+'? Named saves will be kept.'))return;

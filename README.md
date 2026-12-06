@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.28.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.29.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=28)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=29)
 
 ## Canonical project documentation
 
@@ -171,3 +171,36 @@ Critical chance is conditional on a hit. Most weapons start at 5% for 1.5× dama
 ## 0.28 AI reloading
 
 The AI can reload an empty weapon while another is usable when it can preserve its current firing potential and improve its next-turn options.
+
+## 0.29 Preset catalog and matchup testing
+
+In the garage, choose a **Loadout preset to preview**. Browse its equipped parts by mount, starting magazines and reserves, and derived mech statistics. Use **Load preset onto selected mech** to apply it. **Export my Atlas and Viper loadouts** downloads both current drafts and all named saves as JSON.
+
+Run the built-in matrix with Node 22 or later. It compares four friendly squads against two opposing rosters on three maps, using 20 identical seeds per matchup.
+
+```sh
+node preset-matrix.mjs
+node preset-matrix.mjs --list
+node preset-matrix.mjs --list tactical-mech-garage.json
+node preset-matrix.mjs my-matrix.json tactical-mech-garage.json
+```
+
+A custom matrix JSON can select independent presets for each squad position. Each named friendly squad faces every named enemy squad on every map. Use `null` for a side's map-default roster, `current:atlas` or `current:viper` for exported drafts, and `saved:1`, `saved:2`, and so on for named saves in the export. The list command prints those IDs with their saved names. Older saved presets without a source use the Atlas combatant template in simulations and retain their exact equipment.
+
+```json
+{
+  "maps": ["scrap-yard", "duel"],
+  "friendly": {
+    "Artillery with my Viper": ["atlas-artillery", "current:viper"],
+    "Shield with field support": ["atlas-bulwark", "viper-support"]
+  },
+  "enemy": {
+    "Factory pair": ["atlas-factory", "viper-factory"],
+    "Map defaults": null
+  },
+  "count": 20,
+  "seed": 1
+}
+```
+
+Each output line reports the map, both named squads and their preset IDs, seeds, wins, timeouts, and aggregate combat diagnostics. A timeout means the simulation reached its 30-round cap without a victor.
