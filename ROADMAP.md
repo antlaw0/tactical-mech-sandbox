@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 7, 2026. Current version 0.30.2. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 7, 2026. Current version 0.30.3. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -81,3 +81,5 @@ First Contact prototypes fog of war with finite detection, hidden deployment, ob
 
 ## New chat handoff
 Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Use the 0.29 preset matrix for further Energy and utility testing. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.
+
+Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.

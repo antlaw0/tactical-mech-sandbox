@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.30.2, December 7, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=302 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.30.3, December 7, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=303 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -33,7 +33,7 @@ Garage equipment option labels use the same proposed loadout and validation as t
 ## Accessibility contracts
 User is visually impaired, uses NVDA on Windows and VoiceOver on iPhone. Text-first instructions; no visual-only cues. Every closing curly brace in newly written source should have a useful trailing comment naming the closed construct, where syntactically possible. Preserve naming, full wiring and stable IDs. Prefer native controls; stable square buttons across renders; aria-label on squares, visual children aria-hidden; narrow role=application cursorPad for keyboard mode; native dialog and focus restoration. Use explicit keyboard help and mobile buttons. Do not rely on screenshots alone.
 - actionSpeech alert and cursorSpeech polite status are separated. Avoid duplicate long live announcements. Focus restoration and delayed announcement are coordinated. Detailed info remains independently readable.
-- Enemy phase executes synchronously first, then asynchronous presentation from action records. Default Sequential Tactical. Escape skip is explicit; standalone Control/Shift/Alt/Insert and other modifier keys must not cancel. NVDA Control stops screen-reader speech; browser TTS is independent. Normal gameplay commands may cancel presentation. Never claim skip cancels AI actions.
+- Enemy phase executes synchronously first, then asynchronous presentation from action records. Default Sequential Tactical. Escape skip is explicit; standalone Control/Shift/Alt/Insert and other modifier keys must not cancel. NVDA Control stops screen-reader speech; browser TTS is independent. Ordinary navigation and commands leave presentation running. Never claim skip cancels AI actions.
 - Test focus mode shortcuts, browser conflicts (Ctrl+F/E), menu focus return, low cover speech, friendly current/max Energy, mobile double-tap. Browser speech availability and quality vary.
 
 ## Development and tests
@@ -59,3 +59,5 @@ choosePlan can reload an empty weapon while another is usable when the current f
 A scenario can opt into fog with sensor and observation ranges and a scout waypoint. The engine records each team's live contacts and last known positions. It updates contacts before reactions on each movement step and after attacks. The UI and AI use the squad's known game view for previews and planning. Actual movement checks occupancy and actual explosions resolve against all units. The player feed receives observations from the engine in event order. Diagnostic action snapshots retain the full state. The browser holds both views because combat runs locally.
 
 Combat sound cues use structured attack outcomes. The fog observation feed carries only observable outcomes, while the diagnostic log retains full action details. Cursor Overwatch predictions use the player knowledge view and the same path as movement previews.
+
+Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.

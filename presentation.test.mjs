@@ -12,3 +12,25 @@ const actions=compactEvents([
 ]); // one visible activation
 assert.deepEqual(actions.filter(event=>event.text).map(event=>event.text),['Titan.','Aims.','Fires. Atlas loses 30 Armor.','Reloads.']);
 assert.deepEqual(actions.filter(event=>event.sound).map(event=>event.sound),['machinegun','hit']);
+
+const {speak,cancelVoice}=await import('./audio.js');
+let cancels=0,utterances=[];
+globalThis.window={
+ SpeechSynthesisUtterance:class {
+  constructor(text){this.text=text;} // mock utterance constructor
+ }, // mock browser utterance
+ speechSynthesis:{speak:utterance=>utterances.push(utterance),cancel:()=>cancels++} // count interruptions
+}; // mock browser speech API
+try{
+ const first=speak('Viper loses 30 Armor.');
+ utterances[0].onend();
+ await first;
+ const second=speak('Viper destroyed.');
+ assert.equal(cancels,0);
+ cancelVoice();
+ await second;
+ assert.equal(cancels,1);
+}finally{
+ cancelVoice();
+ delete globalThis.window;
+} // restore browser globals

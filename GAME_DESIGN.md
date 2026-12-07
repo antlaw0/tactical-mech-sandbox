@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.30.2, December 7, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.30.3, December 7, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.

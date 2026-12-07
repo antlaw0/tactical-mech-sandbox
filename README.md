@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.30.2.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.30.3.
 
 [Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=30)
 
@@ -128,7 +128,7 @@ All 61 catalog entries have concise tactical descriptions covering strengths and
 
 ## Enemy phase audio (0.23)
 
-Cinematic (default), Instant summary, Tactical voice and Detailed narration modes. Combat resolution remains synchronous; the independent presentation queue can be canceled with Escape in battlefield keyboard mode or Skip enemy presentation. Full action diagnostics are retained. Browser speech synthesis is optional, with screen-reader summary fallback. The optional voice asset map in audio.js accepts event keys and relative recording URLs; no recordings are bundled. Cinematic sound montage is capped at 18 events. User commands can cancel playback. Browser-specific speech and assistive-technology behavior requires manual testing.
+Cinematic (default), Instant summary, Tactical voice and Detailed narration modes. Combat resolution remains synchronous; the independent presentation queue can be canceled with Escape in battlefield keyboard mode or Skip enemy presentation. Full action diagnostics are retained. Browser speech synthesis is optional, with screen-reader summary fallback. The optional voice asset map in audio.js accepts event keys and relative recording URLs; no recordings are bundled. Cinematic sound montage is capped at 18 events. In this historical release, user commands could cancel playback. Browser-specific speech and assistive-technology behavior requires manual testing.
 
 ## Sequential Tactical audio (0.23.1)
 
@@ -160,7 +160,7 @@ Press B to Brace or V to Evade in keyboard battlefield mode. Both cost 2 AP and 
 
 ## 0.25.3 Accessibility correction
 
-Standalone modifier keys (including Control used to stop NVDA speech) no longer cancel enemy presentation. Escape explicitly skips the presentation; normal gameplay commands may still interrupt it. Friendly navigation and tactical/full battlefield square announcements include current and maximum Energy. No combat rules changed.
+Standalone modifier keys (including Control used to stop NVDA speech) no longer cancel enemy presentation. Escape explicitly skips the presentation; normal gameplay commands could still interrupt it in 0.25.3. Friendly navigation and tactical/full battlefield square announcements include current and maximum Energy. No combat rules changed.
 
 Heavy Artillery (4–10 squares, two shoulders) and the Grenade Launcher (2–4 squares, one hand) use indirect fire. Shots and scatter can cross obstacles. Cover still affects blast damage from the impact square. Normal and Overwatch shots share trajectory rules. Line-of-sight navigation still reports actual sight.
 
@@ -211,3 +211,5 @@ Each output line reports the map, both named squads and their preset IDs, seeds,
 Start a playtest on First Contact, the default map. Other maps use full visibility. The default squad begins with zero enemy contacts. Use E for the nearest detected enemy, Alt+E for direct observation from the current mech, Ctrl+E to cycle all live contacts and F to command your squad. Scan battlefield lists current and last known contacts. The combat log and enemy narration follow what your squad observed. Diagnostic exports include hidden state for analysis.
 
 In 0.30.2, reachable square announcements identify detected Overwatch coverage and earlier reaction triggers on the movement route. Sequential Tactical uses short action speech, with weapon, hit and destruction cues.
+
+Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.
