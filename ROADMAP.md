@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 7, 2026. Current version 0.30. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 7, 2026. Current version 0.30.1. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -57,6 +57,8 @@ The default matrix completed 480 battles across 24 matchups. Forty hit the 30-ro
 ## 0.30 First Contact
 
 First Contact prototypes fog of war with finite detection, hidden deployment, observed actions, last known positions and squad-aware AI. Regression tests cover startup, detection through terrain, direct observation, hidden actions in diagnostics and reveal/fire/retreat ordering. Twenty seeded default matches finished with no timeouts, with 3 friendly wins and 17 enemy wins. Live screen-reader and audio playtesting is pending. Masking, targeted jamming and active camouflage are subsequent milestones.
+
+0.30.1 selects First Contact by default in the browser and labels full-visibility maps in setup.
 
 ## Future, not committed to implementation
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.

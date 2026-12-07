@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.30.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.30.1.
 
 [Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=30)
 
@@ -208,4 +208,4 @@ Each output line reports the map, both named squads and their preset IDs, seeds,
 
 ## 0.30 First Contact
 
-Select First Contact and start a playtest. The default squad begins with zero enemy contacts. Use E for the nearest detected enemy, Alt+E for direct observation from the current mech, Ctrl+E to cycle all live contacts and F to command your squad. Scan battlefield lists current and last known contacts. The combat log and enemy narration follow what your squad observed. Diagnostic exports include hidden state for analysis.
+Start a playtest on First Contact, the default map. Other maps use full visibility. The default squad begins with zero enemy contacts. Use E for the nearest detected enemy, Alt+E for direct observation from the current mech, Ctrl+E to cycle all live contacts and F to command your squad. Scan battlefield lists current and last known contacts. The combat log and enemy narration follow what your squad observed. Diagnostic exports include hidden state for analysis.
