@@ -65,6 +65,7 @@ First Contact prototypes fog of war with finite detection, hidden deployment, ob
 ## Future, not committed to implementation
 
 - Melee weapons and close-quarters combat.
+- Tiered radar and scan intelligence for targets and objects. Separate contact detection from identification and analysis. Basic detection exposes only the contact and its location. Intermediate scans can identify a unit or object and reveal selected properties. Advanced radar or a sufficiently strong active scan can reveal target resistances and deeper object properties. Apply the same information limits to square labels, target previews, scan results, and damage forecasts so a basic contact cannot disclose resistances indirectly. Exact tier contents and thresholds remain open.
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
 - End-turn/scan keyboard shortcuts (suggested, not assigned), phase summary shortcut, additional accessibility refinements.
