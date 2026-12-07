@@ -171,7 +171,7 @@ function presentFogAction(g,actor,action,result){
  if(!g.fog||!result.ok||action.type==='move')return;
  const visible=detected(g,'friendly',actor);
  if(action.type!=='attack'){
-  if(visible&&actor.team==='enemy')g.onIntel?.(result.message,result.sound);
+  if(visible&&actor.team==='enemy')g.onIntel?.(result.message,result.sound,{actor:actor.name,type:action.type,effect:result.effect});
   return;
  } // non-attack actions
  const primary=action.target;
@@ -180,7 +180,11 @@ function presentFogAction(g,actor,action,result){
  if(!visible&&!visibleHits.length)return;
  const subject=visible?actor.name+' fires '+action.weapon.name+(detected(g,'friendly',primary)&&!primary.square?' at '+primary.name:'')+'.':'Fire from an unidentified attacker.';
  const details=visibleHits.map(({unit,damage})=>unit.name+' takes '+damage+' damage.'+(alive(unit)?'':' Destroyed.')).join(' ');
- g.onIntel?.((action.reaction?'Overwatch. ':'')+subject+' '+(result.critical&&visible?'Critical hit. ':'')+(details||'No confirmed damage.'),visible?result.sound:'hit');
+ const attack={hit:visible?result.hit:visibleHits.length>0,critical:visible&&result.critical,destroyed:visibleHits.some(({unit})=>!alive(unit))}; // observable attack outcome
+ g.onIntel?.((action.reaction?'Overwatch. ':'')+subject+' '+(result.critical&&visible?'Critical hit. ':'')+(details||'No confirmed damage.'),visible?(action.weapon.definitionId??result.sound):'',{
+  actor:visible?actor.name:null,type:'attack',reaction:action.reaction,attack,
+  text:(action.reaction?'Overwatch. ':'')+(visible?'Fires. ':'Unidentified fire. ')+(attack.critical?'Critical. ':'')+(details|| (attack.hit?'Hit.':'Miss.'))
+ }); // player-facing observation
 } // presentFogAction
 export function currentResistance(u,type){
  const shield=abilitiesFor(u).find(v=>v.id===u?.activeShield);
@@ -330,16 +334,19 @@ function reactionPreview(g,u,target){
  const p=attackPreview(shooter,target,w,g);
  return p.available?{weapon:w,preview:p}:null;
 } // reactionPreview
-export function movementThreat(g,u,x,y){
- const p=reachable(g,u).find(v=>v.x===x&&v.y===y);
- if(!p)return [];
+export function movementThreat(g,u,x,y,path=reachable(g,u).find(v=>v.x===x&&v.y===y)?.path){
+ if(!path)return [];
  const threats=[];
  for(const enemy of g.units.filter(v=>alive(v)&&v.team!==u.team&&v.overwatch)){
-  for(const step of p.path){
+  let first;
+  for(const step of path){
    const target={...u,...step,braced:false,evading:false,aim:0},sim={...g,units:g.units.map(v=>v===u?target:v)};
    const reaction=reactionPreview(sim,enemy,target);
-   if(reaction){threats.push({enemy:enemy.name,weapon:reaction.weapon.name,position:coord(step.x,step.y),chance:reaction.preview.chance,damage:reaction.preview.damage});break;} // first trigger
+   if(!reaction)continue;
+   first??={enemy:enemy.name,weapon:reaction.weapon.name,position:coord(step.x,step.y),chance:reaction.preview.chance,damage:reaction.preview.damage,destination:false}; // first trigger
+   if(step.x===x&&step.y===y)first.destination=true;
   } // path
+  if(first)threats.push(first);
  } // enemies
  return threats;
 } // movementThreat
@@ -432,7 +439,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
    if(g.fog){
     const wasVisible=detected(g,'friendly',a);
     updateContacts(g);
-    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(a.name+' moves to '+coord(a.x,a.y)+'.','move');
+    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(a.name+' moves to '+coord(a.x,a.y)+'.','move',{actor:a.name,type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
    } // observe each movement step before reactions
    for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
     if(!alive(a)||outcome(g))break;
@@ -491,7 +498,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  } // direct attack
  if(reaction){a.braced=false;a.evading=false;} // clear stance after the reaction resolves
  const message=(reaction?'Overwatch: ':'')+a.name+' fires '+w.name+' at '+(b.square?coord(b.x,b.y):b.name)+'. '+(p.guidedRoute?'Guided route via '+p.guidedRoute.map(v=>coord(v.x,v.y)).join(', ')+'. ':'')+(p.indirect?'Indirect fire. ':'')+details+' '+a.name+' has '+a.ap+' action points remaining.'+(p.energyCost?' '+a.energy+' Energy remaining.':'')+(p.ammoCost?' '+a.magazines[w.id]+' of '+w.magazine+' loaded; '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve.':'');
- return {ok:true,type:'attack',reaction,hit,critical,criticalRoll,criticalChance:p.criticalChance,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute,indirect:p.indirect}; // result
+ return {ok:true,type:'attack',reaction,hit,critical,criticalRoll,criticalChance:p.criticalChance,damage,destroyed:!b.square&&!alive(b),sound:w.kind,message,impact,affected,destruction:affected.some(entry=>!alive(entry.unit))||(!b.square&&!alive(b)),chance:p.chance,baseChance:p.baseChance,passiveEvasion:p.passiveEvasion,activeEvasion:p.activeEvasion,roll,range:p.range,low:p.low,rangePenalty:p.rangePenalty,guidedRoute:p.guidedRoute,indirect:p.indirect}; // result
 } // resolveAction
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
@@ -699,7 +706,7 @@ export function defensiveStanceChoice(g,u){
  return Math.min(brace,evade)<exposed?{type:evade<brace?'evade':'brace'}:null;
 } // defensiveStanceChoice
 export function reportMove(result,report){
- if(result.ok){report(result.message,result.sound);for(const reaction of result.reactions??[])report(reaction.message,reaction.sound);} // move and reactions
+ if(result.ok){report(result.message,result.sound);for(const reaction of result.reactions??[])report(reaction.message,reaction.sound,{attack:{hit:reaction.hit,critical:reaction.critical,destroyed:reaction.destruction}});} // move and reactions
 } // reportMove
 export function overwatchChoice(g,u){
  if(g.fog)return overwatchChoice(knownGame(g,u.team),u); // use known threats

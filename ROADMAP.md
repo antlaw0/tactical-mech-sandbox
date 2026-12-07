@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 7, 2026. Current version 0.30.1. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 7, 2026. Current version 0.30.2. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -60,7 +60,11 @@ First Contact prototypes fog of war with finite detection, hidden deployment, ob
 
 0.30.1 selects First Contact by default in the browser and labels full-visibility maps in setup.
 
+0.30.2 adds detected Overwatch warnings during cursor movement and shortens Sequential Tactical narration. Attack, hit and destruction effects use structured outcomes.
+
 ## Future, not committed to implementation
+
+- Melee weapons and close-quarters combat.
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
 - End-turn/scan keyboard shortcuts (suggested, not assigned), phase summary shortcut, additional accessibility refinements.

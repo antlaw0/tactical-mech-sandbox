@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=30';
+import * as E from './engine.js?v=302';
 import * as A from './audio.js?v=27';
-import {phaseSummary,activationSummary,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=30';
+import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=302';
 import * as G from './garage.js?v=29';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=30';
 import {partById} from './equipment.js?v=27';
@@ -11,11 +11,11 @@ const playerView=()=>E.knownGame(g,'friendly'); // render from squad knowledge
 const target=()=>playerView().units.find(u=>u.id===targetId&&E.alive(u));
 const contactAt=(x,y)=>E.lastKnown(g,'friendly').filter(contact=>contact.x===x&&contact.y===y).map(contact=>'Last known: '+contact.name+', round '+contact.round).join('. '); // historical marker
 let observations=[];
-function observe(message,sound){
- observations.push({message,sound}); // order captured as events resolve
+function observe(message,sound,detail){
+ observations.push({message,sound,...detail}); // order captured as events resolve
 } // observe
 function reportObservations(){
- for(const {message,sound} of observations)report(message,sound);
+ for(const {message,sound,attack} of observations)report(message,sound,{attack});
  return observations.map(event=>event.message);
 } // reportObservations
 const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]');
@@ -107,7 +107,7 @@ function fireAt(a,b,w){
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
  batching=true;
  const messages=g.fog?reportObservations():[result.message];
- if(!g.fog)report(result.message,result.sound);
+ if(!g.fog)report(result.message,w.definitionId??result.sound,{attack:{hit:result.hit,critical:result.critical,destroyed:result.destruction}});
  finish();render();batching=false;
  const feedback=messages.join(' ')+(g.done?' '+E.outcome(g):'');
  $('fireResult').textContent=feedback;announceAction(feedback);
@@ -228,7 +228,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.30.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.30.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -246,13 +246,16 @@ $('copyBattleReport').onclick=copyBattleReport;
 $('showBattleReport').onclick=()=>{
  const field=$('battleReportText');field.hidden=false;field.value=exportReport();field.focus();field.select();
 }; // manual copy
-function report(msg,sound=''){
+function report(msg,sound='',{attack}={}){
  if(!msg)return;
  battleReport?.log.push({round:g.round,message:msg}); // full chronological log
  const li=document.createElement('li');li.textContent=briefMessage(msg);$('log').prepend(li);
  $('announcement').textContent=msg;
  if(!batching)announceAction(msg);
- if(sound&&!phaseCollecting){A.play(sound,delay);if(['gun','laser','missile'].includes(sound)){A.play(msg.includes('Critical hit.')?'critical':msg.includes('. Miss.')?'miss':'hit',delay+(sound==='missile'?.65:.35));delay+=.85;}else delay+=.35;} // sound sequence
+ if(!phaseCollecting){
+  const cues=attack?attackSounds(sound,attack):sound?[sound]:[];
+  for(const cue of cues){A.play(cue,delay);delay+=attack&&cue===sound ? .55 : .35;} // ordered local actions
+ } // local effects
 } // report
 function options(el,items,selected){
  el.replaceChildren();
@@ -276,6 +279,13 @@ function describe(a,b){
 function cursorUnit(){
  return playerView().units.find(u=>E.alive(u)&&u.x===cursor.x&&u.y===cursor.y);
 } // cursorUnit
+function overwatchWarning(view,unit,destination){
+ if(!destination)return '';
+ return E.movementThreat(view,unit,destination.x,destination.y,destination.path).map(threat=>{
+  const trigger=E.coord(destination.x,destination.y);
+  return threat.enemy+' overwatch, '+threat.weapon+'. '+(threat.position===trigger?'Triggers here.':'First triggers at '+threat.position+'.'+(threat.destination?' This square is also covered.':''));
+ }).join(' '); // detected threats on the chosen path
+} // overwatchWarning
 function refreshCursor(announce=false){
  const u=cursorUnit(),a=active(),b=target(),type=E.terrainOf(g).get(E.key(cursor.x,cursor.y));
  const p=a&&!g.done?E.reachable(playerView(),a).find(p=>p.x===cursor.x&&p.y===cursor.y):null;
@@ -283,7 +293,10 @@ function refreshCursor(announce=false){
  const historical=contactAt(cursor.x,cursor.y);
  if(historical)parts.push(historical);
  if(a&&u!==a)parts.push(relative(a,cursor)+' of '+a.name);
- if(p)parts.push('reachable, movement cost '+p.cost);
+ if(p){
+  parts.push('reachable, movement cost '+p.cost);
+  const warning=overwatchWarning(playerView(),a,p);if(warning)parts.push(warning);
+ } // movement and reaction danger
  else if(!u&&!type&&a)parts.push('not reachable this turn');
  if(p&&b)parts.push(losText({...a,...cursor},b,{...playerView(),units:playerView().units.map(u=>u===a?{...a,...cursor}:u)}));
  const msg=parts.join('. ')+'.';
@@ -333,7 +346,8 @@ function render(){
   }; // fire handler
   buttons.append(btn);
  } // weapons
- const dest=a&&!g.done?E.reachable(playerView(),a):[];
+ const view=playerView();
+ const dest=a&&!g.done?E.reachable(view,a):[];
  const hypothetical=p=>({...playerView(),units:playerView().units.map(u=>u===a?{...a,...p}:u)}); // projected positions
  const clear= a&&b?dest.filter(p=>E.sight({...a,...p},b,hypothetical(p))):[];
  const firing=dest.filter(p=>E.weaponsFor(a).some(w=>E.canFire({...a,...p},b,w,hypothetical(p))));
@@ -375,7 +389,8 @@ function render(){
   if(historical&&!u)cell.classList.add('last-known');
   const short=E.coord(x,y)+', '+(u?(u.team==='friendly'?'friendly ':'enemy ')+u.name+(u.id===unitId?', active':u.id===targetId?', targeted':''):type?type+', '+E.coverType(x,y,g)+' cover':'open')+(historical?'. '+historical:'');
   const description=mode==='brief'?short:u?short+'. Armor '+u.hp+' of '+u.max+(u.team==='friendly'?'. Energy '+u.energy+' of '+u.maxEnergy:'')+'. Movement '+u.mp+'. Actions '+u.ap+'. '+tacticalText(u)+' '+(a&&u.team==='enemy'?describe(a,u):'')+(mode==='full'?'. '+intelligence(u):''):short+(p?', reachable, cost '+p.cost:!type?', not reachable':'');
-  cell.setAttribute('aria-label',description);
+  const warning=overwatchWarning(view,a,p);
+  cell.setAttribute('aria-label',description+(warning?' '+warning:''));
   cell.onfocus=()=>{cursor={x,y};refreshCursor(false);}; // keyboard focus
   cell.onclick=()=>activateSquare(x,y); // contextual activation
   cell.onkeydown=event=>{
@@ -526,11 +541,15 @@ $('end').onclick=async()=>{
  // Combat is already resolved. Audio playback never blocks command availability.
  if(g.done){if(keyboardLocked)leaveKeyboardMode();$('restart').focus();}
  else if(keyboardLocked)returnSquare();else $('unit').focus();
- if(mode==='instant'){announceAction(summary);return;} // immediate
- if(mode==='detailed'){announceAction(entries.join(' ')+' '+summary);return;} // debug
- const events=g.fog?observations.flatMap(({message,sound})=>sound?[{sound,duration:250},{text:message}]:[{text:message}]):mode==='cinematic'?cinematicEvents(actions,g.units):sequentialEvents(actions,g.units);
+ const events=g.fog?compactEvents(observations):mode==='cinematic'?cinematicEvents(actions,g.units):sequentialEvents(actions,g.units);
  const voice=$('assistantVoice').checked&&A.voiceAvailable();
- if(mode==='tactical'&&!voice){announceAction(events.filter(e=>e.text).map(e=>e.text).join(' ')+' '+summary);return;} // screen-reader fallback
+ if(!voice||mode==='instant'||mode==='detailed'){
+  let offset=0;
+  for(const event of events.filter(event=>event.sound)){A.play(event.sound,offset);offset+=event.duration/1000/Number($('phaseSpeed').value);} // cues with screen-reader fallback
+  const speech=mode==='instant'?[]:mode==='detailed'?entries:events.filter(event=>event.text).map(event=>event.text);
+  announceAction([...speech,summary].join(' '));
+  return;
+ } // screen-reader fallback
  if(!g.fog&&mode==='cinematic'&&voice){
   for(const event of actions.filter(e=>e.reaction&&e.result?.ok)){const actor=g.units.find(u=>u.id===event.actor),target=g.units.find(u=>u.id===event.target?.id);events.push({text:(actor?.name??'Friendly mech')+' overwatch. '+(event.result.critical?'Critical hit. ':event.result.hit?'Hit. ':'Miss. ')+(target?.name??'Target')+'. '+event.result.damage+' total Armor damage.'});} // reaction summary
   for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){

@@ -302,6 +302,7 @@ const owEvents=[];owGame.onAction=e=>owEvents.push(e);
 assert.equal(E.resolveAction(owGame,watcher,{type:'overwatch',weapon:owWeapon}).ok,true);
 assert.equal(watcher.ap,2);
 assert.equal(E.movementThreat(owGame,mover,1,0).length,1);
+assert.equal(E.movementThreat(owGame,mover,1,0)[0].destination,true);
 const owMove=E.resolveAction(owGame,mover,{type:'move',x:1,y:0});
 assert.equal(owMove.reactions.length,1);
 assert.equal(mover.hp,0);

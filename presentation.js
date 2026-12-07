@@ -23,21 +23,31 @@ export function activationSummary(actions,units){
  } // attacks
  return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+(g.criticals?g.criticals+' critical hits. ':'')+g.damage+' Armor damage.');
 } // activationSummary
+export function attackSounds(weapon,{hit,critical,destroyed}){
+ return [weapon,hit?'hit':null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues
+} // attackSounds
+
+export function compactEvents(observations){
+ const events=[];
+ let acting=null;
+ const verbs={aim:'Aims.',brace:'Braces.',evade:'Evades.',reload:'Reloads.',overwatch:'Sets overwatch.'}; // short action speech
+ for(const [index,event] of observations.entries()){
+  const {message,sound,actor,type,attack,effect,text}=event;
+  if(actor&&actor!==acting)events.push({text:actor+'.'}); // identify the acting mech once
+  if(actor||type==='attack')acting=actor;
+  const sounds=attack?attackSounds(sound,attack):sound?[sound]:[];
+  for(const cue of sounds)events.push({sound:cue,duration:cue==='explosion'?450:attack&&cue===sound?550:220}); // paced effects
+  const next=observations[index+1];
+  if(type==='move'&&next?.type==='move'&&next.actor===actor)continue; // speak only the final square of a continuous move
+  events.push({text:text??verbs[type]??(type==='utility'?'Uses '+(effect??'utility')+'.':message)});
+ } // observations
+ return events;
+} // compactEvents
+
 export function cinematicEvents(actions,units){
- const result=[];
- for(const event of actions){
-  if(!event.result?.ok)continue;
-  if(event.type==='move')result.push({sound:'move',duration:160});
-  if(event.type==='reload'||event.type==='aim'||event.type==='brace'||event.type==='evade'||event.type==='overwatch')continue;
-  if(event.type==='attack'){
-   const actor=units.find(u=>u.id===event.actor),weapon=actor?.equippedWeapons?.find(w=>w.id===event.weapon);
-   result.push({sound:weapon?.kind??'gun',duration:250});
-   result.push({sound:event.result.critical?'critical':event.result.hit||event.result.damage>0?'hit':'miss',duration:200});
-  } // attack
- } // actions
- // Cap the montage so large squads do not create an extended listening obligation.
- return result.length<=18?result:[...result.slice(0,9),...result.slice(-9)];
+ return sequentialEvents(actions,units).filter(event=>event.sound);
 } // cinematicEvents
+
 export function createPresenter({play,speak,cancelSpeech,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  let generation=0;
  function stop(){generation++;cancelSpeech();} // cancellation
@@ -55,60 +65,40 @@ export function createPresenter({play,speak,cancelSpeech,wait=ms=>new Promise(re
 } // createPresenter
 
 export function sequentialEvents(actions,units){
- const events=[],pending=[];
- const find=id=>units.find(u=>u.id===id);
- const name=id=>find(id)?.name??id;
- const coord=p=>String.fromCharCode(65+p.y)+(p.x+1);
- const say=(text,key)=>events.push({text,key});
- const sound=(sound,duration)=>events.push({sound,duration});
- const mobility=u=>u?.items?.find(i=>i.slots.includes('mobility'))?.definitionId??'mobility-standard';
- function attack(e){
-  const actor=find(e.actor),w=actor?.equippedWeapons?.find(w=>w.id===e.weapon),r=e.result;
-  if(e.reaction){sound('reaction',450);say(name(e.actor)+'. Overwatch engaged.');} // reaction alert
-  else say(name(e.actor)+' fires '+(w?.name?.split(' (')[0]??'weapon')+'.');
-  if(r.indirect)say('Indirect fire.');
-  sound(w?.definitionId??w?.kind??'gun',750);
-  if(r.critical){sound('critical',450);say('Critical hit.');} // critical cue
-  if(!r.hit){sound('miss',500);say('Miss.');} // missed intended target
-  if(w?.blastRadius&&r.impact){sound('explosion',650);} // explosive impact
-  const victims=e.after.filter(v=>{const b=e.before.find(x=>x.id===v.id);return b&&(b.hp>v.hp||(b.shield??0)>(v.shield??0));}); // actual damage only
-  for(const v of victims){
-   const b=e.before.find(x=>x.id===v.id),u=find(v.id),damage=b.hp-v.hp,absorbed=Math.max(0,(b.shield??0)-(v.shield??0));
-   const ratio=damage/(u?.max??Math.max(1,b.hp));
-   const severity=v.hp===0?'destroyed':ratio>=.5?'severe':ratio>=.25?'heavy':ratio>=.1?'moderate':damage?'minor':'shield';
-   sound('impact-'+severity,650);
-   say(name(v.id)+'. '+(damage?(severity==='destroyed'?'Destroyed. ':severity+' damage. ')+damage+' Armor lost. ':'')+(absorbed?absorbed+' absorbed by shield. ':'')+(v.hp>0&&v.hp<=(u?.max??b.hp)*.25?'Armor critical.':''));
-  } // victims
-  if(r.hit&&!victims.length)say('Hit. No Armor damage.');
- } // attack
- for(const e of actions){
-  if(!e.result?.ok)continue;
-  if(e.reaction){pending.push(e);continue;} // nested reaction precedes enclosing movement record
-  if(e.type==='move'){
-   const path=e.result.path??[],reactions=pending.filter(v=>v.target?.id===e.actor),played=new Set();
-   for(const v of pending.filter(v=>v.target?.id!==e.actor))attack(v);
-   pending.length=0;
-   say(name(e.actor)+' moving.');
-   for(const step of path){
-    sound(mobility(find(e.actor)),440);
-    for(const v of reactions.filter(v=>v.target.x===step.x&&v.target.y===step.y)){attack(v);played.add(v);} // interruption at actual trigger square
-   } // movement path
-   for(const v of reactions.filter(v=>!played.has(v)))attack(v);
-   const end=e.after.find(v=>v.id===e.actor);
-   if(end)say(name(e.actor)+(end.hp>0?' moves to ':' destroyed at ')+coord(end)+'.');
-   continue;
-  } // movement
-  for(const v of pending.splice(0))attack(v);
-  if(e.type==='attack')attack(e);
-  else if(['aim','brace','evade','reload','overwatch','utility'].includes(e.type)){
-   sound(e.type,450);
-   const w=find(e.actor)?.equippedWeapons?.find(w=>w.id===e.weapon);
-   if(e.type==='brace'||e.type==='evade'){say(e.result.message);continue;} // announce stance and its strength
-   say(name(e.actor)+(e.type==='aim'?' aims.':e.type==='reload'?' reloads '+(w?.name?.split(' (')[0]??'weapon')+'.':e.type==='overwatch'?' sets overwatch.': ' uses '+(e.result.effect??'utility')+'. '+(e.result.amount??0)+'.'));
-  } // tactical actions
- } // events
- for(const v of pending)attack(v);
- return events;
+ const observations=[],pending=[];
+ const find=id=>units.find(unit=>unit.id===id);
+ function add(event,step){
+  const actor=find(event.actor),name=actor?.name??event.actor,result=event.result;
+  if(event.type==='attack'){
+   const weapon=actor?.equippedWeapons?.find(item=>item.id===event.weapon);
+   const damaged=event.after.filter(unit=>event.before.some(before=>before.id===unit.id&&before.hp>unit.hp));
+   const damage=damaged.map(unit=>(find(unit.id)?.name??unit.id)+(unit.hp<=0?' destroyed.':' loses '+(event.before.find(before=>before.id===unit.id).hp-unit.hp)+' Armor.')).join(' ');
+   const attack={hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
+   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':'Fires. ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
+  }else if(event.type==='move'){
+   observations.push({actor:name,type:'move',sound:'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
+  }else{
+   observations.push({actor:name,type:event.type,effect:result.effect,sound:event.type,message:result.message});
+  } // action observation
+ } // add
+ for(const event of actions){
+  if(!event.result?.ok)continue;
+  if(event.reaction){pending.push(event);continue;} // engine observes reactions before the enclosing move
+  if(event.type==='move'){
+   for(const step of event.result.path??[]){
+    add(event,step);
+    for(let index=0;index<pending.length;){
+     const reaction=pending[index];
+     if(reaction.target?.id===event.actor&&reaction.target.x===step.x&&reaction.target.y===step.y)add(pending.splice(index,1)[0]);
+     else index++;
+    } // reactions on this step
+   } // movement steps
+  } // move
+  for(const reaction of pending.splice(0))add(reaction);
+  if(event.type!=='move')add(event);
+ } // successful actions
+ for(const reaction of pending)add(reaction);
+ return compactEvents(observations);
 } // sequentialEvents
 
 // Standalone modifier presses are not gameplay commands or presentation skips.
