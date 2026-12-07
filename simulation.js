@@ -69,11 +69,11 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
     if(!plan)break;
     if(plan.p.cost)execute({type:'move',x:plan.p.x,y:plan.p.y});
     if(!E.alive(u)||E.outcome(g))break;
-    if(plan.target&&!plan.target.square&&!E.alive(plan.target))continue;
+    if(plan.target&&!plan.target.square&&(!E.alive(plan.target)||!E.detected(g,team,plan.target)))continue;
     if(plan.reload)execute({type:'reload',weapon:plan.reload});
     else if(plan.weapon){
-     if(!E.attackPreview(u,plan.target,plan.weapon,g).available)continue;
-     if(tactics[team])for(let i=E.aimCount(g,u,plan);i>0;i--)execute({type:'aim'});
+     if(!E.attackPreview(u,plan.target,plan.weapon,E.knownGame(g,team)).available)continue;
+     if(tactics[team])for(let i=E.aimCount(E.knownGame(g,team),u,plan);i>0;i--)execute({type:'aim'});
      execute({type:'attack',target:plan.target,weapon:plan.weapon});
     }else break; // no shot
    } // actions

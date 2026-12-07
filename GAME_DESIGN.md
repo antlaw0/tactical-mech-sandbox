@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.29, December 6, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.30, December 7, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.
@@ -66,3 +66,8 @@ The AI can reload an empty weapon in advance if it can preserve its immediate fi
 ## Garage preset catalog
 
 Atlas and Viper have factory references and purpose-built testing configurations. Selecting a preset shows its starting equipment, ammunition, derived stats, and deployment validity. The explicit Load button applies a copy to the selected mech. A preset's source mech is shown when known and loadouts remain transferable between Atlas and Viper. Personal presets and current drafts can be exported for combat comparisons.
+
+
+## First Contact
+
+The First Contact scenario starts with enemy coordinates unknown. Both sides share squad contacts. Sensors detect within four Manhattan squares through cover. Direct observation reaches eight Manhattan squares and requires a clear terrain sight line. Weapons still apply their own range and firing-line rules. Known enemy positions stop updating on loss of contact and the last known square remains inspectable. F always selects player-controlled mechs. E and Ctrl+E use current contacts. Alt+E requires direct observation from the active mech. Movement undo is disabled in First Contact because scouting reveals information. The scout advances toward a waypoint while defenders and snipers can hold until their team acquires a contact.

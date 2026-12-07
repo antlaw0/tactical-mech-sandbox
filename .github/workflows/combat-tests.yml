@@ -11,7 +11,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --experimental-default-type=module engine.test.mjs
-      - run: node --experimental-default-type=module --test preset-matrix.test.mjs
+      - run: node --experimental-default-type=module --test preset-matrix.test.mjs fog.test.mjs
       - run: node --experimental-default-type=module --check main.js
       - run: node --experimental-default-type=module --check garage.js
       - run: node --experimental-default-type=module --check scenarios.js
@@ -23,3 +23,4 @@ jobs:
       - run: node --experimental-default-type=module simulate.mjs 20 mirror 1
       - run: node --experimental-default-type=module simulate.mjs 20 ambush 1
       - run: node --experimental-default-type=module simulate.mjs 20 siege 1
+      - run: node --experimental-default-type=module simulate.mjs 20 first-contact 1

@@ -27,6 +27,10 @@ export const scenarios=[
  map('long-march','Long March',18,12,[[8,2,'rock'],[8,3,'rock'],[8,8,'rock'],[8,9,'rock'],[11,5,'concrete barrier'],[11,6,'concrete barrier']],[atlas(1,5),viper(1,7),reaper(16,4),titan(16,6),wraith(16,8)],'Large battlefield tests endurance, mobility, ammunition supply and long-range engagements.'),
  map('support-bay','Support Bay',10,10,[[4,3,'concrete barrier'],[4,4,'concrete barrier'],[5,6,'rock'],[6,6,'rock']],[atlas(2,7),viper(3,7),reaper(6,2),titan(7,2),wraith(8,2)],'Adjacent friendly deployment and sheltered routes for repair, shielding and support tactics.'),
  map('island-bridge','Island Bridge',13,11,Array.from({length:11},(_,y)=>y===5?null:[6,y,'concrete barrier']).filter(Boolean),[atlas(2,5),viper(2,7),reaper(10,4),titan(10,6),wraith(11,2)],'Single central crossing separates teams; tests defensive positions, guided path limits and congestion.')
+ ,{
+  ...map('first-contact','First Contact',16,12,[[7,3,'concrete barrier'],[7,4,'concrete barrier'],[7,5,'concrete barrier'],[7,6,'concrete barrier'],[7,7,'concrete barrier'],[9,8,'rock'],[9,9,'rock']],[atlas(1,5),viper(1,7),reaper(11,5),titan(13,7),wraith(14,4)],'Fog of war. Find the advancing scout and the defending force.'),
+  fog:{sensorRange:4,sightRange:8,waypoint:{x:4,y:8}} // test encounter detection and scout waypoint
+ } // first contact
 ]; // scenarios
 export function scenarioById(id){
  const s=scenarios.find(v=>v.id===id);

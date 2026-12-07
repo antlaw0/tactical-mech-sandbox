@@ -78,3 +78,5 @@ body.in-mission #audioSettings{display:block}
 
 body.in-mission #board{width:min(100vw,calc(56dvh * var(--map-ratio,1)),680px)}
 @media(orientation:portrait) and (max-width:600px){body.in-mission #board{width:min(100vw,calc(65dvh * var(--map-ratio,1)))}}
+
+[data-square].last-known { outline: 2px dashed currentColor; outline-offset: -3px; }

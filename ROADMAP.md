@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 6, 2026. Current version 0.29. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 7, 2026. Current version 0.30. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -53,6 +53,10 @@ Compared two reload policies over 1,200 seeded battles each using the same 12 bu
 
 The garage previews named presets and built-in reference builds before loading them. The matrix runner can combine different builds per combatant on both sides, using the same seeds across matchups. Garage exports supply personal drafts and named presets. Existing combat and balance rules are unchanged.
 The default matrix completed 480 battles across 24 matchups. Forty hit the 30-round cap: Shield Bulwark plus Field Support versus map defaults accounted for 19 on Scrap Yard and 20 on Fortified Positions. Plasma Burst plus Close-Range Brawler versus map defaults accounted for one on Fortified Positions.
+
+## 0.30 First Contact
+
+First Contact prototypes fog of war with finite detection, hidden deployment, observed actions, last known positions and squad-aware AI. Regression tests cover startup, detection through terrain, direct observation, hidden actions in diagnostics and reveal/fire/retreat ordering. Twenty seeded default matches finished with no timeouts, with 3 friendly wins and 17 enemy wins. Live screen-reader and audio playtesting is pending. Masking, targeted jamming and active camouflage are subsequent milestones.
 
 ## Future, not committed to implementation
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.

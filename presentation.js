@@ -1,5 +1,5 @@
 // Presentation is separate from combat resolution and never changes game state.
-export function phaseSummary(before,after,outcome,round){
+export function phaseSummary(before,after,outcome,round,{fog=false}={}){
  const lines=[];
  for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){
   const now=after.find(u=>u.id===old.id);
@@ -9,7 +9,7 @@ export function phaseSummary(before,after,outcome,round){
  } // friendly changes
  const kills=before.filter(u=>u.team==='enemy'&&u.hp>0&&after.find(v=>v.id===u.id)?.hp<=0);
  if(kills.length)lines.push(kills.map(u=>u.name).join(', ')+' eliminated.');
- if(!lines.length)lines.push('No friendly Armor lost or enemy units destroyed.');
+ if(!lines.length)lines.push(fog?'No friendly Armor changed.':'No friendly Armor lost or enemy units destroyed.');
  return 'Enemy phase complete. '+lines.join(' ')+' '+(outcome||'Round '+round+'. Awaiting command.');
 } // phaseSummary
 export function activationSummary(actions,units){
