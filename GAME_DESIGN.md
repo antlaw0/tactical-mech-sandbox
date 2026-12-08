@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.31, December 8, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.31.1, December 8, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.
@@ -75,3 +75,5 @@ The First Contact scenario starts with enemy coordinates unknown. Both sides sha
 Reachable square warnings name the detected Overwatch mech and weapon, and distinguish a trigger on that square from the first trigger earlier on the chosen route.
 
 First Contact uses squad-shared radar and identification. Radar-only contacts start anonymous. Direct observation identifies and exposes Armor. Active scan or Advanced radar reveals resistances and previews. Analysis persists for that contact during the mission. Masking blocks passive radar. A jam disables only the affected sensor until its side finishes its next turn.
+
+Manually fired blast weapons require confirmation when a possible impact can damage a friendly mech. The dialog identifies each endangered mech and flags possible destruction. Canceling spends no resources. Automatic Overwatch and AI resolution continue under existing rules.

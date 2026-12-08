@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.31, December 8, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=31 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.31.1, December 8, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=311 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -63,3 +63,5 @@ Combat sound cues use structured attack outcomes. The fog observation feed carri
 Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.
 
 Contact history stores the highest intelligence tier acquired and the last observed position. Knowledge filters govern targeting and public UI text, while the engine and diagnostic export retain full combat state. Manual battles and headless simulation expire radar jams at the same team-phase boundary.
+
+The shared manual-fire handler previews friendly blast risk using the player knowledge view. It uses the engine blast and scatter geometry before resolving the action, then waits for the accessible confirmation dialog only when a friendly could take damage.

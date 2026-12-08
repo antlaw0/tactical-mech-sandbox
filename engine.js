@@ -327,6 +327,23 @@ export function attackPreview(a,b,w,g){
  const criticalDamage=criticalChance?damageAgainst(w,b,w.criticalMultiplier):damage;
  return {available:reasons.length===0,reasons,cost,chance,baseChance,coverMiss,criticalChance,criticalDamage,passiveEvasion,activeEvasion,damage,resistance:effectiveResistance(w,b),covered,low:line.low,range,rangePenalty,energyCost,ammoCost,loaded,blast,guidedRoute,indirect:!!w.indirect}; // preview
 } // attackPreview
+export function friendlyFireRisk(a,b,w,g,preview=attackPreview(a,b,w,g)){
+ if(!w.blastRadius||!preview.available)return [];
+ const risks=new Map();
+ function add(affected,onTarget){
+  for(const {unit,damage} of affected){
+   if(unit.team!==a.team)continue;
+   const risk=risks.get(unit.id)??{unit,onTarget:false,onMiss:false,maxDamage:0}; // exposure across possible impacts
+   if(onTarget)risk.onTarget=true;else risk.onMiss=true;
+   risk.maxDamage=Math.max(risk.maxDamage,damage);
+   risks.set(unit.id,risk);
+  } // friendly victims
+ } // add impact
+ add(preview.blast,true);
+ if(preview.coverMiss>0)for(const impact of preview.low)add(blastPreview(a,impact,w,g),false);
+ if(preview.baseChance<1)for(const impact of scatterOptions(a,b,w,g))add(blastPreview(a,impact,w,g),false);
+ return [...risks.values()].sort((left,right)=>Number(right.maxDamage>=right.unit.hp)-Number(left.maxDamage>=left.unit.hp)); // lethal risks first
+} // friendlyFireRisk
 export function evasionText(preview){
  const parts=[];
  if(preview.passiveEvasion)parts.push(Math.round(preview.passiveEvasion*100)+' passive');

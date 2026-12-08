@@ -519,3 +519,23 @@ assert.equal(E.choosePlan(reloadGame,reloadGunner).weapon.id,arcLaser.id);
 reloadTarget.x=4;reloadGunner.energy=45;
 assert.equal(E.choosePlan(reloadGame,reloadGunner).weapon.id,arcLaser.id);
 console.log('AI proactive reload, backup shot, and range tests passed.');
+
+// A shot at H2 can destroy an riskAlly at H1, as in the First Contact playtest.
+const artilleryOrigin={...arcShooter,x:4,y:6,ap:arcArtillery.apCost,magazines:{[arcArtillery.id]:1}}; // E-column approach
+const artilleryTarget={...arcTarget,x:1,y:7}; // H2
+const riskAlly=E.createUnit({id:'riskAlly',name:'Viper',team:artilleryOrigin.team,x:0,y:7,hp:4}); // H1
+const riskGame={...arcGame,height:12,width:16,terrain:new Map(),units:[artilleryOrigin,artilleryTarget,riskAlly]}; // unobstructed fixture
+const risks=E.friendlyFireRisk(artilleryOrigin,artilleryTarget,arcArtillery,riskGame);
+assert.ok(risks.some(risk=>risk.unit===riskAlly&&risk.onTarget&&risk.maxDamage>=riskAlly.hp));
+assert.equal(riskAlly.hp,4); // warning preview has no combat side effects
+riskAlly.x=1;riskAlly.y=10;
+const scatter=E.friendlyFireRisk(artilleryOrigin,artilleryTarget,arcArtillery,riskGame);
+assert.ok(scatter.some(risk=>risk.unit===riskAlly&&!risk.onTarget&&risk.onMiss));
+riskAlly.y=11;
+assert.deepEqual(E.friendlyFireRisk(artilleryOrigin,artilleryTarget,arcArtillery,riskGame),[]);
+const coverWeapon={...arcLaser,blastRadius:1,blastFalloff:.5}; // direct-fire blast for cover impact
+const coverShooter={...artilleryOrigin,x:0,y:0,equippedWeapons:[coverWeapon]}; // direct lane through low cover
+const coverEnemy={...artilleryTarget,x:4,y:0}; // intended impact beyond the ally
+const coverAlly={...riskAlly,x:1,y:1}; // adjacent to the intervening barricade
+const coverRiskGame={...riskGame,terrain:new Map([['1,0','scrap barricade']]),units:[coverShooter,coverEnemy,coverAlly]}; // blocked shot can explode early
+assert.ok(E.friendlyFireRisk(coverShooter,coverEnemy,coverWeapon,coverRiskGame).some(risk=>risk.unit===coverAlly&&risk.onMiss&&!risk.onTarget));

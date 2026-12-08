@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.1.
 
 [Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=31)
 
@@ -219,3 +219,5 @@ Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enem
 First Contact has three information levels. Passive radar shows a numbered contact and its square. Direct sight identifies the mech and shows Armor. An Advanced radar module or a targeted active scan unlocks resistances and attack forecasts. Open Utilities with Q or open the selected enemy's actions to scan. Scanning costs 2 AP and 12 Energy with an eight-square range and requires a squad contact.
 
 Signature masking blocks passive radar, including advanced radar. A detected enemy within six squares can be jammed for 2 AP and 12 Energy with a Targeted jammer. The target keeps direct sight and squad-shared contacts. Radar returns after its side's next turn. The garage offers all three shoulder modules. Default First Contact enemies include a masked Reaper and a Wraith with a jammer.
+
+Version 0.31.1 asks for confirmation before a manually fired explosive shot when its intended impact, scatter, or a cover impact could hurt a friendly mech. Cancel shot is focused first.
