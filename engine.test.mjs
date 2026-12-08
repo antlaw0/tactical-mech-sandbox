@@ -238,8 +238,8 @@ assert.equal(E.inBounds(duel,8,0),false);
 assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
 console.log('Scenario architecture tests passed.');
 
-assert.equal(P.catalog.length,64);
-assert.equal(new Set(P.catalog.map(p=>p.id)).size,64);
+assert.equal(P.catalog.length,67);
+assert.equal(new Set(P.catalog.map(p=>p.id)).size,67);
 for(const p of P.catalog){
  assert.ok(p.mounts.length>0);
  assert.ok(p.armor>=0&&p.weight>=0);

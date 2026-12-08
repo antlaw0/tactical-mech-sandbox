@@ -93,7 +93,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
  } // phase
  let rounds=0;
  while(rounds<maxRounds&&!E.outcome(g)){
-  rounds++;g.round=rounds;phase('friendly',rounds>1);if(!E.outcome(g))phase('enemy',true);
+  rounds++;g.round=rounds;phase('friendly',rounds>1);E.endRadarJam(g,'friendly');if(!E.outcome(g))phase('enemy',true);E.endRadarJam(g,'enemy');
  } // battle
  const totalLost=g.units.reduce((sum,u)=>sum+u.max-u.hp,0);
  if(totalLost+stats.repairs!==stats.damage.friendly+stats.damage.enemy+stats.friendlyFire)throw Error('Damage accounting mismatch at seed '+seed);

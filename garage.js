@@ -1,5 +1,5 @@
-import * as E from './engine.js?v=28';
-import * as P from './equipment.js?v=27';
+import * as E from './engine.js?v=31';
+import * as P from './equipment.js?v=31';
 import {loadoutPresets} from './loadout-presets.js?v=29';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
@@ -58,6 +58,7 @@ function partText(p){
   if(p.penetration)details.push('ignores '+Math.round(p.penetration*100)+' percent of damage resistance');
  } // weapon
  if(p.ability?.effect==='shield'){details.push('Toggle AP '+p.ability.ap,'Energy to activate '+p.ability.energy,'Energy upkeep per round '+p.ability.upkeep,...Object.entries(p.ability.resistances).map(([type,n])=>type+' active resistance +'+Math.round(n*100)+' percent'));} // shield stats
+ else if(p.ability?.effect==='jam')details.push('Range '+p.ability.range,'AP cost '+p.ability.ap,'Energy cost '+p.ability.energy);
  else if(p.ability)details.push('Effect '+p.ability.effect,'Amount '+p.ability.amount,'AP cost '+p.ability.ap,'Energy cost '+p.ability.energy,'Range '+p.ability.range,'Uses per mission '+p.ability.uses);
  return details;
 } // partText
@@ -85,7 +86,7 @@ function lines(id,values){
  for(const value of values){const line=document.createElement('div');line.textContent=value;holder.append(line);} // individual accessible lines
 } // lines
 function summary(d){
- return ['Armor '+d.armor,'AP '+d.maxAP,'MP '+d.maxMP,'RP '+d.maxRP,'Energy '+d.energy,'Energy regeneration '+d.regen,'Loaded weight '+d.weight,'Weight capacity '+d.capacity,'Capacity used '+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity'),'Ammo weight '+d.ammoWeight,'Movement penalty '+d.weightPenalty,'Reserve storage '+d.usedStorage+' of '+d.storage,'Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points','Passive evasion '+Math.round(d.evasion*100)+' percentage points','Stability: Brace reduces damage '+Math.round(d.stability*100)+' percent','Agility: Evade adds up to '+Math.round(E.stanceBonus(d,'evade')*100)+' percentage points',...(Object.entries(d.resistances).length?Object.entries(d.resistances).map(([type,n])=>type+(n<0?' vulnerability ':' resistance ')+Math.round(Math.abs(n)*100)+' percent'):['Resistances: none']),...d.abilities.map(a=>a.name+': '+(a.effect==='shield'?'Energy upkeep '+a.upkeep+' per round':a.uses+' uses per mission')),d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')]; // individual stats
+ return ['Armor '+d.armor,'AP '+d.maxAP,'MP '+d.maxMP,'RP '+d.maxRP,'Energy '+d.energy,'Energy regeneration '+d.regen,'Loaded weight '+d.weight,'Weight capacity '+d.capacity,'Capacity used '+(Number.isFinite(d.weightRatio)?Math.round(d.weightRatio*100)+' percent':'no capacity'),'Ammo weight '+d.ammoWeight,'Movement penalty '+d.weightPenalty,'Reserve storage '+d.usedStorage+' of '+d.storage,'Accuracy modifier '+Math.round(d.accuracy*100)+' percentage points','Passive evasion '+Math.round(d.evasion*100)+' percentage points','Stability: Brace reduces damage '+Math.round(d.stability*100)+' percent','Agility: Evade adds up to '+Math.round(E.stanceBonus(d,'evade')*100)+' percentage points',...(Object.entries(d.resistances).length?Object.entries(d.resistances).map(([type,n])=>type+(n<0?' vulnerability ':' resistance ')+Math.round(Math.abs(n)*100)+' percent'):['Resistances: none']),...d.abilities.map(a=>a.name+': '+(a.effect==='shield'?'Energy upkeep '+a.upkeep+' per round':a.effect==='jam'?'Targeted radar disruption':a.uses+' uses per mission')),d.valid?'Ready to deploy.':'Cannot deploy: '+d.errors.join('; ')]; // individual stats
 } // summary
 function option(select,value,label){
  const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);

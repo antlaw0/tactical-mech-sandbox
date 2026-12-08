@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.30.3.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=30)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=31)
 
 ## Canonical project documentation
 
@@ -213,3 +213,9 @@ Start a playtest on First Contact, the default map. Other maps use full visibili
 In 0.30.2, reachable square announcements identify detected Overwatch coverage and earlier reaction triggers on the movement route. Sequential Tactical uses short action speech, with weapon, hit and destruction cues.
 
 Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.
+
+## 0.31 Radar, masking and jamming
+
+First Contact has three information levels. Passive radar shows a numbered contact and its square. Direct sight identifies the mech and shows Armor. An Advanced radar module or a targeted active scan unlocks resistances and attack forecasts. Open Utilities with Q or open the selected enemy's actions to scan. Scanning costs 2 AP and 12 Energy with an eight-square range and requires a squad contact.
+
+Signature masking blocks passive radar, including advanced radar. A detected enemy within six squares can be jammed for 2 AP and 12 Energy with a Targeted jammer. The target keeps direct sight and squad-shared contacts. Radar returns after its side's next turn. The garage offers all three shoulder modules. Default First Contact enemies include a masked Reaper and a Wraith with a jammer.

@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 7, 2026. Current version 0.30.3. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 8, 2026. Current version 0.31. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -61,6 +61,10 @@ First Contact prototypes fog of war with finite detection, hidden deployment, ob
 0.30.1 selects First Contact by default in the browser and labels full-visibility maps in setup.
 
 0.30.2 adds detected Overwatch warnings during cursor movement and shortens Sequential Tactical narration. Attack, hit and destruction effects use structured outcomes.
+
+## 0.31 Electronic warfare and contact intelligence
+
+First Contact gains passive masking, targeted jamming, advanced radar and targeted scanning. Tests cover shared radar, contact loss and reacquisition, jam expiry, masking versus direct observation, and scan costs. All 20 default seeded headless matches finished, with 20 enemy wins. Treat that as a difficulty baseline for this encounter. Active camouflage, scannable object properties, and further balance work remain open.
 
 ## Future, not committed to implementation
 

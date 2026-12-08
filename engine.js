@@ -1,5 +1,5 @@
-import {scenarioById,validateScenario} from './scenarios.js?v=30';
-import {deriveBuild,presetBuild,presets,movementFor} from './equipment.js?v=27';
+import {scenarioById,validateScenario} from './scenarios.js?v=31';
+import {deriveBuild,presetBuild,presets,movementFor,makeInstance} from './equipment.js?v=31';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
  {id:'laser',type:'energy',apCost:1,accuracy:.9,name:'Laser', min:1,max:6,damage:16,kind:'laser'}, // weapon
@@ -61,7 +61,10 @@ export function newGame(seed=Date.now(),loadouts={},scenario='scrap-yard'){
  const units=config.units.map(spec=>{
   const loadout=loadouts[spec.id]??(spec.build==='atlas'||spec.build==='viper'?loadouts[spec.build]:undefined)??defaultLoadout(spec.build);
   const {build,...unitSpec}=spec;
-  return buildUnit(unitSpec,loadout.items.map(item=>({...item,slots:[...item.slots]})),loadout);
+  const items=loadout.items.map(item=>({...item,slots:[...item.slots]}));
+  const module=spec.team==='enemy'&&config.enemyModules?.[build];
+  if(module&&!loadouts[spec.id]&&!items.some(item=>item.definitionId===module[0])&&!items.some(item=>item.slots.includes(module[1])))items.push(makeInstance(module[0],[module[1]],spec.id+'-scenario-module'));
+  return buildUnit(unitSpec,items,loadout);
  }); // units
  const game={round:1,done:false,seed,random:seededRandom(seed),scenario:config.id,scenarioName:config.name,width:config.width,height:config.height,terrain:mapTerrain,walls:new Set(mapTerrain.keys()),units}; // game
  if(config.fog){
@@ -103,7 +106,7 @@ export function sightDetails(a,b,g,{blast=false}={}){
   const u=!blast&&g?.units.find(u=>alive(u)&&u.x===x&&u.y===y);
   if(classification==='full')blockers.push({x,y,type}); // full cover
   else if(classification==='low')low.push({x,y,type}); // low cover
-  else if(u)blockers.push({x,y,type:u.team+' mech '+u.name}); // mech
+  else if(u)blockers.push({x,y,type:u.team+' mech '+(g.displayName?.(u)??u.name)}); // mech
  } // inspect
  let x=a.x,y=a.y;const dx=b.x-x,dy=b.y-y,nx=Math.abs(dx),ny=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
  let ix=0,iy=0;
@@ -137,16 +140,48 @@ export function knownGame(g,team){
 export function lastKnown(g,team){
  return [...(g.fog?.history[team].values()??[])].filter(contact=>!g.fog.contacts[team].has(contact.id)); // lost contacts
 } // lastKnown
+const activeScan={id:'active-scan',name:'Active scan',effect:'scan',target:'enemy',range:8,ap:2,energy:12}; // standard analysis
+export const radarJammed=unit=>!!unit?.radarJammed;
+export function intelligenceLevel(g,team,unit){
+ if(!g.fog?.electronicWarfare||unit.team===team)return 3;
+ return g.fog.contacts[team].get(unit.id)?.level??0;
+} // intelligenceLevel
+export function contactName(g,team,unit){
+ return !g.fog?.electronicWarfare||unit.team===team?unit.name:g.fog.history[team].get(unit.id)?.name??'Unidentified contact'; // avoid exposing actual names
+} // contactName
+function hasPart(unit,id){
+ return unit.items?.some(item=>item.definitionId===id);
+} // hasPart
+function sensorLevel(g,observer,target){
+ const advanced=hasPart(observer,'advanced-radar');
+ if(!radarJammed(observer)&&!hasPart(target,'signal-mask')&&distance(observer,target)<=g.fog.sensorRange+(advanced?2:0))return advanced?3:1;
+ return 0;
+} // sensorLevel
+export function endRadarJam(g,team){
+ if(!g.fog?.electronicWarfare)return;
+ for(const unit of g.units.filter(unit=>unit.team===team&&radarJammed(unit))){
+  unit.radarJammed=false;
+  if(team==='friendly'&&alive(unit))g.onIntel?.(unit.name+' radar restored.','select');
+ } // expire after the affected squad acts
+ updateContacts(g);
+} // endRadarJam
 function updateContacts(g){
  if(!g.fog)return;
  for(const team of ['friendly','enemy']){
   const previous=g.fog.contacts[team],current=new Map(),history=g.fog.history[team];
   const observers=g.units.filter(unit=>unit.team===team&&alive(unit));
   for(const unit of g.units.filter(unit=>unit.team!==team&&alive(unit))){
-   if(!observers.some(observer=>distance(observer,unit)<=g.fog.sensorRange||directContact(g,observer,unit)))continue;
-   const contact={id:unit.id,name:unit.name,x:unit.x,y:unit.y,round:g.round}; // observed position
+   const detection=Math.max(0,...observers.map(observer=>Math.max(sensorLevel(g,observer,unit),directContact(g,observer,unit)?2:0)));
+   if(!detection)continue;
+   const prior=history.get(unit.id);
+   const level=g.fog.electronicWarfare?Math.max(detection,prior?.level??0):3;
+   g.fog.contactNumbers??={friendly:new Map(),enemy:new Map()}; // independent labels per squad
+   const numbers=g.fog.contactNumbers[team];
+   if(!numbers.has(unit.id))numbers.set(unit.id,numbers.size+1);
+   const name=level>=2?unit.name:'Radar contact '+numbers.get(unit.id);
+   const contact={id:unit.id,name,x:unit.x,y:unit.y,round:g.round,level}; // observed position
    current.set(unit.id,contact);history.set(unit.id,contact);
-   if(team==='friendly'&&!previous.has(unit.id))g.onIntel?.('Contact '+(g.fog.seen?.has(unit.id)?'regained: ':'gained: ')+unit.name+' at '+coord(unit.x,unit.y)+'.','select');
+   if(team==='friendly'&&!previous.has(unit.id))g.onIntel?.('Contact '+(g.fog.seen?.has(unit.id)?'regained: ':'gained: ')+contact.name+' at '+coord(unit.x,unit.y)+'.','select');
   } // detect opponents
   for(const [id,contact] of previous){
    if(current.has(id))continue;
@@ -171,18 +206,24 @@ function presentFogAction(g,actor,action,result){
  if(!g.fog||!result.ok||action.type==='move')return;
  const visible=detected(g,'friendly',actor);
  if(action.type!=='attack'){
-  if(visible&&actor.team==='enemy')g.onIntel?.(result.message,result.sound,{actor:actor.name,type:action.type,effect:result.effect});
+  if(visible&&actor.team==='enemy'){
+   const name=contactName(g,'friendly',actor);
+   const message=intelligenceLevel(g,'friendly',actor)>=2&&action.type!=='utility'?result.message:name+' '+({aim:'aims',brace:'braces',evade:'evades',reload:'reloads',overwatch:'sets overwatch',utility:result.effect==='jam'?'jams radar':'uses a utility'}[action.type]??'acts')+'.';
+   g.onIntel?.(message,result.sound,{actor:name,type:action.type,effect:result.effect});
+  } // observable enemy action
   return;
  } // non-attack actions
  const primary=action.target;
  const hits=result.affected.length?result.affected:!primary.square&&result.damage?[{unit:primary,damage:result.damage}]:[]; // damage attribution
  const visibleHits=hits.filter(entry=>detected(g,'friendly',entry.unit));
  if(!visible&&!visibleHits.length)return;
- const subject=visible?actor.name+' fires '+action.weapon.name+(detected(g,'friendly',primary)&&!primary.square?' at '+primary.name:'')+'.':'Fire from an unidentified attacker.';
- const details=visibleHits.map(({unit,damage})=>unit.name+' takes '+damage+' damage.'+(alive(unit)?'':' Destroyed.')).join(' ');
+ const shooter=visible?contactName(g,'friendly',actor):null;
+ const identified=visible&&intelligenceLevel(g,'friendly',actor)>=2;
+ const subject=visible?shooter+' fires'+(identified?' '+action.weapon.name:'')+(detected(g,'friendly',primary)&&!primary.square?' at '+contactName(g,'friendly',primary):'')+'.':'Fire from an unidentified attacker.';
+ const details=visibleHits.map(({unit,damage})=>contactName(g,'friendly',unit)+' takes '+damage+' damage.'+(alive(unit)?'':' Destroyed.')).join(' ');
  const attack={hit:visible?result.hit:visibleHits.length>0,critical:visible&&result.critical,destroyed:visibleHits.some(({unit})=>!alive(unit))}; // observable attack outcome
- g.onIntel?.((action.reaction?'Overwatch. ':'')+subject+' '+(result.critical&&visible?'Critical hit. ':'')+(details||'No confirmed damage.'),visible?(action.weapon.definitionId??result.sound):'',{
-  actor:visible?actor.name:null,type:'attack',reaction:action.reaction,attack,
+ g.onIntel?.((action.reaction?'Overwatch. ':'')+subject+' '+(result.critical&&visible?'Critical hit. ':'')+(details||'No confirmed damage.'),visible?(identified?action.weapon.definitionId??result.sound:'gun'):'',{
+  actor:shooter,type:'attack',reaction:action.reaction,attack,
   text:(action.reaction?'Overwatch. ':'')+(visible?'Fires. ':'Unidentified fire. ')+(attack.critical?'Critical. ':'')+(details|| (attack.hit?'Hit.':'Miss.'))
  }); // player-facing observation
 } // presentFogAction
@@ -343,7 +384,7 @@ export function movementThreat(g,u,x,y,path=reachable(g,u).find(v=>v.x===x&&v.y=
    const target={...u,...step,braced:false,evading:false,aim:0},sim={...g,units:g.units.map(v=>v===u?target:v)};
    const reaction=reactionPreview(sim,enemy,target);
    if(!reaction)continue;
-   first??={enemy:enemy.name,weapon:reaction.weapon.name,position:coord(step.x,step.y),chance:reaction.preview.chance,damage:reaction.preview.damage,destination:false}; // first trigger
+   first??={enemy:g.displayName?.(enemy)??enemy.name,weapon:g.displayWeapon?.(enemy, reaction.weapon)??reaction.weapon.name,position:coord(step.x,step.y),chance:reaction.preview.chance,damage:reaction.preview.damage,destination:false}; // first trigger
    if(step.x===x&&step.y===y)first.destination=true;
   } // path
   if(first)threats.push(first);
@@ -351,11 +392,23 @@ export function movementThreat(g,u,x,y,path=reachable(g,u).find(v=>v.x===x&&v.y=
  return threats;
 } // movementThreat
 export const abilitiesFor=u=>u?.abilities??[];
+export function missionAbilities(g,unit){
+ const available=abilitiesFor(unit);
+ return g?.fog?.electronicWarfare?[...available,activeScan]:available.filter(ability=>ability.effect!=='jam');
+} // missionAbilities
 export function utilityPreview(g,u,target,ability){
- const a=abilitiesFor(u).find(v=>v.id===ability?.id),reasons=[];
+ const a=missionAbilities(g,u).find(v=>v.id===ability?.id),reasons=[];
  if(!u||!alive(u)||g?.done||!a||!target||!alive(target)||!g?.units.includes(target)||!g.units.includes(u))return {available:false,reasons:['Utility or target unavailable'],amount:0}; // invalid
  if(a.target==='self'&&target!==u||a.target==='ally'&&target.team!==u.team)reasons.push('Invalid utility target');
  if(distance(u,target)>a.range)reasons.push('Target out of range');
+ if(a.target==='enemy'){
+  if(target.team===u.team||!detected(g,u.team,target))reasons.push('Requires a detected hostile contact');
+  if(a.effect==='scan'&&intelligenceLevel(g,u.team,target)>=3)reasons.push('Resistance profile already known');
+  if(a.effect==='jam'&&radarJammed(target))reasons.push('Target radar already jammed');
+  if(u.ap<a.ap)reasons.push('Requires '+a.ap+' AP');
+  if(u.energy<a.energy)reasons.push('Requires '+a.energy+' Energy');
+  return {available:!reasons.length,reasons,amount:0,cost:a.ap,energy:a.energy}; // electronic warfare
+ } // hostile utility
  if(a.effect==='shield'){
   const off=u.activeShield===a.id,cost=off?0:a.ap,energy=off?0:a.energy;
   if(u.ap<cost)reasons.push('Requires '+cost+' AP');
@@ -376,23 +429,35 @@ function applyDamage(u,n){
 export function utilityChoice(g,u){
  if(!alive(u)||outcome(g))return null;
  let best=null;
- for(const a of abilitiesFor(u))for(const target of g.units){
+ for(const a of missionAbilities(g,u).filter(ability=>ability.effect!=='scan'))for(const target of g.units){
   const p=utilityPreview(g,u,target,a);
   if(!p.available||a.effect==='shield')continue;
-  const score=a.effect==='repair'?p.amount:p.amount*.35;
+  const score=a.effect==='jam'?10:a.effect==='repair'?p.amount:p.amount*.35;
   if(score>=10&&(!best||score>best.score))best={type:'utility',ability:a,target,score}; // candidate
  } // choices
  return best;
 } // utilityChoice
 function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='utility'){
-  const ability=abilitiesFor(a).find(v=>v.id===action.ability?.id),target=action.target,p=utilityPreview(g,a,target,ability);
+  const ability=missionAbilities(g,a).find(v=>v.id===action.ability?.id),target=action.target,p=utilityPreview(g,a,target,ability);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
   g.movementHistory=[];a.ap-=p.cost;a.energy-=p.energy;
   if(ability.effect==='shield'){
    a.activeShield=p.off?null:ability.id;
    return {ok:true,type:'utility',effect:'shield',sound:'select',message:a.name+' '+(p.off?'deactivates ':'activates ')+ability.name+'. '+a.energy+' Energy remaining.'}; // toggle result
   } // shield
+  if(ability.target==='enemy'){
+   const name=contactName(g,a.team,target);
+   if(ability.effect==='jam'){
+    target.radarJammed=true;
+    if(target.team==='friendly')g.onIntel?.(target.name+' radar jammed. Direct sight and shared contacts remain available.','select');
+   }else{
+    g.fog.history[a.team].get(target.id).level=3;
+   } // targeted analysis
+   updateContacts(g);
+   const message=ability.effect==='jam'?a.name+' jams '+name+'.':'Scan complete. '+target.name+'. '+resistanceText(target)+'.';
+   return {ok:true,type:'utility',effect:ability.effect,sound:'select',message}; // electronic warfare result
+  } // hostile utility resolution
   a.utilityUses[ability.id]--;
   if(ability.effect==='repair')target.hp+=p.amount;
   else if(ability.effect==='recharge')target.energy+=p.amount;
@@ -439,7 +504,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
    if(g.fog){
     const wasVisible=detected(g,'friendly',a);
     updateContacts(g);
-    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(a.name+' moves to '+coord(a.x,a.y)+'.','move',{actor:a.name,type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
+    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(contactName(g,'friendly',a)+' moves to '+coord(a.x,a.y)+'.','move',{actor:contactName(g,'friendly',a),type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
    } // observe each movement step before reactions
    for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
     if(!alive(a)||outcome(g))break;
@@ -503,14 +568,14 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
 // Optional observer for manual battle diagnostics; no RNG changes.
 export function resolveAction(g,a,action,random=g?.random??Math.random){
  const observing=typeof g?.onAction==='function';
- const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
+ const before=observing?g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,radarJammed:radarJammed(u),activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})):null; // snapshot
  const result=resolveActionCore(g,a,action,random);
  if(g?.fog&&result.ok){
   presentFogAction(g,a,action,result);
   if(action.type==='attack')updateContacts(g);
  } // publish observed information after resolution
  if(observing){
- const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
+ const after=g.units.map(u=>({id:u.id,x:u.x,y:u.y,hp:u.hp,radarJammed:radarJammed(u),activeShield:u.activeShield,utilityUses:{...u.utilityUses},ap:u.ap,mp:u.mp,aim:u.aim,braced:u.braced,evading:u.evading,overwatch:u.overwatch,rp:u.rp,energy:u.energy,magazines:{...u.magazines},reserves:{...u.reserves}})); // snapshot
  const relevant=new Set(before.filter((v,i)=>v.id===a?.id||v.id===action.target?.id||JSON.stringify(v)!==JSON.stringify(after[i])).map(v=>v.id)); // actor, target and changed units
  g.onAction({round:g.round,actor:a?.id,type:action.type,ability:action.ability?.id,reaction:action.reaction??false,weapon:action.weapon?.id,target:action.target?{id:action.target.id,x:action.target.x,y:action.target.y}:undefined,destination:action.type==='move'?{x:action.x,y:action.y}:undefined,before:before.filter(v=>relevant.has(v.id)),result:{ok:result.ok,reasons:result.reasons,message:result.message,amount:result.amount,effect:result.effect,path:result.path,hit:result.hit,critical:result.critical,criticalRoll:result.criticalRoll,criticalChance:result.criticalChance,damage:result.damage,chance:result.chance,baseChance:result.baseChance,passiveEvasion:result.passiveEvasion,activeEvasion:result.activeEvasion,roll:result.roll,range:result.range,rangePenalty:result.rangePenalty,guidedRoute:result.guidedRoute,indirect:result.indirect,low:result.low,impact:result.impact?{x:result.impact.x,y:result.impact.y}:undefined,affected:result.affected?.map(e=>({id:e.unit.id,damage:e.damage}))},after:after.filter(v=>relevant.has(v.id))}); // diagnostic event
  } // observing
@@ -716,6 +781,7 @@ export function overwatchChoice(g,u){
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
  g.movementHistory=[];
+ endRadarJam(g,'friendly');
  for(const u of g.units.filter(u=>u.team==='friendly'))u.aim=0;
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
   if(!alive(e)||outcome(g))continue;
@@ -748,6 +814,7 @@ export function enemyRound(g,report){
   if(stance){const result=resolveAction(g,e,stance);if(result.ok)report(result.message,result.sound);} // stance after movement
   e.aim=0;
  } // enemy loop
+ endRadarJam(g,'enemy');
  if(!outcome(g)){
   g.round++;
   for(const u of g.units.filter(u=>u.team==='friendly'&&alive(u)))resetUnit(u);

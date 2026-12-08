@@ -72,6 +72,9 @@ const descriptions=Object.freeze({
  "hand-shield-generator": "Compact hand-mounted energy shield; modest resistance bonuses and lower upkeep.",
  "armored-shield": "Hand-held armor shield; passive kinetic and explosive protection at added weight.",
  "shoulder-shield": "Shoulder-mounted physical shield; passive protection without Energy cost.",
+ "signal-mask": "Conceals the mech from passive radar. Direct observation still detects it.",
+ "advanced-radar": "Extends radar range by two squares and reveals resistance profiles within radar range.",
+ "targeted-jammer": "Disables a detected enemy mech’s radar through its next activation. Direct observation and shared contacts still work.",
  "emergency-capacitor": "Restores Energy on demand; limited charges and costs AP."
 }); // tactical part descriptions
 export const catalog=[
@@ -139,6 +142,9 @@ export const catalog=[
  utility('hand-shield-generator','Compact energy shield',hand,3,9,{ability:{effect:'shield',target:'self',range:0,ap:1,energy:10,upkeep:10,resistances:{kinetic:.10,energy:.15,explosive:.10}}}),
  utility('armored-shield','Armored hand shield',hand,10,14,{resistances:{kinetic:.15,explosive:.10}}),
  utility('shoulder-shield','Armored shoulder shield',shoulder,12,18,{resistances:{kinetic:.15,explosive:.15}}),
+ utility('signal-mask','Signature masking module',shoulder,2,7),
+ utility('advanced-radar','Advanced radar',shoulder,2,8),
+ utility('targeted-jammer','Targeted jammer',shoulder,2,7,{ability:{effect:'jam',target:'enemy',range:6,ap:2,energy:12}}),
  utility('emergency-capacitor','Emergency capacitor',shoulder,3,9,{ability:{effect:'recharge',target:'self',range:0,ap:2,energy:0,amount:30,uses:2}})
 ].map(p=>Object.freeze({...p,description:descriptions[p.id],mounts:Object.freeze(p.mounts.map(m=>Object.freeze(m))),resistances:Object.freeze(p.resistances??{}),ability:p.ability?Object.freeze({...p.ability,resistances:Object.freeze(p.ability.resistances??{})}):undefined})); // catalog
 export const partById=id=>catalog.find(p=>p.id===id);

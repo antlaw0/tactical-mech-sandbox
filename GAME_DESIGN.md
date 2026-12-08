@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — game design
-Current baseline: 0.30.3, December 7, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
+Current baseline: 0.31, December 8, 2026. Implemented rules below are authoritative design intent for this baseline; the current engine and catalog determine exact runtime behavior. Proposed features are in ROADMAP.md.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox.
@@ -73,3 +73,5 @@ Atlas and Viper have factory references and purpose-built testing configurations
 The First Contact scenario starts with enemy coordinates unknown. Both sides share squad contacts. Sensors detect within four Manhattan squares through cover. Direct observation reaches eight Manhattan squares and requires a clear terrain sight line. Weapons still apply their own range and firing-line rules. Known enemy positions stop updating on loss of contact and the last known square remains inspectable. F always selects player-controlled mechs. E and Ctrl+E use current contacts. Alt+E requires direct observation from the active mech. Movement undo is disabled in First Contact because scouting reveals information. The scout advances toward a waypoint while defenders and snipers can hold until their team acquires a contact.
 
 Reachable square warnings name the detected Overwatch mech and weapon, and distinguish a trigger on that square from the first trigger earlier on the chosen route.
+
+First Contact uses squad-shared radar and identification. Radar-only contacts start anonymous. Direct observation identifies and exposes Armor. Active scan or Advanced radar reveals resistances and previews. Analysis persists for that contact during the mission. Masking blocks passive radar. A jam disables only the affected sensor until its side finishes its next turn.
