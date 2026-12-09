@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.1.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=31)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=312)
 
 ## Canonical project documentation
 
@@ -221,3 +221,5 @@ First Contact has three information levels. Passive radar shows a numbered conta
 Signature masking blocks passive radar, including advanced radar. A detected enemy within six squares can be jammed for 2 AP and 12 Energy with a Targeted jammer. The target keeps direct sight and squad-shared contacts. Radar returns after its side's next turn. The garage offers all three shoulder modules. Default First Contact enemies include a masked Reaper and a Wraith with a jammer.
 
 Version 0.31.1 asks for confirmation before a manually fired explosive shot when its intended impact, scatter, or a cover impact could hurt a friendly mech. Cancel shot is focused first.
+
+Version 0.31.2 starts arrow-key exploration from the commanded mech after an E or F shortcut, including the Alt and Ctrl variants. The first arrow key explores one square in its direction.

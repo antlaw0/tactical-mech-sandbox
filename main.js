@@ -23,7 +23,8 @@ function reportObservations(){
 const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]');
 let targetingMode=false,menuOrigin=null,keyboardLocked=false,actionTimer=0,lastAction='',batching=false; // keyboard exploration mode
 function returnSquare(x=cursor.x,y=cursor.y){
- cursor={x,y};refreshCursor(false);if(keyboardLocked)$('cursorPad').focus({preventScroll:true});else squareAt(x,y)?.focus({preventScroll:true});
+ if(cursor.x!==x||cursor.y!==y)cursor={x,y};
+ refreshCursor(false);if(keyboardLocked)$('cursorPad').focus({preventScroll:true});else squareAt(x,y)?.focus({preventScroll:true});
 } // returnSquare
 function closeActions(restore=true){
  const origin=menuOrigin;menuOrigin=null;
@@ -265,7 +266,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.31.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.31.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -629,7 +630,8 @@ function cycleCombatant(team,backward=false,mode='all'){
  const next=E.selectRankedTarget(g,origin,friendly?unitId:targetId,mode,backward,team);
  if(!next){$('cursorSpeech').textContent=(g.fog&&!friendly?'No detected enemy contacts':'No other '+(friendly?'friendly mechs':'enemies'))+(mode==='clear'?' with line of sight from '+origin?.name:'')+'.';return;} // empty list
  if(friendly){unitId=next.id;friendlyCycle.selected=next.id;}else targetId=next.id;
- cursor={x:next.x,y:next.y};render();A.play('select');
+ cursor={x:next.x,y:next.y,fromCombatantShortcut:true}; // next arrow starts at the commanded mech
+ render();A.play('select');
  const details=origin?describe(origin,next):next.name;
  const availability=!friendly&&a?E.weaponsFor(a).map(w=>({w,p:E.attackPreview(a,next,w,playerView())})).filter(({p})=>p.available).map(({w,p})=>w.name+'. '+forecast(p,next)+(w.indirect?' Indirect fire.':'')+weaponResources(a,w)):[];
  const suffix=friendly?' Energy '+next.energy+' of '+next.maxEnergy+'. '+next.ap+' AP, '+next.mp+' MP. '+tacticalText(next):availability.length?' Available weapons: '+availability.join('; ')+'.':' No weapons currently available.';
@@ -648,7 +650,15 @@ $('cursorPad').addEventListener('keydown',event=>{
  const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}; // directions
  const d=dirs[event.key];
  if(event.key==='Escape'||event.key==='Tab'){leaveKeyboardMode(event.key==='Tab'&&event.shiftKey);event.preventDefault();return;} // explicit exit
- if(d){event.preventDefault();setCursor(cursor.x+d[0],cursor.y+d[1]);}
+ if(d){
+  event.preventDefault();
+  if(cursor.fromCombatantShortcut){
+   const a=active();
+   cursor={x:a.x,y:a.y}; // consume the shortcut jump before exploring
+   refreshCursor(false);
+  } // start exploration at the commanded mech
+  setCursor(cursor.x+d[0],cursor.y+d[1]);
+ } // explore one square
  else if(event.key==='Enter'){event.preventDefault();activateSquare(cursor.x,cursor.y);}
  else if(!event.metaKey&&['e','f'].includes(event.key.toLowerCase())&&!(event.altKey&&event.ctrlKey)){
   event.preventDefault();const team=event.key.toLowerCase()==='f'?'friendly':'enemy';
