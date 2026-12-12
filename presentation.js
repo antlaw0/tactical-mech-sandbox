@@ -70,11 +70,11 @@ export function sequentialEvents(actions,units){
  function add(event,step){
   const actor=find(event.actor),name=actor?.name??event.actor,result=event.result;
   if(event.type==='attack'){
-   const weapon=actor?.equippedWeapons?.find(item=>item.id===event.weapon);
+   const weapon=event.weapon==='body-slam'?{definitionId:'body-slam',melee:true}:actor?.equippedWeapons?.find(item=>item.id===event.weapon);
    const damaged=event.after.filter(unit=>event.before.some(before=>before.id===unit.id&&before.hp>unit.hp));
    const damage=damaged.map(unit=>(find(unit.id)?.name??unit.id)+(unit.hp<=0?' destroyed.':' loses '+(event.before.find(before=>before.id===unit.id).hp-unit.hp)+' Armor.')).join(' ');
    const attack={hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
-   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':'Fires. ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
+   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':weapon?.melee?'Melee strike. ':'Fires. ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
   }else if(event.type==='move'){
    observations.push({actor:name,type:'move',sound:'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
   }else{

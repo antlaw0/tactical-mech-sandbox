@@ -238,8 +238,8 @@ assert.equal(E.inBounds(duel,8,0),false);
 assert.throws(()=>E.newGame(1,{},'nonexistent'),/Unknown scenario/);
 console.log('Scenario architecture tests passed.');
 
-assert.equal(P.catalog.length,67);
-assert.equal(new Set(P.catalog.map(p=>p.id)).size,67);
+assert.equal(P.catalog.length,72);
+assert.equal(new Set(P.catalog.map(p=>p.id)).size,72);
 for(const p of P.catalog){
  assert.ok(p.mounts.length>0);
  assert.ok(p.armor>=0&&p.weight>=0);
@@ -539,3 +539,54 @@ const coverEnemy={...artilleryTarget,x:4,y:0}; // intended impact beyond the all
 const coverAlly={...riskAlly,x:1,y:1}; // adjacent to the intervening barricade
 const coverRiskGame={...riskGame,terrain:new Map([['1,0','scrap barricade']]),units:[coverShooter,coverEnemy,coverAlly]}; // blocked shot can explode early
 assert.ok(E.friendlyFireRisk(coverShooter,coverEnemy,coverWeapon,coverRiskGame).some(risk=>risk.unit===coverAlly&&risk.onMiss&&!risk.onTarget));
+
+{
+ const expected=[
+  ['combat-blade','kinetic',18,2,0,1],
+  ['hydraulic-fist','kinetic',26,3,0,1],
+  ['plasma-sword','energy',32,3,20,1],
+  ['warhammer','kinetic',48,5,0,2],
+  ['plasma-greatsword','energy',55,5,30,2],
+  ['body-slam','kinetic',12,3,0,0]
+ ]; // released starting values
+ for(const [id,type,damage,cost,energy,hands] of expected){
+  const parts=P.presets.atlas.slice(0,5);
+  if(hands)parts.push([id,...['leftHand','rightHand'].slice(0,hands)]);
+  const loadout={items:P.presetBuild('test',parts),reserves:{}}; // no ammunition
+  const arena=E.newGame(2,{atlas:loadout},'duel');
+  const [actor,foe]=arena.units;
+  Object.assign(foe,{x:3,y:6,resistances:{},braced:false}); // two squares
+  const w=E.attacksFor(actor).find(item=>item.definitionId===id);
+  assert.equal(w.melee,true);
+  assert.equal(w.type,type);
+  assert.equal(E.weaponsFor(actor).length,Number(hands>0));
+  assert.equal(E.attackPreview(actor,foe,w,arena).available,false);
+  assert.match(E.firingPlan(arena,actor,foe,2,6),new RegExp(w.name.split(' (')[0]+'.*ready'));
+  assert.ok(E.move(arena,actor,2,6));
+  assert.equal(E.overwatchPreview(arena,actor,w).available,false);
+  assert.equal(E.attackPreview(actor,E.squareTarget(arena,1,6),w,arena).available,false);
+  assert.equal(E.attackPreview(actor,{...foe,team:'friendly'},w,arena).available,false);
+  assert.equal(E.attackPreview(actor,{...foe,y:5},w,arena).available,false);
+  if(energy)assert.equal(E.attackPreview({...actor,energy:energy-1},foe,w,arena).available,false);
+  const armored={...foe,resistances:{[type]:.5}}; // matching defense
+  assert.equal(E.attackPreview(actor,armored,w,arena).damage,Math.floor(damage*(id==='warhammer'?.75:.5)));
+  assert.ok(E.attackPreview(actor,{...foe,braced:true},w,arena).damage<damage);
+  const ap=actor.ap,power=actor.energy;
+  const hit=E.resolveAction(arena,actor,{type:'attack',target:foe,weapon:w},()=>0);
+  assert.ok(hit.ok);
+  assert.deepEqual([hit.damage,ap-actor.ap,power-actor.energy],[damage,cost,energy]);
+  assert.equal(E.undoMovement(arena).ok,false);
+  assert.equal(foe.x,3);
+ } // attack variants
+ const duel=E.newGame(4,{},'close-quarters');
+ const [friendly,enemy]=duel.units;
+ const plan=E.choosePlan(duel,enemy);
+ assert.equal(plan.weapon.definitionId,'plasma-sword');
+ assert.equal(E.distance(plan.p,friendly),1);
+ assert.match(E.assessThreat(duel,friendly,friendly.x,friendly.y).message,/strike with/);
+ enemy.energy=0;
+ assert.equal(E.choosePlan(duel,enemy).weapon.definitionId,'hydraulic-fist');
+ enemy.equippedWeapons=[];
+ assert.equal(E.choosePlan(duel,enemy).weapon.definitionId,'body-slam');
+ assert.equal(E.choosePlan(duel,{...enemy,ap:2}),null);
+} // melee mechanics and AI

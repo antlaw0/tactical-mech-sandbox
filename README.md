@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.32.0.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.0.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=320)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=330)
 
 ## Canonical project documentation
 
@@ -225,3 +225,7 @@ Version 0.31.1 asks for confirmation before a manually fired explosive shot when
 Version 0.31.2 starts arrow-key exploration from the commanded mech after an E or F shortcut, including the Alt and Ctrl variants. The first arrow key explores one square in its direction.
 
 Version 0.32.0 adds movement planning. In battlefield mode, select an enemy with E, explore a destination with arrows and press P for a weapon and blast preview. Home then P checks the current position. T opens targeting on any square. U reverses one safe movement command per press, including in First Contact.
+
+## 0.33.0 melee practice
+
+Choose Close Quarters, then Restore selected map default combatants, then Start playtest. With Alt+Shift+G, press Home, Right three times, then P. Enter moves to D5. Right once and T opens strikes against D6. U works until the attack commits. Use the Brawler preset on either team or mount melee parts on Atlas and Viper in the garage. Your saved builds are preserved.

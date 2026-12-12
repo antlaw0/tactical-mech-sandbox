@@ -181,3 +181,18 @@ assert.match(E.undoMovement(battle).message,/Another action/);
  assert.equal(result.reactions[0].hit,false);
  assert.match(E.undoMovement(watch).message,/Overwatch triggered/);
 } // even missed overwatch commits movement
+
+{
+ const training=composeEncounter('close-quarters',['brawler'],['brawler']);
+ training.fog={...scenario.fog,sightRange:1,sensorRange:1}; // contact on approach
+ const g=E.newGame(3,{},training);
+ const [actor,enemy]=g.units;
+ const words=[];
+ g.onIntel=msg=>words.push(msg);
+ const sword=E.weaponsFor(actor).find(w=>w.definitionId==='plasma-sword');
+ assert.match(E.firingPlan(g,actor,enemy,4,3),/No detected/);
+ assert.ok(E.move(g,actor,4,3));
+ assert.match(E.undoMovement(g).message,/New enemy/);
+ assert.ok(E.resolveAction(g,actor,{type:'attack',target:enemy,weapon:sword},()=>0).ok);
+ assert.match(words.at(-1),/uses Plasma Sword.*against Brawler.*32 damage/);
+} // fog melee announcements

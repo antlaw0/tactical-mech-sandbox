@@ -7,8 +7,15 @@ const structural=(id,name,slot,armor,weight,extra={})=>({id,name,armor,weight,mo
 const heavyCriticals=new Set(['autocannon','rotary-cannon','siege-cannon']); // heavy guns
 const precisionCriticals=new Set(['sniper','railgun']); // precision guns
 const weapon=(id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,extra={})=>({id,name,mounts,armor,weight,type,kind,min,max,damage,apCost,accuracy:.9,criticalChance:precisionCriticals.has(id)?.15:heavyCriticals.has(id)?.10:.05,criticalMultiplier:precisionCriticals.has(id)?1.75:1.5,weapon:true,targetTypes:['enemy','ground','terrain'],blastRadius:0,blastFalloff:.5,scatterRadius:0,...extra}); // weapon definition
+const melee=(id,name,mounts,armor,weight,type,damage,apCost,extra={})=>weapon(id,name,mounts,armor,weight,type,id,1,1,damage,apCost,{melee:true,targetTypes:['enemy'],...extra}); // adjacent attacks
+export const bodySlam=Object.freeze({...melee('body-slam','Body Slam',[],0,0,'kinetic',12,3),definitionId:'body-slam',fallback:true}); // intrinsic action
 const utility=(id,name,mounts,armor,weight,extra={})=>({id,name,mounts,armor,weight,...extra}); // utility definition
 const descriptions=Object.freeze({
+ "combat-blade":"Light kinetic blade for repeated adjacent attacks.",
+ "hydraulic-fist":"One-handed kinetic strike. No displacement.",
+ "plasma-sword":"One-handed energy strike. Leaves the other hand available.",
+ "warhammer":"Two-handed kinetic strike that bypasses half of positive kinetic resistance.",
+ "plasma-greatsword":"Heavy two-handed energy strike with high reactor demand.",
  "head-light": "Minimal weight and improved evasion, at the expense of Armor.",
  "head-standard": "Balanced protection and weight without specialized bonuses.",
  "head-tactical": "Extra AP and improved accuracy; sacrifices protection for action flexibility.",
@@ -95,6 +102,11 @@ export const catalog=[
  structural('reactor-standard','Standard reactor','reactor',10,15,{energy:70,regen:25}),
  structural('reactor-output','High-output reactor','reactor',12,25,{energy:80,regen:50}),
  structural('reactor-capacitor','Capacitor reactor','reactor',15,30,{energy:160,regen:20}),
+ melee('combat-blade','Combat Blade',hand,2,5,'kinetic',18,2),
+ melee('hydraulic-fist','Hydraulic Fist',hand,5,13,'kinetic',26,3),
+ melee('plasma-sword','Plasma Sword',hand,3,11,'energy',32,3,{energyCost:20}), // plasma
+ melee('warhammer','Heavy Warhammer',bothHands,7,24,'kinetic',48,5,{penetration:.5}), // hammer
+ melee('plasma-greatsword','Plasma Greatsword',bothHands,6,22,'energy',55,5,{energyCost:30}), // greatsword
  weapon('pistol','Pistol',hand,2,4,'kinetic','gun',1,3,7,1,{accuracy:0.78,falloff:0.12,ammoType:'light',ammoCost:1,magazine:12,reloadAP:1}),
  weapon('machinegun','Machine gun',hand,3,8,'kinetic','gun',1,4,12,2,{accuracy:0.75,falloff:0.09,ammoType:'light',ammoCost:5,magazine:30,reloadAP:2}),
  weapon('shotgun','Shotgun',hand,4,10,'kinetic','gun',1,2,20,2,{accuracy:0.85,falloff:0.25,ammoType:'heavy',ammoCost:5,magazine:20,reloadAP:2}),
@@ -186,6 +198,7 @@ export function presetBuild(id,parts){
  return parts.map(([definitionId,...mountedSlots],i)=>makeInstance(definitionId,mountedSlots,id+'-part-'+i)); // fresh instances
 } // presetBuild
 export const presets={
+ brawler:[['head-tactical','head'],['core-standard','core'],['arms-standard','arms'],['mobility-light','mobility'],['reactor-output','reactor'],['hydraulic-fist','leftHand'],['plasma-sword','rightHand']],
  atlas:[['head-standard','head'],['core-standard','core'],['arms-standard','arms'],['mobility-standard','mobility'],['reactor-standard','reactor'],['autocannon','rightHand'],['laser','leftHand'],['missile','rightShoulder']],
  viper:[['head-tactical','head'],['core-light','core'],['arms-light','arms'],['mobility-light','mobility'],['reactor-output','reactor'],['laser','rightHand'],['pistol','leftHand']],
  reaper:[['head-light','head'],['core-light','core'],['arms-light','arms'],['mobility-light','mobility'],['reactor-light','reactor'],['machinegun','rightHand'],['pistol','leftHand']],

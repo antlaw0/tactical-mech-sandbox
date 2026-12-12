@@ -7,6 +7,7 @@ const reaper=(x,y)=>unit('reaper','Reaper Scout','enemy','reaper',x,y,'scout');
 const titan=(x,y)=>unit('titan','Titan','enemy','titan',x,y,'defender');
 const wraith=(x,y)=>unit('wraith','Wraith','enemy','wraith',x,y,'sniper');
 const map=(id,name,width,height,terrain,units,description)=>({id,name,width,height,terrain,units,description}); // scenario
+const brawler=(id,team,x,y)=>unit(id,'Brawler',team,'brawler',x,y);
 export const scenarios=[
  map('scrap-yard','Scrap Yard',10,10,scrap,[atlas(1,7),viper(2,8),reaper(5,4),titan(7,1),wraith(8,4)],'Two versus three. Original obstacle field.'),
  map('duel','Duel',8,8,[[3,3,'concrete barrier'],[4,4,'scrap barricade']],[atlas(1,6),titan(6,1)],'Atlas versus Titan. Compact arena.'),
@@ -27,6 +28,7 @@ export const scenarios=[
  map('long-march','Long March',18,12,[[8,2,'rock'],[8,3,'rock'],[8,8,'rock'],[8,9,'rock'],[11,5,'concrete barrier'],[11,6,'concrete barrier']],[atlas(1,5),viper(1,7),reaper(16,4),titan(16,6),wraith(16,8)],'Large battlefield tests endurance, mobility, ammunition supply and long-range engagements.'),
  map('support-bay','Support Bay',10,10,[[4,3,'concrete barrier'],[4,4,'concrete barrier'],[5,6,'rock'],[6,6,'rock']],[atlas(2,7),viper(3,7),reaper(6,2),titan(7,2),wraith(8,2)],'Adjacent friendly deployment and sheltered routes for repair, shielding and support tactics.'),
  map('island-bridge','Island Bridge',13,11,Array.from({length:11},(_,y)=>y===5?null:[6,y,'concrete barrier']).filter(Boolean),[atlas(2,5),viper(2,7),reaper(10,4),titan(10,6),wraith(11,2)],'Single central crossing separates teams; tests defensive positions, guided path limits and congestion.')
+ ,map('close-quarters','Close Quarters',8,7,[[3,2,'concrete barrier'],[4,4,'concrete barrier']],[brawler('friendly-brawler','friendly',1,3),brawler('enemy-brawler','enemy',5,3)],'Practice drill with a first-move advantage. Choose Restore selected map default combatants for two Brawlers. Preview from D5 with P before attacking D6.')
  ,{
   ...map('first-contact','First Contact',16,12,[[7,3,'concrete barrier'],[7,4,'concrete barrier'],[7,5,'concrete barrier'],[7,6,'concrete barrier'],[7,7,'concrete barrier'],[9,8,'rock'],[9,9,'rock']],[atlas(1,5),viper(1,7),reaper(11,5),titan(13,7),wraith(14,4)],'Fog of war and electronic warfare. Find the masked scout and the defending force.'),
   fog:{sensorRange:4,sightRange:8,waypoint:{x:4,y:8},electronicWarfare:true},
@@ -53,6 +55,7 @@ export const combatants=Object.freeze([
  {id:'viper',name:'Viper',build:'viper',profile:'assault',description:'Your current Viper garage loadout.'},
  {id:'reaper',name:'Reaper Scout',build:'reaper',profile:'scout',description:'Fast light mech with machine gun and pistol.'},
  {id:'titan',name:'Titan',build:'titan',profile:'defender',description:'Heavy armored defender with autocannon and missiles.'},
+ {id:'brawler',name:'Brawler',build:'brawler',profile:'assault',description:'Melee specialist with a Hydraulic Fist and Plasma Sword.'}, // preset
  {id:'wraith',name:'Wraith',build:'wraith',profile:'sniper',description:'Long-range sniper with light rocket launcher.'}
 ]); // combatant roster
 export const maxSquadSize=5;

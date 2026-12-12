@@ -1,9 +1,9 @@
-import * as E from './engine.js?v=320';
-import * as A from './audio.js?v=303';
-import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=302';
-import * as G from './garage.js?v=31';
-import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=31';
-import {partById} from './equipment.js?v=31';
+import * as E from './engine.js?v=330';
+import * as A from './audio.js?v=330';
+import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=330';
+import * as G from './garage.js?v=330';
+import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
+import {partById} from './equipment.js?v=330';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -49,7 +49,9 @@ function reserveWatch(u,w){
  render();report(result.message,result.sound);
 } // reserveWatch
 function openWatch(){
- const u=active();if(u&&!g.done)openActions(u.x,u.y,false,false,true);
+ const u=active();if(!u||g.done)return;
+ if(!E.weaponsFor(u).some(w=>!w.melee)){announceAction('Overwatch requires a ranged weapon.');return;} // melee only
+ openActions(u.x,u.y,false,false,true);
 } // openWatch
 $('overwatchAction').onclick=openWatch;
 function useUtility(unit,target,ability){
@@ -170,7 +172,7 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,util
   } // reload options
  } // addReloads
  function addWatch(unit){
-  for(const w of E.weaponsFor(unit)){
+  for(const w of E.weaponsFor(unit).filter(w=>!w.melee)){
    const p=E.overwatchPreview(g,unit,w);
    add('Overwatch with '+w.name+', '+p.cost+' AP, 1 RP when triggered',p.reasons.join('. '),()=>reserveWatch(unit,w));
   } // weapon choices
@@ -193,15 +195,17 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,util
  }else if(reloadsOnly&&a){
   $('squareMenuTitle').textContent='Reload weapons for '+a.name;
   addReloads(a);
-  if(!E.weaponsFor(a).some(w=>w.ammoType))add('No reloadable weapons','Energy weapons do not need ammunition',()=>{});
+  if(!E.weaponsFor(a).some(w=>w.ammoType))add('No reloadable weapons','No ammunition-fed weapons equipped',()=>{});
  }else if(targetOnly||u&&u.team==='enemy'){
   const selected=E.squareTarget(playerView(),x,y);
   if(u?.team==='enemy'){targetId=u.id;render();} // select enemy
   $('squareMenuTitle').textContent='Target '+E.coord(x,y)+(u?', '+unitName(u):'');
-  for(const w of E.weaponsFor(a)){
+  for(const w of E.attacksFor(a)){
    const p=E.attackPreview(a,selected,w,playerView());
-   add('Fire '+w.name+'. '+p.cost+' AP. '+forecast(p,selected)+weaponResources(a,w)+blastText(a,selected,w,p),p.reasons.join('. '),()=>fireAt(a,selected,w,true));
+   if(w.melee&&(selected.square||selected.team===a.team))continue;
+   add((w.melee?'Strike with ':'Fire ')+w.name+'. '+p.cost+' AP. '+forecast(p,selected)+weaponResources(a,w)+blastText(a,selected,w,p),p.reasons.join('. '),()=>fireAt(a,selected,w,true));
   } // weapons
+  if(!list.childElementCount)add('No ranged weapons','Melee requires an adjacent enemy',()=>{}); // targeting empty ground
   if(u?.team==='enemy')for(const ability of E.missionAbilities(g,a).filter(item=>item.target==='enemy')){
    const p=E.utilityPreview(g,a,u,ability);
    add(ability.name+', '+p.cost+' AP, '+p.energy+' Energy',p.reasons.join('. '),()=>useUtility(a,u,ability));
@@ -263,10 +267,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.32.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.33.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -377,9 +381,9 @@ function render(){
  $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+tacticalText(a)+buildInfo(a):'No surviving friendly units.';
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
- for(const w of E.weaponsFor(a)){
+ for(const w of E.attacksFor(a)){
   const btn=document.createElement('button');const preview=E.attackPreview(a,b,w,playerView());
-  btn.textContent=w.name+' (range '+w.min+' to '+w.max+', '+preview.cost+' AP, '+w.type+') '+(b?forecast(preview,b):w.damage+' base damage.')+weaponResources(a,w)+(preview.available?'':', unavailable: '+preview.reasons.join('. '))+blastText(a,b,w,preview);
+  btn.textContent=(w.melee?'Melee, ':'')+w.name+' (range '+w.min+' to '+w.max+', '+preview.cost+' AP, '+w.type+') '+(b?forecast(preview,b):w.damage+' base damage.')+weaponResources(a,w)+(preview.available?'':', unavailable: '+preview.reasons.join('. '))+blastText(a,b,w,preview);
   btn.dataset.weapon=w.id;
   btn.disabled=g.done||!a||!b||!E.canFire(a,b,w,playerView());
   btn.onclick=async()=>{
@@ -393,7 +397,7 @@ function render(){
  const dest=a&&!g.done?E.reachable(view,a):[];
  const hypothetical=p=>({...playerView(),units:playerView().units.map(u=>u===a?{...a,...p}:u)}); // projected positions
  const clear= a&&b?dest.filter(p=>E.sight({...a,...p},b,hypothetical(p))):[];
- const firing=dest.filter(p=>E.weaponsFor(a).some(w=>E.canFire({...a,...p},b,w,hypothetical(p))));
+ const firing=dest.filter(p=>E.attacksFor(a).some(w=>E.canFire({...a,...p},b,w,hypothetical(p))));
  $('losAdvice').textContent=a&&b&&!g.done?(clear.length?'Reachable positions with clear line of sight: '+clear.map(p=>E.coord(p.x,p.y)).join(', ')+'. '+(firing.length?'Within at least one weapon range: '+firing.map(p=>E.coord(p.x,p.y)).join(', ')+'.':'None within weapon range.'):'No reachable position has clear line of sight to '+unitName(b)+'.'):'';
  const old=$('destination').value;
  options($('destination'),dest.map(p=>[E.key(p.x,p.y),E.coord(p.x,p.y)+', '+relative(a,p)+', cost '+p.cost+(b?', '+losText({...a,...p},b,hypothetical(p)):'')]),old);
@@ -638,7 +642,7 @@ function cycleCombatant(team,backward=false,mode='all'){
  cursor={x:next.x,y:next.y,fromCombatantShortcut:true}; // next arrow starts at the commanded mech
  render();A.play('select');
  const details=origin?describe(origin,next):next.name;
- const availability=!friendly&&a?E.weaponsFor(a).map(w=>({w,p:E.attackPreview(a,next,w,playerView())})).filter(({p})=>p.available).map(({w,p})=>w.name+'. '+forecast(p,next)+(w.indirect?' Indirect fire.':'')+weaponResources(a,w)):[];
+ const availability=!friendly&&a?E.attacksFor(a).map(w=>({w,p:E.attackPreview(a,next,w,playerView())})).filter(({p})=>p.available).map(({w,p})=>w.name+'. '+forecast(p,next)+(w.indirect?' Indirect fire.':'')+weaponResources(a,w)):[];
  const suffix=friendly?' Energy '+next.energy+' of '+next.maxEnergy+'. '+next.ap+' AP, '+next.mp+' MP. '+tacticalText(next):availability.length?' Available weapons: '+availability.join('; ')+'.':' No weapons currently available.';
  $('cursorSpeech').textContent=(friendly?'Commanding ':mode==='nearest'?'Nearest enemy: ':'Targeting ')+details+'. '+suffix;
 } // cycleCombatant

@@ -27,7 +27,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
   if(!event.result?.ok)return;
   if(event.type==='utility'){stats.utilityActions++;if(event.result.effect==='repair')stats.repairs+=event.result.amount;return;} // utility
   if(event.type!=='attack')return;
-  const actor=g.units.find(v=>v.id===event.actor),weapon=E.weaponsFor(actor).find(w=>w.id===event.weapon);
+  const actor=g.units.find(v=>v.id===event.actor),weapon=E.attacksFor(actor).find(w=>w.id===event.weapon);
   const w=perWeapon[weapon.definitionId??weapon.id]??={attacks:0,hits:0,criticals:0,damage:0,friendlyFire:0};
   stats.attacks++;perUnit[actor.id].attacks++;w.attacks++;
   if(event.result.critical){stats.criticals++;perUnit[actor.id].criticals++;w.criticals++;} // confirmed critical

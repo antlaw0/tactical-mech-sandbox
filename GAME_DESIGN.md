@@ -77,3 +77,18 @@ Reachable square warnings name the detected Overwatch mech and weapon, and disti
 First Contact uses squad-shared radar and identification. Radar-only contacts start anonymous. Direct observation identifies and exposes Armor. Active scan or Advanced radar reveals resistances and previews. Analysis persists for that contact during the mission. Masking blocks passive radar. A jam disables only the affected sensor until its side finishes its next turn.
 
 Manually fired blast weapons require confirmation when a possible impact can damage a friendly mech. The dialog identifies each endangered mech and flags possible destruction. Canceling spends no resources. Automatic Overwatch and AI resolution continue under existing rules.
+
+## Melee in 0.33.0
+
+Melee is a delivery method. It requires a detected enemy exactly one cardinal square away. Diagonals, allies, empty squares and terrain are ineligible. Normal accuracy, Aim, evasion, critical hits, shields, damage resistance and Brace apply. Movement into reach can trigger ranged overwatch. Melee cannot reserve overwatch. A committed strike ends movement undo even on a miss. No knockback or free reactions.
+
+| Attack | Hands | Damage | AP | Energy |
+|---|---:|---|---:|---:|
+| Body Slam | 0 | 12 kinetic | 3 | 0 |
+| Combat Blade | 1 | 18 kinetic | 2 | 0 |
+| Hydraulic Fist | 1 | 26 kinetic | 3 | 0 |
+| Plasma Sword | 1 | 32 energy | 3 | 20 |
+| Heavy Warhammer | 2 | 48 kinetic | 5 | 0 |
+| Plasma Greatsword | 2 | 55 energy | 5 | 30 |
+
+Every mech has Body Slam. Heavy Warhammer ignores half of positive kinetic resistance. P announces Body Slam only from an adjacent position. D includes melee threats. The Brawler pairs a Hydraulic Fist with a Plasma Sword.

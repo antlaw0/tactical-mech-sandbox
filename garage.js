@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=31';
-import * as P from './equipment.js?v=31';
-import {loadoutPresets} from './loadout-presets.js?v=29';
+import * as E from './engine.js?v=330';
+import * as P from './equipment.js?v=330';
+import {loadoutPresets} from './loadout-presets.js?v=330';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -47,7 +47,7 @@ function partText(p){
  if(p.evasion)details.push('evasion +'+Math.round(p.evasion*100)+' percentage points');
  for(const [type,value] of Object.entries(p.resistances??{}))details.push(type+(value<0?' vulnerability ':' resistance ')+Math.round(Math.abs(value)*100)+' percent');
  if(p.weapon){
-  details.splice(1,0,p.damage+' '+p.type+' damage','Base accuracy '+Math.round(p.accuracy*100)+' percent','Range '+p.min+' to '+p.max+' squares',(p.energyCost??0)+' Energy per shot',p.apCost+' AP per shot');
+  details.splice(1,0,p.damage+' '+p.type+' damage','Base accuracy '+Math.round(p.accuracy*100)+' percent',p.melee?'Melee, adjacent enemy only':'Range '+p.min+' to '+p.max+' squares',(p.energyCost??0)+' Energy per attack',p.apCost+' AP per attack');
   if(p.criticalChance)details.push(Math.round(p.criticalChance*100)+' percent critical chance on hit, '+p.criticalMultiplier+' times damage');
   if(p.falloff)details.push('Loses '+Number((p.falloff*100).toFixed(2))+' accuracy points per square beyond minimum range');
   if(p.ammoType)details.push(p.ammoCost+' '+p.ammoType+' ammo per shot','Magazine '+p.magazine,'Reload '+p.reloadAP+' AP');

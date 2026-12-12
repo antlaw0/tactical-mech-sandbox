@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.32.0, December 11, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=320 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.33.0, December 11, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=330 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -69,3 +69,7 @@ The shared manual-fire handler previews friendly blast risk using the player kno
 ## Movement planning
 
 engine.js snapshots both squads’ fog maps per friendly command. Check each path step for friendly intelligence gains. Use lockMovement for irreversible events. undoMovement restores the saved maps without replaying observations. firingPlan uses knownGame, reachable, attackPreview and friendlyFireRisk with the projected shooter replacing its starting position. main.js exposes the result through P and a native button. Run node --test *.test.mjs on Node 24. The First Contact round five regression lives in fog.test.mjs.
+
+## 0.33.0 melee
+
+equipment.js defines melee parts and a separate intrinsic bodySlam. Use engine.weaponsFor for mounted equipment and attacksFor for attack selection, threat assessment, diagnostics and simulation. The melee flag restricts overwatch and drives presentation. Shared attackPreview and resolveAction handle range, costs and mitigation. Pure melee AI routes to reachable neighbors of known enemies. Body Slam is the AI fallback. Close Quarters uses fixed Brawler loadouts and the same roster composition as other maps.

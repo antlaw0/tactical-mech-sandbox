@@ -43,6 +43,12 @@ function playNow(kind,delay=0){
  switch(kind){
  case 'test':tone(440,440,.32,.4,'triangle',delay);tone(660,660,.4,.4,'triangle',delay+.4);break;
  case 'move':tone(90,40,.18,.23,'triangle',delay);noise(.16,.15,350,delay);break;
+ case 'combat-blade':noise(.12,.21,4800,delay);tone(1700,410,.14,.12,'triangle',delay);break;
+ case 'hydraulic-fist':noise(.17,.24,2200,delay);tone(180,38,.18,.32,'square',delay+.12);break;
+ case 'body-slam':tone(120,32,.26,.36,'triangle',delay);noise(.22,.28,480,delay);break;
+ case 'warhammer':noise(.20,.25,800,delay);tone(290,48,.32,.32,'triangle',delay+.14);tone(700,470,.25,.08,'sine',delay+.14);break;
+ case 'plasma-sword':tone(370,1500,.13,.13,'sawtooth',delay);tone(1500,230,.14,.14,'sawtooth',delay+.13);break;
+ case 'plasma-greatsword':tone(140,860,.23,.19,'sawtooth',delay);tone(860,70,.25,.2,'sawtooth',delay+.23);break;
  case 'gun':for(let i=0;i<3;i++)noise(.12,.35,1500,delay+i*.09);break;
  case 'mobility-light':noise(.10,.18,2400,delay);tone(320,170,.13,.16,'triangle',delay);break;
  case 'mobility-standard':noise(.18,.25,1100,delay);tone(150,65,.20,.22,'triangle',delay);break;

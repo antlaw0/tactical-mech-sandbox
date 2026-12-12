@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 11, 2026. Current version 0.32.0. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 11, 2026. Current version 0.33.0. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -72,7 +72,7 @@ First Contact gains passive masking, targeted jamming, advanced radar and target
 
 ## Future, not committed to implementation
 
-- Melee weapons and close-quarters combat.
+- Forced movement and collision rules. Consider mass, stability equipment and Brace for knockback resistance or immunity. Explore pushing a hostile into allied overwatch, hazards or traps. No displacement in 0.33.0.
 - Tiered radar and scan intelligence for targets and objects. Separate contact detection from identification and analysis. Basic detection exposes only the contact and its location. Intermediate scans can identify a unit or object and reveal selected properties. Advanced radar or a sufficiently strong active scan can reveal target resistances and deeper object properties. Apply the same information limits to square labels, target previews, scan results, and damage forecasts so a basic contact cannot disclose resistances indirectly. Exact tier contents and thresholds remain open.
 - Prerecorded WAV robotic dialogue and sound effects, optional substitution into existing audio event system. User can supply assets. Preserve successful Sequential Tactical pacing; no external paid service required. Establish asset naming/event keys, duration/volume, browser loading and fallback.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
@@ -96,3 +96,7 @@ Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enem
 ## 0.32.0 — Movement planning
 
 Implemented conditional undo in First Contact, reasons for blocked undo, and on-demand attack forecasts with alternate blast centers. Regression coverage includes the I6 shot, terrain-free ground targeting, three consecutive undos, discovery and reacquisition. Check P, R and repeated U with NVDA during the next playtest.
+
+## 0.33.0 — Melee
+
+Five melee parts, universal Body Slam, Brawler roster option, Close Quarters practice map, P and D support, AI and sound cues. In 100 seeded automated games per map, the friendly side won 97 Close Quarters drills and 1 First Contact battle. Neither batch timed out. The duel favors moving first. Review mixed squads and actual NVDA announcements before balancing.
