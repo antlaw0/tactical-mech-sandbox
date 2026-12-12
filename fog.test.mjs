@@ -196,3 +196,20 @@ assert.match(E.undoMovement(battle).message,/Another action/);
  assert.ok(E.resolveAction(g,actor,{type:'attack',target:enemy,weapon:sword},()=>0).ok);
  assert.match(words.at(-1),/uses Plasma Sword.*against Brawler.*32 damage/);
 } // fog melee announcements
+
+{
+ const drill=E.newGame(9,{},{
+  ...scenario,terrain:[],enemyModules:{},
+  units:[{...scenario.units[0],x:1,y:4},{...scenario.units[2],x:4,y:4}]
+ }); // identified, unscanned target
+ const [pilot,foe]=drill.units;
+ const plan=()=>E.firingPlan(drill,pilot,foe,1,4);
+ const initial=plan();
+ assert.match(initial,/Estimated hit chance/);
+ foe.evasion=.35;foe.evading=true;foe.resistances={energy:.75}; // private modifiers
+ assert.equal(plan(),initial);
+ const scan=E.missionAbilities(drill,pilot).find(a=>a.effect==='scan');
+ assert.ok(E.resolveAction(drill,pilot,{type:'utility',target:foe,ability:scan}).ok);
+ assert.doesNotMatch(plan(),/Estimated hit chance/);
+ assert.match(plan(),/Hit chance [0-9]+ percent.*critical chance on hit/);
+} // previews respect fog intelligence

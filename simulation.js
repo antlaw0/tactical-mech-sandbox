@@ -88,7 +88,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
    if(watch)execute({type:'overwatch',weapon:watch});
    const stance=tactics[team]?E.defensiveStanceChoice(g,u):null;
    if(stance)execute(stance);
-   u.aim=0;
+   E.clearAim(u);
   } // units
  } // phase
  let rounds=0;

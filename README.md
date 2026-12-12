@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.1.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=331)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=332)
 
 ## Canonical project documentation
 
@@ -233,3 +233,7 @@ Choose Close Quarters, then Restore selected map default combatants, then Start 
 ## Assistant speech in 0.33.1
 
 Assistant speech rate defaults to 1.8 times normal. Choose a rate from 1 to 3 in Audio settings. The browser remembers your selection when local storage is available. Effects presentation speed is independent.
+
+## 0.33.2 tactical controls
+
+Press S for AP and status. A adds one Aim level. Use the same mount and target for repeated aimed attacks. P and T report estimated or analyzed hit chances and critical chance on hit. Switching between Brace, Evade and Overwatch requires confirmation.

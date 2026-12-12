@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=330';
+import * as E from './engine.js?v=332';
 import * as A from './audio.js?v=331';
-import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=330';
+import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=332';
 import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
 import {partById} from './equipment.js?v=330';
@@ -41,9 +41,34 @@ function resourceInfo(u){
  return ' Energy '+u.energy+' of '+u.maxEnergy+', regenerates '+u.energyRegen+' per turn. Reserve storage '+E.reserveStorage(u)+' of '+u.build.storage+'. '+Object.entries(u.reserves).map(([type,n])=>type+' reserve '+n).join(', ')+'.';
 } // resourceInfo
 function tacticalText(u){
- return u?(E.radarJammed(u)?' Radar jammed.':'')+' Energy shield '+(E.abilitiesFor(u).find(v=>v.id===u.activeShield)?.name??'off')+'. Aim '+Math.round(E.aimBonus(u.aim)*1000)/10+' percentage points. '+(u.braced?'Braced, '+Math.round(E.stanceBonus(u,'brace')*100)+' percent damage reduction.':u.evading?'Evading.':'No defensive stance.')+E.evasionText({passiveEvasion:u.evasion,activeEvasion:u.evading?E.stanceBonus(u,'evade'):0}).replace('Target evasion:', 'Evasion:')+' RP '+(u.rp??0)+'. '+(u.overwatch?'Overwatch: '+E.weaponsFor(u).find(w=>w.id===u.overwatch)?.name+'.':'Not on overwatch.'):'';
+ return u?(E.radarJammed(u)?' Radar jammed.':'')+' Energy shield '+(E.abilitiesFor(u).find(v=>v.id===u.activeShield)?.name??'off')+'. Aim level '+u.aim+', accuracy bonus '+Math.round(E.aimBonus(u.aim)*1000)/10+' percentage points. '+(u.braced?'Braced, '+Math.round(E.stanceBonus(u,'brace')*100)+' percent damage reduction.':u.evading?'Evading.':'No defensive stance.')+E.evasionText({passiveEvasion:u.evasion,activeEvasion:u.evading?E.stanceBonus(u,'evade'):0}).replace('Target evasion:', 'Evasion:')+' RP '+(u.rp??0)+'. '+(u.overwatch?'Overwatch: '+E.weaponsFor(u).find(w=>w.id===u.overwatch)?.name+'.':'Not on overwatch.'):'';
 } // tacticalText
-function reserveWatch(u,w){
+function stanceName(u){
+ return u.overwatch?'Overwatch':u.braced?'Brace':u.evading?'Evade':'Neutral';
+} // stanceName
+function statusReport(){
+ const u=active();
+ if(!u||g.done)return;
+ const mount=E.attacksFor(u).find(w=>w.id===u.aimWeapon);
+ const enemy=playerView().units.find(v=>v.id===u.aimTarget&&E.alive(v));
+ const lock=mount?mount.name+' targeting '+(enemy?unitName(enemy):u.aimTarget?.startsWith('square:')?E.coord(...u.aimTarget.slice(7).split(',').map(Number)):'lost contact')+'.':'Next attack sets the target.';
+ const watch=u.overwatch?' with '+E.weaponsFor(u).find(w=>w.id===u.overwatch)?.name:'';
+ const msg=u.ap+' AP. '+u.name+'. '+u.mp+' MP, '+u.rp+' RP. Armor '+u.hp+' of '+u.max+'. '+u.energy+' Energy. '+stanceName(u)+watch+'. '+(u.aim?'Level '+u.aim+' Aim. '+lock:'No Aim.');
+ $('announcement').textContent=msg;
+ announceAction(msg);
+} // statusReport
+$('statusAction').onclick=statusReport;
+function confirmStance(u,next){
+ const dialog=$('stanceDialog');
+ $('stanceDetails').textContent=stanceName(u)+' will end. Switch to '+next+'? Previously spent AP will not be refunded.';
+ dialog.returnValue='cancel';
+ return new Promise(resolve=>{
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue==='switch'),{once:true}); // confirm replacement
+  dialog.showModal();
+ }); // explicit choice
+} // confirmStance
+async function reserveWatch(u,w){
+ if((u.braced||u.evading)&&E.overwatchPreview(g,u,w).available&&!await confirmStance(u,'Overwatch'))return;
  const result=E.resolveAction(g,u,{type:'overwatch',weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
  render();report(result.message,result.sound);
@@ -67,7 +92,9 @@ function openUtilities(){
  const u=active();if(u&&!g.done)openActions(u.x,u.y,false,false,false,true);
 } // openUtilities
 $('utilityAction').onclick=openUtilities;
-function tacticalAction(type){
+async function tacticalAction(type){
+ const u=active();
+ if(type!=='aim'&&u&&stanceName(u)!=='Neutral'&&E.tacticalPreview(g,u,type).available&&!await confirmStance(u,type==='brace'?'Brace':'Evade'))return;
  const result=E.resolveAction(g,active(),{type});
  if(!result.ok){report(result.reasons.join('. '));return;} // unavailable
  render();report(result.message,result.sound);
@@ -91,16 +118,15 @@ function intelligence(u){
  return buildInfo(u)+' '+units.map(v=>unitName(v)+' at '+E.coord(v.x,v.y)+(intel(v)>=2?', armor '+v.hp+' of '+v.max:'')).join('; ')+'.';
 } // intelligence
 function forecast(p,target){
- if(intel(target)<3)return 'Damage and accuracy require advanced scan.';
- return p.damage+' damage, '+Math.round(p.chance*100)+' percent accuracy'+resistanceNote(p)+E.evasionText(p)+criticalText(p);
+ if(!p.available)return '';
+ const odds=E.chanceText(p,intel(target));
+ if(intel(target)<3)return odds+(intel(target)===2?p.baseDamage+' base damage. ':'')+'Target defenses unknown.';
+ return odds+p.damage+' damage'+resistanceNote(p)+E.evasionText(p)+(p.criticalChance?' Critical damage '+p.criticalDamage+'.':'');
 } // forecast
 function attackReason(a,b,w){
  return E.attackPreview(a,b,w,playerView()).reasons.join('. ');
 } // attackReason
 function resistanceNote(p){const n=Math.round((p.resistance??0)*100);return n<0?', target vulnerability '+(-n)+' percent':n>0?', effective resistance '+n+' percent':', no effective resistance';} // resistanceNote
-function criticalText(p){
- return p.criticalChance?' Critical hit chance '+Math.round(p.criticalChance*100)+' percent on hit, '+p.criticalDamage+' damage to target.':'';
-} // criticalText
 function blastText(a,b,w,p){
  const route=w.indirect?' Indirect fire arcs over obstacles. ':p.guidedRoute?' Guided route, '+p.range+' squares, via '+p.guidedRoute.map(v=>E.coord(v.x,v.y)).join(', ')+'. ':'';
  if(!w.blastRadius||!p.available)return route;
@@ -215,7 +241,7 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,util
   add('Command '+u.name,'',()=>{unitId=u.id;render();report('Commanding '+u.name);});
   if(u.id===a?.id){
    addReloads(u);addWatch(u);addUtilities(u);
-   for(const [type,label] of [['aim','Aim, 1 AP, diminishing accuracy bonus'],['brace','Brace, 2 AP, reduce incoming damage '+Math.round(E.stanceBonus(a,'brace')*100)+' percent'],['evade','Evade, 2 AP, reduce incoming hit chance by up to '+Math.round(E.stanceBonus(a,'evade')*100)+' additional percentage points']]){
+   for(const [type,label] of [['aim','Aim, 1 AP, increase accuracy and critical chance'],['brace','Brace, 2 AP, reduce incoming damage '+Math.round(E.stanceBonus(a,'brace')*100)+' percent'],['evade','Evade, 2 AP, reduce incoming hit chance by up to '+Math.round(E.stanceBonus(a,'evade')*100)+' additional percentage points']]){
     add(label,E.tacticalPreview(g,u,type).reasons.join('. '),()=>tacticalAction(type));
    } // tactical menu
   } // active mech
@@ -267,10 +293,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.33.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.33.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -684,6 +710,7 @@ $('cursorPad').addEventListener('keydown',event=>{
  } // ranked combatant shortcuts
  else if(event.key.toLowerCase()==='q'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();openUtilities();} // utilities
  else if(event.key.toLowerCase()==='o'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();openWatch();} // overwatch
+ else if(event.key.toLowerCase()==='s'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();statusReport();} // status
  else if(event.key.toLowerCase()==='a'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('aim');} // aim
  else if(event.key.toLowerCase()==='b'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('brace');} // brace
  else if(event.key.toLowerCase()==='v'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('evade');} // evade

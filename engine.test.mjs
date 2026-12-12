@@ -284,7 +284,7 @@ assert.equal(ta.aim,0);
 assert.equal(E.undoMovement(tacticsGame).ok,true);
 assert.equal(ta.aim,3);
 assert.equal(E.resolveAction(tacticsGame,ta,{type:'attack',weapon:tw,target:tb},()=>.999).ok,true);
-assert.equal(ta.aim,0);
+assert.equal(ta.aim,3);
 E.resetUnit(ta);
 const unbraced=E.attackPreview(ta,tb,tw,tacticsGame).damage;
 assert.equal(E.resolveAction(tacticsGame,tb,{type:'brace'}).ok,true);
@@ -456,9 +456,9 @@ E.resetUnit(watcher);
 mover.hp=10;mover.x=4;mover.y=0;mover.mp=4;
 assert.equal(E.resolveAction(owGame,watcher,{type:'overwatch',weapon:owWeapon}).ok,true);
 assert.equal(E.resolveAction(owGame,watcher,{type:'evade'}).ok,true);
-assert.equal(E.resolveAction(owGame,mover,{type:'move',x:1,y:0}).reactions.length,1);
-assert.equal(watcher.evading,false);
-assert.equal(owEvents.findLast(e=>e.reaction).before.find(u=>u.id===watcher.id).evading,true);
+assert.equal(watcher.overwatch,null);
+assert.equal(E.resolveAction(owGame,mover,{type:"move",x:1,y:0}).reactions.length,0);
+assert.equal(watcher.evading,true);
 console.log('Stability, Evade, and stance lifecycle tests passed.');
 
 const arcArtillery=P.partById('artillery'),arcGrenade=P.partById('grenade-launcher'),arcLaser=P.partById('laser');
@@ -590,3 +590,42 @@ assert.ok(E.friendlyFireRisk(coverShooter,coverEnemy,coverWeapon,coverRiskGame).
  assert.equal(E.choosePlan(duel,enemy).weapon.definitionId,'body-slam');
  assert.equal(E.choosePlan(duel,{...enemy,ap:2}),null);
 } // melee mechanics and AI
+
+{
+ const arena=E.newGame(5,{},'scrap-yard');
+ const [pilot,,enemy,other]=arena.units;
+ Object.assign(pilot,{x:0,y:0,ap:40,energy:100}); // ample test resources
+ Object.assign(enemy,{x:2,y:0,hp:500}); // stationary target
+ Object.assign(other,{x:0,y:2}); // alternate contact
+ const gun=E.weaponsFor(pilot)[0],laser=E.weaponsFor(pilot)[1];
+ const act=(type,weapon=gun,target=enemy)=>E.resolveAction(arena,pilot,{type,weapon,target},()=>.999); // misses
+ act('aim');act('aim');
+ const first=act('attack');
+ assert.equal(first.aimLevel,2);
+ assert.equal(first.hit,false);
+ assert.ok(Math.abs(first.criticalChance-gun.criticalChance-.1)<1e-8);
+ assert.equal(act('attack').aimLevel,2);
+ assert.ok(act('reload').ok);
+ assert.equal(E.attackPreview(pilot,enemy,gun,arena).aimLevel,2);
+ assert.equal(E.attackPreview(pilot,other,gun,arena).aimLevel,0);
+ assert.equal(E.attackPreview(pilot,enemy,laser,arena).aimLevel,0);
+ assert.equal(act('attack',gun,{x:9,y:9,square:true}).ok,false);
+ assert.equal(pilot.aim,2);
+ assert.ok(E.move(arena,pilot,0,1));
+ assert.equal(pilot.aim,0);
+ assert.ok(E.undoMovement(arena).ok);
+ assert.equal(pilot.aimWeapon,gun.id);
+ assert.match(act('attack',laser).message,/Aim lost/);
+ assert.equal(pilot.aim,0);
+ act('aim');act('attack',laser);
+ assert.equal(act('attack',laser,other).aimLevel,0);
+ assert.equal(pilot.aim,0);
+ act('aim');act('attack',laser);
+ assert.ok(E.move(arena,enemy,2,1));
+ assert.equal(pilot.aim,0);
+ act('brace');assert.ok(act('overwatch',laser).ok);
+ assert.ok(pilot.overwatch&&!pilot.braced&&!pilot.evading);
+ assert.equal(E.defensiveStanceChoice(arena,pilot),null);
+ assert.ok(act('evade').ok);
+ assert.ok(pilot.evading&&!pilot.overwatch);
+} // persistent Aim and mutually exclusive stances

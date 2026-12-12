@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 11, 2026. Current version 0.33.1. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 12, 2026. Current version 0.33.2. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -102,3 +102,7 @@ Implemented conditional undo in First Contact, reasons for blocked undo, and on-
 Five melee parts, universal Body Slam, Brawler roster option, Close Quarters practice map, P and D support, AI and sound cues. In 100 seeded automated games per map, the friendly side won 97 Close Quarters drills and 1 First Contact battle. Neither batch timed out. The duel favors moving first. Review mixed squads and actual NVDA announcements before balancing.
 
 0.33.1 increases default combat speech speed and remembers the selected rate. Playtest feedback clarified that B doubles as a quick AP check. Proposed Aim revision for discussion includes repeated attacks with the same mount and target, critical bonuses and spoken Aim levels.
+
+## 0.33.2 tactical fundamentals
+
+Persistent Aim, critical bonuses, status shortcut, exclusive stances, AI and hit forecasts implemented. Check S, stance dialog focus and speech pacing with NVDA. Jamming and critical hits interrupting overwatch remain proposals.

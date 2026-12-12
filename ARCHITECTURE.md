@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Baseline 0.33.1, December 11, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=331 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
+Baseline 0.33.2, December 12, 2026. Repository https://github.com/antlaw0/tactical-mech-sandbox (main). Playtest https://antlaw0.github.io/tactical-mech-sandbox/?v=332 . Local working copy previously reported: C:\Users\alawl\Desktop\Game Dev Projects\Tactical Mech Sandbox. GitHub is canonical. User wants ChatGPT to implement directly in repository, not Copilot.
 
 ## Read first
 Read GAME_DESIGN.md for current mechanics and ROADMAP.md for status. Fetch actual source before modifying; these docs are an index and contract, not a substitute for source. README older sections are historical; latest rules supersede them. Update all affected documentation before completing each development milestone. Do not assume old conversation summaries match current code.
@@ -75,3 +75,5 @@ engine.js snapshots both squads’ fog maps per friendly command. Check each pat
 equipment.js defines melee parts and a separate intrinsic bodySlam. Use engine.weaponsFor for mounted equipment and attacksFor for attack selection, threat assessment, diagnostics and simulation. The melee flag restricts overwatch and drives presentation. Shared attackPreview and resolveAction handle range, costs and mitigation. Pure melee AI routes to reachable neighbors of known enemies. Body Slam is the AI fallback. Close Quarters uses fixed Brawler loadouts and the same roster composition as other maps.
 
 main.js initializes voiceSettings from the Assistant speech rate select and saves changes independently of garage data. The presenter waits for speech completion.
+
+Aim uses aimWeapon and aimTarget on each unit. attackPreview computes applicable levels, public estimates and actual odds. chanceText formats both P and menu forecasts. clearAim resets all three fields. Movement undo restores the binding. The engine replaces stances atomically. main.js asks for confirmation before a player replaces an active stance.
