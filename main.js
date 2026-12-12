@@ -1,5 +1,5 @@
 import * as E from './engine.js?v=330';
-import * as A from './audio.js?v=330';
+import * as A from './audio.js?v=331';
 import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=330';
 import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
@@ -270,7 +270,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.33.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.33.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -556,6 +556,15 @@ $('defaultRoster').onclick=defaultRoster;
 $('scenario').value='first-contact'; // default browser playtest
 defaultRoster();scenarioInfo();
 $('assistantVoice').onchange=$('voiceVolume').oninput=$('voiceRate').oninput=()=>A.voiceSettings($('assistantVoice').checked,Number($('voiceVolume').value)/100,Number($('voiceRate').value));
+const rateKey='tactical-mech-sandbox.voiceRate';
+try{
+ const savedRate=localStorage.getItem(rateKey);
+ if(Array.from($('voiceRate').options).some(option=>option.value===savedRate))$('voiceRate').value=savedRate;
+}catch{ /* Storage unavailable. Keep the default. */ } // restore preferred rate
+$('voiceRate').onchange=()=>{
+ $('assistantVoice').onchange();
+ try{localStorage.setItem(rateKey,$('voiceRate').value);}catch{ /* Session only. */ } // optional storage
+}; // apply and remember rate
 $('assistantVoice').onchange();
 $('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
 $('volume').oninput=$('sound').onchange;

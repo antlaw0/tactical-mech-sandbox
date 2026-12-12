@@ -99,7 +99,7 @@ function playNow(kind,delay=0){
 
 // Optional prerecorded voice assets; browser synthesis is the fallback.
 const voiceAssets={}; // Add supplied recordings here, for example target_eliminated: './voices/target_eliminated.wav'.
-let voiceEnabled=true,voiceLevel=.7,voiceRate=1.4,voiceResolve=null,voiceTimer=null,voiceAudio=null,voiceUtterance=null;
+let voiceEnabled=true,voiceLevel=.7,voiceRate=1.8,voiceResolve=null,voiceTimer=null,voiceAudio=null,voiceUtterance=null;
 export function voiceAvailable(){return typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';} // availability
 export function voiceSettings(on,volume,rate){voiceEnabled=on;voiceLevel=volume;voiceRate=rate;if(!on)cancelVoice();} // settings
 export function cancelVoice(){

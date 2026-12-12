@@ -34,3 +34,17 @@ try{
  cancelVoice();
  delete globalThis.window;
 } // restore browser globals
+
+{
+ const audio=await import('./audio.js');
+ const rates=[];
+ globalThis.window={
+  SpeechSynthesisUtterance:class {},
+  speechSynthesis:{speak(line){rates.push(line.rate);queueMicrotask(line.onend);}} // mock speech completion
+ }; // test browser
+ await audio.speak('Enemy phase');
+ audio.voiceSettings(true,.7,2.5);
+ await audio.speak('Moves to D5');
+ assert.deepEqual(rates,[1.8,2.5]);
+ delete globalThis.window;
+} // default and adjusted narration rates

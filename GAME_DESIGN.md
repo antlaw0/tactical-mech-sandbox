@@ -92,3 +92,5 @@ Melee is a delivery method. It requires a detected enemy exactly one cardinal sq
 | Plasma Greatsword | 2 | 55 energy | 5 | 30 |
 
 Every mech has Body Slam. Heavy Warhammer ignores half of positive kinetic resistance. P announces Body Slam only from an adjacent position. D includes melee threats. The Brawler pairs a Hydraulic Fist with a Plasma Sword.
+
+Combat assistant narration defaults to 1.8 times normal. Speech rate changes do not affect turns, sound effects or screen-reader settings.

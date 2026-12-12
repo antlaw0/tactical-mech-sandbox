@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.0.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.1.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=330)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=331)
 
 ## Canonical project documentation
 
@@ -229,3 +229,7 @@ Version 0.32.0 adds movement planning. In battlefield mode, select an enemy with
 ## 0.33.0 melee practice
 
 Choose Close Quarters, then Restore selected map default combatants, then Start playtest. With Alt+Shift+G, press Home, Right three times, then P. Enter moves to D5. Right once and T opens strikes against D6. U works until the attack commits. Use the Brawler preset on either team or mount melee parts on Atlas and Viper in the garage. Your saved builds are preserved.
+
+## Assistant speech in 0.33.1
+
+Assistant speech rate defaults to 1.8 times normal. Choose a rate from 1 to 3 in Audio settings. The browser remembers your selection when local storage is available. Effects presentation speed is independent.
