@@ -91,3 +91,93 @@ assert.ok(E.resolveAction(masked,masked.units[1],{type:'move',x:3,y:3}).ok);
 assert.equal(E.intelligenceLevel(masked,'friendly',masked.units[2]),2);
 const advanced=E.newGame(8,{atlas:radarLoadout},electronicScenario);
 assert.equal(E.intelligenceLevel(advanced,'friendly',advanced.units[2]),3);
+
+// Round five, First Contact. Viper already occupies I5.
+{
+const replay=structuredClone(scenario);
+replay.units.splice(2,1);
+const positions=[[6,8],[4,8],[8,9],[8,8]];
+replay.units.forEach((u,i)=>Object.assign(u,{x:positions[i][0],y:positions[i][1]})); // deployment
+const builds=Object.create(null);
+builds.atlas={items:[
+ {"instanceId": "atlas-mount-head", "definitionId": "head-tactical", "slots": ["head"]}, // equipment
+ {"instanceId": "atlas-mount-arms", "definitionId": "arms-stabilized", "slots": ["arms"]}, // equipment
+ {"instanceId": "atlas-mount-mobility", "definitionId": "mobility-quad", "slots": ["mobility"]}, // equipment
+ {"instanceId": "atlas-mount-core", "definitionId": "core-standard", "slots": ["core"]}, // equipment
+ {"instanceId": "atlas-mount-leftShoulder", "definitionId": "artillery", "slots": ["leftShoulder", "rightShoulder"]}, // equipment
+ {"instanceId": "atlas-mount-rightHand", "definitionId": "laser", "slots": ["rightHand"]}, // equipment
+ {"instanceId": "atlas-mount-reactor", "definitionId": "reactor-standard", "slots": ["reactor"]}, // equipment
+],reserves:{"light": 0, "heavy": 0, "missile": 0, "artillery": 2}, // ammunition
+ magazines:{"atlas-mount-leftShoulder": 1} // loaded rounds
+}; // atlas
+builds.viper={items:[
+ {"instanceId": "viper-part-1", "definitionId": "core-light", "slots": ["core"]}, // equipment
+ {"instanceId": "viper-part-3", "definitionId": "mobility-light", "slots": ["mobility"]}, // equipment
+ {"instanceId": "viper-mount-reactor", "definitionId": "reactor-light", "slots": ["reactor"]}, // equipment
+ {"instanceId": "viper-mount-leftHand", "definitionId": "sniper", "slots": ["leftHand", "rightHand"]}, // equipment
+ {"instanceId": "viper-mount-head", "definitionId": "head-targeting", "slots": ["head"]}, // equipment
+ {"instanceId": "viper-mount-arms", "definitionId": "arms-precision", "slots": ["arms"]}, // equipment
+],reserves:{"light": 0, "heavy": 4, "missile": 0, "artillery": 0}, // ammunition
+ magazines:{"viper-mount-leftHand": 4} // loaded rounds
+}; // viper
+const battle=E.newGame(1797048666156,builds,replay);
+const [pilot,partner,heavy,sniper]=battle.units;
+Object.assign(pilot,{mp:5,ap:7,hp:30}); // start of turn
+const originalFog=structuredClone(battle.fog);
+const plan=E.firingPlan(battle,pilot,sniper,5,8);
+console.log(plan);
+assert.match(plan,/Too close: range 3, minimum 4/);
+assert.match(plan,/Alternate aim point J9, Titan/);
+assert.match(plan,/2 hostile, 0 friendly/);
+assert.match(E.firingPlan(battle,pilot,sniper,4,8),/unreachable/);
+assert.deepEqual(battle.fog,originalFog);
+for(const x of [5,7,5])assert.ok(E.move(battle,pilot,x,8));
+assert.equal(pilot.mp,0);
+assert.equal(E.firingPlan(battle,pilot,sniper,5,8),plan.replace('1 MP','0 MP'));
+const cannon=E.weaponsFor(pilot).find(w=>w.definitionId==='artillery');
+assert.ok(E.attackPreview(pilot,heavy,cannon,battle).available);
+const ground=E.squareTarget(battle,8,7);
+assert.ok(ground.square);
+assert.ok(E.attackPreview(pilot,ground,cannon,battle).available);
+for(const [x,mp] of [[7,2],[5,4],[6,5]]){
+ assert.ok(E.undoMovement(battle).ok);
+ assert.deepEqual([pilot.x,pilot.mp],[x,mp]);
+} // undo each command
+assert.deepEqual(battle.fog,originalFog);
+assert.match(E.undoMovement(battle).message,/No previous/);
+assert.ok(E.move(battle,pilot,5,8));
+assert.ok(E.resolveAction(battle,pilot,{type:'attack',weapon:cannon,target:ground},()=>0).ok);
+assert.match(E.undoMovement(battle).message,/Another action/);
+} // Round five regression
+
+{
+ const scoutGame=E.newGame(3,{},{
+  ...scenario,terrain:[],fog:{...scenario.fog,sightRange:4,sensorRange:2},
+  units:[{...scenario.units[0],x:1,y:4},{...scenario.units[2],x:7,y:4}]
+ }); // contact boundary at column 3
+ const [mover,hidden]=scoutGame.units;
+ mover.mp=10;
+ assert.match(E.firingPlan(scoutGame,mover,hidden,3,4),/No detected target/);
+ assert.ok(E.move(scoutGame,mover,2,4));
+ assert.ok(E.move(scoutGame,mover,3,4));
+ assert.match(E.undoMovement(scoutGame).message,/New enemy/);
+ assert.ok(E.move(scoutGame,mover,4,4));
+ assert.ok(E.undoMovement(scoutGame).ok);
+ assert.match(E.undoMovement(scoutGame).message,/New enemy/);
+ assert.ok(E.move(scoutGame,mover,2,4));
+ assert.ok(E.move(scoutGame,mover,3,4));
+ assert.match(E.undoMovement(scoutGame).message,/regained/);
+} // discovery, safe movement after a lock, and reacquisition
+
+{
+ const watch=E.newGame(4,{},{
+  ...scenario,terrain:[],enemyModules:{},
+  units:[{...scenario.units[0],x:1,y:4},{...scenario.units[3],x:5,y:4}]
+ }); // known watcher
+ const [runner,guard]=watch.units;
+ const weapon=E.weaponsFor(guard).find(w=>w.definitionId==='autocannon');
+ assert.ok(E.resolveAction(watch,guard,{type:'overwatch',weapon}).ok);
+ const result=E.resolveAction(watch,runner,{type:'move',x:2,y:4},()=>0.999);
+ assert.equal(result.reactions[0].hit,false);
+ assert.match(E.undoMovement(watch).message,/Overwatch triggered/);
+} // even missed overwatch commits movement

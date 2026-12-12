@@ -458,7 +458,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='utility'){
   const ability=missionAbilities(g,a).find(v=>v.id===action.ability?.id),target=action.target,p=utilityPreview(g,a,target,ability);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
-  g.movementHistory=[];a.ap-=p.cost;a.energy-=p.energy;
+  lockMovement(g);a.ap-=p.cost;a.energy-=p.energy;
   if(ability.effect==='shield'){
    a.activeShield=p.off?null:ability.id;
    return {ok:true,type:'utility',effect:'shield',sound:'select',message:a.name+' '+(p.off?'deactivates ':'activates ')+ability.name+'. '+a.energy+' Energy remaining.'}; // toggle result
@@ -483,13 +483,13 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='overwatch'){
   const p=overwatchPreview(g,a,action.weapon);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
-  g.movementHistory=[];a.ap-=p.cost;a.overwatch=action.weapon.id;a.aim=0;
+  lockMovement(g);a.ap-=p.cost;a.overwatch=action.weapon.id;a.aim=0;
   return {ok:true,type:'overwatch',sound:'select',message:a.name+' reserves '+action.weapon.name+' for overwatch. '+a.ap+' AP remaining.'}; // reservation
  } // overwatch
  if(['aim','brace','evade'].includes(action.type)){
   const p=tacticalPreview(g,a,action.type);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
-  if(g)g.movementHistory=[];
+  if(g)lockMovement(g);
   a.ap-=p.cost;
   if(action.type==='aim')a.aim=(a.aim??0)+1;
   else{
@@ -502,25 +502,34 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  if(action.type==='reload'){
   const w=weaponsFor(a).find(v=>v.id===action.weapon?.id),p=reloadPreview(a,w,g);
   if(!p.available)return {ok:false,reasons:p.reasons}; // rejected
-  g.movementHistory=[];
+  lockMovement(g);
   a.ap-=p.cost;a.magazines[w.id]+=p.amount;a.reserves[w.ammoType]-=p.amount;
   return {ok:true,type:'reload',sound:'select',message:a.name+' reloads '+w.name+'. '+a.magazines[w.id]+' of '+w.magazine+' loaded. '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve. '+a.ap+' action points remaining.'}; // result
  } // reload
  if(action.type==='move'){
   const p=g&&!g.done&&alive(a)&&reachable(knownGame(g,a.team),a).find(p=>p.x===action.x&&p.y===action.y);
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
-  if(a.team==='friendly'&&!g.fog){(g.movementHistory??=[]).push({id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,braced:a.braced,evading:a.evading,overwatch:a.overwatch,toX:p.x,toY:p.y});} // reversible movement
+  if(a.team==='friendly'){(g.movementHistory??=[]).push({fog:g.fog?structuredClone(g.fog):null,id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,braced:a.braced,evading:a.evading,overwatch:a.overwatch,toX:p.x,toY:p.y});} // reversible movement
   a.aim=0;a.braced=false;a.evading=false;a.overwatch=null;
   const reactions=[];let cost=0;
   for(const step of p.path){
    if(blocked(g,step.x,step.y)){
+    if(a.team==='friendly')lockMovement(g,'Movement was interrupted.');
     if(g.fog&&a.team==='friendly')g.onIntel?.('Movement stopped before '+coord(step.x,step.y)+'.','select');
     break;
    } // actual occupancy still governs movement
    a.x=step.x;a.y=step.y;a.mp--;cost++;
    if(g.fog){
     const wasVisible=detected(g,'friendly',a);
+    const previous=g.fog.contacts.friendly;
     updateContacts(g);
+    if(a.team==='friendly'&&g.movementHistory.length){
+     for(const [id,contact] of g.fog.contacts.friendly){
+      if(!previous.has(id))lockMovement(g,g.movementHistory.at(-1).fog.seen.has(id)?'Enemy contact regained.':'New enemy contact discovered.');
+      else if(contact.level>previous.get(id).level)lockMovement(g,'New contact information revealed.');
+      if(!g.movementHistory.length)break;
+     } // check every step, even if contact is lost before arrival
+    } // friendly movement
     if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(contactName(g,'friendly',a)+' moves to '+coord(a.x,a.y)+'.','move',{actor:contactName(g,'friendly',a),type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
    } // observe each movement step before reactions
    for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
@@ -531,7 +540,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
     const w=reaction.weapon;
     const result=resolveAction(g,enemy,{type:'attack',target:a,weapon:w,reaction:true},random);
     if(result.ok)reactions.push({...result,actor:enemy.id,weapon:w.definitionId??w.id}); // reaction
-    g.movementHistory=[];
+    lockMovement(g,'Overwatch triggered.');
    } // watchers
    if(!alive(a)||outcome(g))break;
   } // path steps
@@ -546,7 +555,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
  const p=reaction?reactionPreview(view,a,b)?.preview:attackPreview(a,b,w,view);
  if(!p)return {ok:false,reasons:['Reaction unavailable']}; // invalid reaction
  if(!p.available)return {ok:false,reasons:p.reasons}; // rejected attack
- if(g)g.movementHistory=[];
+ if(g)lockMovement(g);
  if(reaction)a.rp--;else a.ap-=p.cost;
  a.aim=0;if(!reaction){a.braced=false;a.evading=false;}a.overwatch=null;
  if(p.energyCost)a.energy-=p.energyCost;
@@ -797,7 +806,7 @@ export function overwatchChoice(g,u){
 } // overwatchChoice
 export function enemyRound(g,report){
  if(g.done||outcome(g))return;
- g.movementHistory=[];
+ lockMovement(g);
  endRadarJam(g,'friendly');
  for(const u of g.units.filter(u=>u.team==='friendly'))u.aim=0;
  for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
@@ -833,17 +842,23 @@ export function enemyRound(g,report){
  } // enemy loop
  endRadarJam(g,'enemy');
  if(!outcome(g)){
+  g.undoReason='';
   g.round++;
   for(const u of g.units.filter(u=>u.team==='friendly'&&alive(u)))resetUnit(u);
  } // reset
 } // enemyRound
 
+function lockMovement(g,reason='Another action was committed.'){
+ g.movementHistory=[];
+ g.undoReason=reason;
+} // lockMovement
 export function undoMovement(g){
  const step=g?.movementHistory?.at(-1);
- if(g?.done||!step)return {ok:false,message:'No movement available to undo.'}; // unavailable
+ if(g?.done||!step)return {ok:false,message:g?.done?'Battle ended.':g?.undoReason?'Cannot undo movement. '+g.undoReason:'No previous movement this turn.'}; // unavailable
  const u=g.units.find(v=>v.id===step.id&&alive(v));
  if(!u||u.x!==step.toX||u.y!==step.toY||blocked(g,step.x,step.y))return {ok:false,message:'Previous position is no longer available.'}; // stale
  g.movementHistory.pop();
+ if(step.fog)g.fog=step.fog;
  u.x=step.x;u.y=step.y;u.mp=step.mp;u.aim=step.aim??0;u.braced=step.braced??false;u.evading=step.evading??false;u.overwatch=step.overwatch??null;
  if(typeof g.onAction==='function')g.onAction({round:g.round,actor:u.id,type:'undo',destination:{x:u.x,y:u.y},restoredMP:u.mp}); // diagnostic undo
  return {ok:true,unit:u,message:u.name+' movement undone. Returned to '+coord(u.x,u.y)+'. '+u.mp+' movement points remaining.'}; // result
@@ -900,3 +915,49 @@ export function selectRankedTarget(g,u,currentId,mode='nearest',backward=false,t
  const i=targets.findIndex(v=>v.id===currentId);
  return targets[i<0?(backward?targets.length-1:0):(i+(backward?-1:1)+targets.length)%targets.length];
 } // selectRankedTarget
+
+// Project only current squad knowledge. Never run movement, detection or random rolls.
+export function firingPlan(g,a,b,x,y){
+ if(!a||g.done||!alive(a))return 'No active mech.';
+ const known=knownGame(g,a.team);
+ if(!b||!known.units.includes(b)||!alive(b))return 'No detected target. Select an enemy with E.';
+ const here=x===a.x&&y===a.y;
+ const step=here?null:reachable(known,a).find(p=>p.x===x&&p.y===y);
+ if(!here&&!step)return coord(x,y)+' is unreachable. Choose a reachable square or press Home.';
+ const shooter=here?a:{...a,x,y,aim:0,evading:false,braced:false,overwatch:null}; // projected state
+ const name=u=>contactName(g,a.team,u);
+ const view={...known,displayName:name,units:known.units.map(u=>u===a?shooter:u)}; // replace origin
+ const lines=[coord(x,y)+', '+(step?.cost??0)+' MP. Target '+name(b)+' at '+coord(b.x,b.y)+'.'];
+ for(const w of weaponsFor(a)){
+  const p=attackPreview(shooter,b,w,view);
+  lines.push(w.name+'. '+(p.available?'Range '+p.range+', ready':p.reasons.join('. '))+'.');
+  if(!w.blastRadius)continue;
+  function impact(t,q){
+   if(!q.available||!q.blast.some(hit=>hit.unit===b))return null;
+   const enemies=q.blast.filter(hit=>hit.unit.team!==a.team);
+   const friends=q.blast.filter(hit=>hit.unit.team===a.team);
+   const risks=friendlyFireRisk(shooter,t,w,view,q);
+   const score=enemies.length-100*risks.length-100*friends.length;
+   const summary='On impact, '+enemies.length+' hostile, '+friends.length+' friendly. '+q.blast.map(hit=>name(hit.unit)).join(', ')+'.';
+   const warning=risks.length?' Friendly fire risk including scatter: '+risks.map(r=>name(r.unit)).join(', ')+'.':'';
+   return {score,text:summary+warning}; // no hidden armor or damage estimates
+  } // impact
+  const direct=impact(b,p);
+  if(direct)lines.push(direct.text);
+  let best=direct;
+  for(let dy=-w.blastRadius;dy<=w.blastRadius;dy++){
+   for(let dx=-w.blastRadius;dx<=w.blastRadius;dx++){
+    const tx=b.x+dx,ty=b.y+dy;
+    if(!inBounds(view,tx,ty)||Math.abs(dx)+Math.abs(dy)>w.blastRadius)continue;
+    const t=squareTarget(view,tx,ty);
+    if(t===b||t.team===a.team)continue;
+    const option=impact(t,attackPreview(shooter,t,w,view));
+    if(option&&(!best||option.score>best.score||option.score===best.score&&best.ground&&!t.square)){
+     best={...option,ground:t.square,label:coord(tx,ty)+(t.square?'':', '+name(t))}; // prefer a contact on ties
+    } // alternate impact
+   } // columns
+  } // rows
+  if(best&&best!==direct)lines.push('Alternate aim point '+best.label+'. '+best.text);
+ } // mounted weapons
+ return lines.join(' ');
+} // firingPlan

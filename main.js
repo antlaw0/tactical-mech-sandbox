@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=311';
+import * as E from './engine.js?v=320';
 import * as A from './audio.js?v=303';
 import {phaseSummary,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=302';
 import * as G from './garage.js?v=31';
@@ -266,7 +266,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.weaponsFor(u).map(w=>({id:w.id,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.31.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.32.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -449,6 +449,11 @@ function render(){
 function finish(){
  const end=E.outcome(g);if(end&&!g.done){g.done=true;report(end,end.startsWith('Victory')?'victory':'defeat');} // end
 } // finish
+function planShot(){
+ const msg=E.firingPlan(g,active(),target(),cursor.x,cursor.y);
+ $('threatResult').textContent=msg;
+ announceAction(msg);
+} // planShot
 function assessCursor(){
  if(!g||$('game').hidden)return;
  const view=playerView();
@@ -462,7 +467,7 @@ function assessCursor(){
 function undoLastMove(){
  const result=E.undoMovement(g);
  if(result.ok){
-  unitId=result.unit.id;cursor={x:result.unit.x,y:result.unit.y};render();returnSquare(cursor.x,cursor.y);
+  friendlyCycle=null;unitId=result.unit.id;cursor={x:result.unit.x,y:result.unit.y};render();returnSquare(cursor.x,cursor.y);
  } // restore position and command
  delay=0;report(result.message,result.ok?'select':'');
 } // undoLastMove
@@ -670,6 +675,7 @@ $('cursorPad').addEventListener('keydown',event=>{
  else if(event.key.toLowerCase()==='b'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('brace');} // brace
  else if(event.key.toLowerCase()==='v'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();tacticalAction('evade');} // evade
  else if(event.key.toLowerCase()==='n'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();scanTerrain();} // nearby terrain
+ else if(event.key.toLowerCase()==='p'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();planShot();} // projected attacks
  else if(event.key.toLowerCase()==='d'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();assessCursor();} // danger assessment
  else if(event.key.toLowerCase()==='u'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();undoLastMove();} // undo movement
  else if(event.key.toLowerCase()==='t'&&!event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();if(!g.done)openActions(cursor.x,cursor.y,false,true);} // target square
@@ -682,6 +688,7 @@ for(const btn of $('cursorDirections').querySelectorAll('button')){
  btn.onclick=()=>{const [dx,dy]=btn.dataset.cursorDir.split(',').map(Number);setCursor(cursor.x+dx,cursor.y+dy);}; // mobile navigation
 } // directional buttons
 $('targetingMode').onclick=()=>{if(!g.done){setTargetingMode(!targetingMode);$('cursorSpeech').textContent=targetingMode?'Targeting mode. Activate a square to choose a weapon.':'Movement mode.';}}; // mobile targeting
+$('planShot').onclick=planShot;
 $('assessThreat').onclick=assessCursor;
 $('undoMove').onclick=undoLastMove;
 $('cursorHome').onclick=()=>{const a=active();if(a)returnSquare(a.x,a.y);}; // jump home

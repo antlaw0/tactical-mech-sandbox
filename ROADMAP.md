@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 9, 2026. Current version 0.31.2. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 11, 2026. Current version 0.32.0. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -92,3 +92,7 @@ First Contact gains passive masking, targeted jamming, advanced radar and target
 Read GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md, and current source relevant to next milestone. Continue directly on main using GitHub tools. Use the 0.29 preset matrix for further Energy and utility testing. Update these documents and README with every substantive release; note exact tests, limitations and decisions. User prefers screen-reader-friendly plain text and code closing-brace comments.
 
 Version 0.30.3 adds N in battlefield keyboard mode for Scan nearby terrain. Enemy narration continues during ordinary navigation and ends on explicit skip, a new enemy phase, mission restart or exit, or disabling the assistant voice.
+
+## 0.32.0 — Movement planning
+
+Implemented conditional undo in First Contact, reasons for blocked undo, and on-demand attack forecasts with alternate blast centers. Regression coverage includes the I6 shot, terrain-free ground targeting, three consecutive undos, discovery and reacquisition. Check P, R and repeated U with NVDA during the next playtest.

@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.31.2.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.32.0.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=312)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=320)
 
 ## Canonical project documentation
 
@@ -223,3 +223,5 @@ Signature masking blocks passive radar, including advanced radar. A detected ene
 Version 0.31.1 asks for confirmation before a manually fired explosive shot when its intended impact, scatter, or a cover impact could hurt a friendly mech. Cancel shot is focused first.
 
 Version 0.31.2 starts arrow-key exploration from the commanded mech after an E or F shortcut, including the Alt and Ctrl variants. The first arrow key explores one square in its direction.
+
+Version 0.32.0 adds movement planning. In battlefield mode, select an enemy with E, explore a destination with arrows and press P for a weapon and blast preview. Home then P checks the current position. T opens targeting on any square. U reverses one safe movement command per press, including in First Contact.
