@@ -1,4 +1,4 @@
-import {soundSamples} from './sound-samples.js?v=334';
+import {soundSamples} from './sound-samples.js?v=335';
 
 // Prerecorded cues share the same volume control as synthesized effects.
 const decodedSamples=new Map();
@@ -14,21 +14,21 @@ function preloadSamples(){
  }
 }
 // The full whistle and the two-second impact excerpt must finish even at accelerated phase speeds.
-const protectedCues=new Map([['artillery-incoming',.85],['artillery-impact',.48]]);
+const protectedCues=new Map([['artillery-incoming',.85],['artillery-impact',.48],['blast-impact',.48]]);
 export function cueSeconds(kind){
  const fallback=protectedCues.get(kind);
  if(!fallback)return 0;
  const duration=decodedSamples.get(soundSamples[kind][0])?.duration??fallback;
- return kind==='artillery-impact'?Math.min(duration,2):duration;
+ return kind==='artillery-incoming'?duration:Math.min(duration,2);
 } // cueSeconds
-function playSample(kind,delay){
+function playSample(kind,delay,scale){
  const available=(Object.hasOwn(soundSamples,kind)?soundSamples[kind]:[]).filter(name=>decodedSamples.has(name));
  if(!available.length)return false;
  const source=ctx.createBufferSource(),gain=ctx.createGain();
  source.buffer=decodedSamples.get(available[Math.floor(Math.random()*available.length)]);
  const start=ctx.currentTime+delay;
  const duration=cueSeconds(kind)||Math.min(source.buffer.duration,kind==='explosion'?2:kind.startsWith('mobility-')?.8:1.5);
- const volume=kind==='explosion'?.58:.48;
+ const volume=(kind==='explosion'?.58:.48)*scale;
  gain.gain.setValueAtTime(volume,start);
  gain.gain.setValueAtTime(volume,start+Math.max(0,duration-.10));
  gain.gain.linearRampToValueAtTime(0,start+duration);
@@ -71,14 +71,14 @@ function noise(duration,vol,freq,delay=0){
  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=freq;
  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);s.connect(f);f.connect(g);g.connect(master);s.start(t);
 } // noise
-export function play(kind,delay=0){
+export function play(kind,delay=0,scale=1){
  if(!enabled)return;
- if(!ctx||ctx.state!=='running'){init().then(ok=>{if(ok&&enabled)playNow(kind,delay);});return;} // queue until audio resumes
- playNow(kind,delay);
+ if(!ctx||ctx.state!=='running'){init().then(ok=>{if(ok&&enabled)playNow(kind,delay,scale);});return;} // queue until audio resumes
+ playNow(kind,delay,scale);
 } // play
-function playNow(kind,delay=0){
+function playNow(kind,delay=0,scale=1){
  if(!enabled||!ctx||ctx.state!=='running')return;
- if(playSample(kind,delay))return;
+ if(playSample(kind,delay,scale))return;
  if(kind.startsWith('mobility-'))kind='move';
  switch(kind){
  case 'test':tone(440,440,.32,.4,'triangle',delay);tone(660,660,.4,.4,'triangle',delay+.4);break;
@@ -114,8 +114,9 @@ function playNow(kind,delay=0){
  case 'artillery':noise(.42,.42,630,delay);tone(95,32,.45,.32,'triangle',delay);break;
  case 'grenade-launcher':tone(160,75,.16,.25,'triangle',delay);noise(.12,.26,1400,delay);break;
  case 'artillery-incoming':tone(1850,240,.85,.15,'sine',delay);break;
+ case 'blast-impact':
  case 'artillery-impact':
- case 'explosion':noise(.44,.45,620,delay);tone(90,30,.48,.30,'triangle',delay);break;
+ case 'explosion':noise(.44,.45*scale,620,delay);tone(90,30,.48,.30*scale,'triangle',delay);break;
  case 'impact-minor':noise(.11,.23,3300,delay);tone(780,420,.12,.12,'triangle',delay);break;
  case 'impact-moderate':noise(.21,.32,1900,delay);tone(200,80,.23,.24,'triangle',delay);break;
  case 'impact-heavy':noise(.34,.42,900,delay);tone(110,40,.35,.32,'triangle',delay);break;

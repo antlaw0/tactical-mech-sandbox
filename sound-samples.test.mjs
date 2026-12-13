@@ -47,3 +47,28 @@ const presenter=createPresenter({
 }); // simulated playback
 await presenter.run(compactEvents([{sound:'artillery',attack:{hit:true},text:'Hit.'}]),{speed:2});
 assert.deepEqual(timeline,['artillery',275,'artillery-incoming',1700,'artillery-impact',2000,'hit',110]);
+
+import {catalog} from './equipment.js';
+import {cueGain} from './presentation.js';
+const explosives=catalog.filter(w=>w.type==='explosive');
+assert.equal(explosives.length,5);
+for(const weapon of explosives){
+ for(const roll of [0,.999]){
+  const actor=E.createUnit({id:'a',team:'friendly',x:0,y:0,hp:100,maxAP:8,energy:30,equippedWeapons:[weapon],magazines:{[weapon.id]:3},reserves:{[weapon.ammoType]:0}}); // loaded test unit
+  const target=E.createUnit({id:'b',team:'enemy',x:4,y:0,hp:100}); // intended square
+  const actions=[];
+  const game={units:[actor,target],width:10,height:5,terrain:new Map(),onAction:e=>actions.push(e)}; // open map
+  const result=E.resolveAction(game,actor,{type:'attack',weapon,target},()=>roll);
+  assert.ok(result.ok,weapon.id+': '+result.reasons);
+  const expected=roll===0?0:weapon.blastRadius?1:null;
+  assert.equal(result.blastDistance,expected,weapon.id);
+  const events=sequentialEvents(actions,game.units);
+  if(weapon.id==='artillery')assert.ok(events.some(e=>e.sound==='artillery-incoming'));
+  const blasts=events.filter(e=>['blast-impact','artillery-impact'].includes(e.sound));
+  assert.equal(blasts.length,expected===null?0:1);
+  if(blasts.length)assert.equal(blasts[0].gain,expected===0?1:.6);
+  if(result.damage>0)assert.ok(events.findIndex(e=>e.sound==='hit')>events.indexOf(blasts[0]));
+ } // direct and missed attacks
+} // explosive catalog
+assert.equal(cueGain('blast-impact',{blastDistance:2}),.36);
+assert.equal(cueGain('hit',{blastDistance:2}),1);

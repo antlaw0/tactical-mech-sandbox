@@ -30,6 +30,7 @@ export const soundSamples = {
  rocket: ['rocket_fire', 'rocket'],
  artillery: ['howitzerFire_artillery'],
  'artillery-incoming': ['artilleryShriek'],
+ 'blast-impact': ['explosionSmall'],
  'artillery-impact': ['expl_massiveExplosion'],
  'grenade-launcher': ['grenadeLauncher'],
  hit: ['mechHit_small_ricMetal1', 'mechHit2_ricMetal2', 'mechHit3_ricMetal3',

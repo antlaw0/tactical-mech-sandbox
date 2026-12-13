@@ -24,14 +24,20 @@ export function activationSummary(actions,units){
  return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+(g.criticals?g.criticals+' critical hits. ':'')+g.damage+' Armor damage.');
 } // activationSummary
 const energyWeapons=new Set(['laser','pulse-laser','heavy-laser','plasma-cannon','plasma-sword','plasma-greatsword']);
-export function attackSounds(weapon,{hit,critical,destroyed,damage,impact=true}){
- if(weapon==='artillery'){
-  const cues=['artillery','artillery-incoming'];
-  if(impact)cues.push('artillery-impact');
+export function cueGain(cue,attack){
+ if(cue!=='blast-impact'&&cue!=='artillery-impact')return 1;
+ return .6**(attack?.blastDistance??0);
+} // cueGain
+export function attackSounds(weapon,{hit,critical,destroyed,damage,impact=true,blastDistance}){
+ if(blastDistance!==undefined||weapon==='artillery'){
+  const cues=weapon?[weapon]:[];
+  if(weapon==='artillery')cues.push('artillery-incoming');
+  if(!impact||blastDistance===null)return cues;
+  cues.push(weapon==='artillery'?'artillery-impact':'blast-impact');
   if(impact&&(damage===undefined?hit:damage>0))cues.push('hit');
   if(hit&&critical)cues.push('critical');
   return cues;
- } // artillery
+ } // explosive attack
  return [weapon,hit?(energyWeapons.has(weapon)?'impact-energy':'hit'):null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues
 } // attackSounds
 
@@ -44,7 +50,7 @@ export function compactEvents(observations){
   if(actor&&actor!==acting)events.push({text:actor+'.'}); // identify the acting mech once
   if(actor||type==='attack')acting=actor;
   const sounds=attack?attackSounds(sound,attack):sound?[sound]:[];
-  for(const cue of sounds)events.push({sound:cue,duration:cue==='explosion'?450:attack&&cue===sound?550:220}); // paced effects
+  for(const cue of sounds)events.push({sound:cue,gain:cueGain(cue,attack),duration:cue==='explosion'?450:attack&&cue===sound?550:220}); // paced effects
   const next=observations[index+1];
   if(type==='move'&&next?.type==='move'&&next.actor===actor)continue; // speak only the final square of a continuous move
   events.push({text:text??verbs[type]??(type==='utility'?'Uses '+(effect??'utility')+'.':message)});
@@ -63,7 +69,7 @@ export function createPresenter({play,speak,cancelSpeech,cueSeconds=()=>0,wait=m
   stop();const token=generation;
   for(const event of events){
    if(token!==generation)return false;
-   if(event.sound)play(event.sound);
+   if(event.sound)play(event.sound,0,event.gain);
    if(event.text)await speak(event.text,event.key);
    else await wait(1000*cueSeconds(event.sound)||(event.duration??200)/speed);
   } // events
@@ -81,8 +87,8 @@ export function sequentialEvents(actions,units){
    const weapon=event.weapon==='body-slam'?{definitionId:'body-slam',melee:true}:actor?.equippedWeapons?.find(item=>item.id===event.weapon);
    const damaged=event.after.filter(unit=>event.before.some(before=>before.id===unit.id&&before.hp>unit.hp));
    const damage=damaged.map(unit=>(find(unit.id)?.name??unit.id)+(unit.hp<=0?' destroyed.':' loses '+(event.before.find(before=>before.id===unit.id).hp-unit.hp)+' Armor.')).join(' ');
-   const attack={impact:!!result.impact,damage:result.damage,hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
-   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':(weapon?.melee?'Uses ':'Fires ')+(weapon?.name??'weapon').split(' (')[0]+'.'+(result.aimText??'')+' ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
+   const attack={blastDistance:result.blastDistance,impact:!!result.impact,damage:result.damage,hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
+   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??(result.blastDistance!==undefined?weapon?.id:undefined)??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':(weapon?.melee?'Uses ':'Fires ')+(weapon?.name??'weapon').split(' (')[0]+'.'+(result.aimText??'')+' ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
   }else if(event.type==='move'){
    observations.push({actor:name,type:'move',sound:actor?.items?.find(item=>item.slots?.includes('mobility'))?.definitionId??'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
   }else{
