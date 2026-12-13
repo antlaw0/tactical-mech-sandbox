@@ -1,4 +1,4 @@
-import {soundSamples} from './sound-samples.js?v=333';
+import {soundSamples} from './sound-samples.js?v=334';
 
 // Prerecorded cues share the same volume control as synthesized effects.
 const decodedSamples=new Map();
@@ -13,13 +13,21 @@ function preloadSamples(){
    .catch(()=>{}); // Each missing or unsupported clip retains its synthesized cue.
  }
 }
+// The full whistle and the two-second impact excerpt must finish even at accelerated phase speeds.
+const protectedCues=new Map([['artillery-incoming',.85],['artillery-impact',.48]]);
+export function cueSeconds(kind){
+ const fallback=protectedCues.get(kind);
+ if(!fallback)return 0;
+ const duration=decodedSamples.get(soundSamples[kind][0])?.duration??fallback;
+ return kind==='artillery-impact'?Math.min(duration,2):duration;
+} // cueSeconds
 function playSample(kind,delay){
  const available=(Object.hasOwn(soundSamples,kind)?soundSamples[kind]:[]).filter(name=>decodedSamples.has(name));
  if(!available.length)return false;
  const source=ctx.createBufferSource(),gain=ctx.createGain();
  source.buffer=decodedSamples.get(available[Math.floor(Math.random()*available.length)]);
  const start=ctx.currentTime+delay;
- const duration=Math.min(source.buffer.duration,kind==='explosion'?2:kind.startsWith('mobility-')?.8:1.5);
+ const duration=cueSeconds(kind)||Math.min(source.buffer.duration,kind==='explosion'?2:kind.startsWith('mobility-')?.8:1.5);
  const volume=kind==='explosion'?.58:.48;
  gain.gain.setValueAtTime(volume,start);
  gain.gain.setValueAtTime(volume,start+Math.max(0,duration-.10));
@@ -71,6 +79,7 @@ export function play(kind,delay=0){
 function playNow(kind,delay=0){
  if(!enabled||!ctx||ctx.state!=='running')return;
  if(playSample(kind,delay))return;
+ if(kind.startsWith('mobility-'))kind='move';
  switch(kind){
  case 'test':tone(440,440,.32,.4,'triangle',delay);tone(660,660,.4,.4,'triangle',delay+.4);break;
  case 'move':tone(90,40,.18,.23,'triangle',delay);noise(.16,.15,350,delay);break;
@@ -104,6 +113,8 @@ function playNow(kind,delay=0){
  case 'missile':case 'guided-missile':case 'rocket':noise(.48,.30,kind==='guided-missile'?1400:850,delay);tone(kind==='rocket'?210:110,45,.55,.22,'triangle',delay+.12);break;
  case 'artillery':noise(.42,.42,630,delay);tone(95,32,.45,.32,'triangle',delay);break;
  case 'grenade-launcher':tone(160,75,.16,.25,'triangle',delay);noise(.12,.26,1400,delay);break;
+ case 'artillery-incoming':tone(1850,240,.85,.15,'sine',delay);break;
+ case 'artillery-impact':
  case 'explosion':noise(.44,.45,620,delay);tone(90,30,.48,.30,'triangle',delay);break;
  case 'impact-minor':noise(.11,.23,3300,delay);tone(780,420,.12,.12,'triangle',delay);break;
  case 'impact-moderate':noise(.21,.32,1900,delay);tone(200,80,.23,.24,'triangle',delay);break;

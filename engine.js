@@ -225,7 +225,7 @@ function presentFogAction(g,actor,action,result){
  const strike=action.weapon.melee;
  const subject=visible?shooter+(strike?' uses':' fires')+(identified?' '+action.weapon.name:'')+(detected(g,'friendly',primary)&&!primary.square?(strike?' against ':' at ')+contactName(g,'friendly',primary):'')+'.':'Fire from an unidentified attacker.';
  const details=visibleHits.map(({unit,damage})=>contactName(g,'friendly',unit)+' takes '+damage+' damage.'+(alive(unit)?'':' Destroyed.')).join(' ');
- const attack={hit:visible?result.hit:visibleHits.length>0,critical:visible&&result.critical,destroyed:visibleHits.some(({unit})=>!alive(unit))}; // observable attack outcome
+ const attack={impact:!!result.impact,damage:visibleHits.reduce((sum,h)=>sum+h.damage,0),hit:visible?result.hit:visibleHits.length>0,critical:visible&&result.critical,destroyed:visibleHits.some(({unit})=>!alive(unit))}; // observable attack outcome
  g.onIntel?.((action.reaction?'Overwatch. ':'')+subject+(identified?result.aimText:'')+' '+(result.critical&&visible?'Critical hit. ':'')+(details||'No confirmed damage.')+(actor.team==='friendly'&&!action.reaction?' '+actor.ap+' AP remaining.':''),visible?(identified?action.weapon.definitionId??result.sound:'gun'):'',{
   actor:shooter,type:'attack',reaction:action.reaction,attack,
   text:(action.reaction?'Overwatch. ':'')+(identified?(strike?'Uses ':'Fires ')+action.weapon.name.split(' (')[0]+'.'+result.aimText+' ':visible?'Attacks. ':'Unidentified fire. ')+(attack.critical?'Critical. ':'')+(details|| (attack.hit?'Hit.':'Miss.'))
@@ -529,6 +529,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
   if(a.team==='friendly'){(g.movementHistory??=[]).push({fog:g.fog?structuredClone(g.fog):null,id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,aimWeapon:a.aimWeapon,aimTarget:a.aimTarget,braced:a.braced,evading:a.evading,overwatch:a.overwatch,toX:p.x,toY:p.y});} // reversible movement
   clearAim(a);a.braced=false;a.evading=false;a.overwatch=null;
+  const sound=a.items?.find(item=>item.slots?.includes('mobility'))?.definitionId??'move';
   const reactions=[];let cost=0;
   for(const step of p.path){
    if(blocked(g,step.x,step.y)){
@@ -549,7 +550,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
       if(!g.movementHistory.length)break;
      } // check every step, even if contact is lost before arrival
     } // friendly movement
-    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(contactName(g,'friendly',a)+' moves to '+coord(a.x,a.y)+'.','move',{actor:contactName(g,'friendly',a),type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
+    if(wasVisible&&detected(g,'friendly',a))g.onIntel?.(contactName(g,'friendly',a)+' moves to '+coord(a.x,a.y)+'.',sound,{actor:contactName(g,'friendly',a),type:'move',text:'Moves to '+coord(a.x,a.y)+'.'});
    } // observe each movement step before reactions
    for(const enemy of g.units.filter(v=>alive(v)&&v.team!==a.team&&v.overwatch)){
     if(!alive(a)||outcome(g))break;
@@ -563,7 +564,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
    } // watchers
    if(!alive(a)||outcome(g))break;
   } // path steps
-  return {ok:true,type:'move',sound:'move',cost,reactions,path:p.path.slice(0,cost),message:a.name+(alive(a)?' moves to ':' destroyed at ')+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
+  return {ok:true,type:'move',sound,cost,reactions,path:p.path.slice(0,cost),message:a.name+(alive(a)?' moves to ':' destroyed at ')+coord(a.x,a.y)+'. Movement remaining '+a.mp+'.'}; // result
  } // move
  if(action.type!=='attack')return {ok:false,reasons:['Unknown action']}; // unsupported
  const b=action.target,w=attacksFor(a).find(v=>v.id===action.weapon.id)??action.weapon;
@@ -834,7 +835,7 @@ export function defensiveStanceChoice(g,u){
  return Math.min(brace,evade)<exposed?{type:evade<brace?'evade':'brace'}:null;
 } // defensiveStanceChoice
 export function reportMove(result,report){
- if(result.ok){report(result.message,result.sound);for(const reaction of result.reactions??[])report(reaction.message,reaction.sound,{attack:{hit:reaction.hit,critical:reaction.critical,destroyed:reaction.destruction}});} // move and reactions
+ if(result.ok){report(result.message,result.sound,{steps:result.path.length});for(const reaction of result.reactions??[])report(reaction.message,reaction.weapon??reaction.sound,{attack:{impact:!!reaction.impact,damage:reaction.damage,hit:reaction.hit,critical:reaction.critical,destroyed:reaction.destruction}});} // move and reactions
 } // reportMove
 export function overwatchChoice(g,u){
  if(g.fog)return overwatchChoice(knownGame(g,u.team),u); // use known threats

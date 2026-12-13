@@ -24,7 +24,14 @@ export function activationSummary(actions,units){
  return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+(g.criticals?g.criticals+' critical hits. ':'')+g.damage+' Armor damage.');
 } // activationSummary
 const energyWeapons=new Set(['laser','pulse-laser','heavy-laser','plasma-cannon','plasma-sword','plasma-greatsword']);
-export function attackSounds(weapon,{hit,critical,destroyed}){
+export function attackSounds(weapon,{hit,critical,destroyed,damage,impact=true}){
+ if(weapon==='artillery'){
+  const cues=['artillery','artillery-incoming'];
+  if(impact)cues.push('artillery-impact');
+  if(impact&&(damage===undefined?hit:damage>0))cues.push('hit');
+  if(hit&&critical)cues.push('critical');
+  return cues;
+ } // artillery
  return [weapon,hit?(energyWeapons.has(weapon)?'impact-energy':'hit'):null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues
 } // attackSounds
 
@@ -49,7 +56,7 @@ export function cinematicEvents(actions,units){
  return sequentialEvents(actions,units).filter(event=>event.sound);
 } // cinematicEvents
 
-export function createPresenter({play,speak,cancelSpeech,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+export function createPresenter({play,speak,cancelSpeech,cueSeconds=()=>0,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  let generation=0;
  function stop(){generation++;cancelSpeech();} // cancellation
  async function run(events,{speed=1}={}){
@@ -58,7 +65,7 @@ export function createPresenter({play,speak,cancelSpeech,wait=ms=>new Promise(re
    if(token!==generation)return false;
    if(event.sound)play(event.sound);
    if(event.text)await speak(event.text,event.key);
-   else await wait((event.duration??200)/speed);
+   else await wait(1000*cueSeconds(event.sound)||(event.duration??200)/speed);
   } // events
   return token===generation;
  } // run
@@ -74,10 +81,10 @@ export function sequentialEvents(actions,units){
    const weapon=event.weapon==='body-slam'?{definitionId:'body-slam',melee:true}:actor?.equippedWeapons?.find(item=>item.id===event.weapon);
    const damaged=event.after.filter(unit=>event.before.some(before=>before.id===unit.id&&before.hp>unit.hp));
    const damage=damaged.map(unit=>(find(unit.id)?.name??unit.id)+(unit.hp<=0?' destroyed.':' loses '+(event.before.find(before=>before.id===unit.id).hp-unit.hp)+' Armor.')).join(' ');
-   const attack={hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
+   const attack={impact:!!result.impact,damage:result.damage,hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
    observations.push({actor:name,type:'attack',sound:weapon?.definitionId??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':(weapon?.melee?'Uses ':'Fires ')+(weapon?.name??'weapon').split(' (')[0]+'.'+(result.aimText??'')+' ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
   }else if(event.type==='move'){
-   observations.push({actor:name,type:'move',sound:'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
+   observations.push({actor:name,type:'move',sound:actor?.items?.find(item=>item.slots?.includes('mobility'))?.definitionId??'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
   }else{
    observations.push({actor:name,type:event.type,effect:result.effect,sound:event.type,message:result.message});
   } // action observation

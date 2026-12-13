@@ -9,3 +9,41 @@ assert.deepEqual(attackSounds('gun',{hit:true}),['gun','hit']);
 for (const clip of Object.values(soundSamples).flat()) {
   assert.ok(existsSync(new URL('./sounds/'+clip+'.mp3',import.meta.url)),clip);
 }
+
+import * as E from './engine.js';
+import {compactEvents,sequentialEvents,createPresenter} from './presentation.js';
+const chassis=[
+ ['light','footstepSmall'],['standard','footstepMedium'],['heavy','footstepHeavy'],
+ ['treads','tankTreadMovement'],['hover','hoverMovement'],['quad','quadMovement']
+];
+for(const [part,clip] of chassis){
+ const sound='mobility-'+part;
+ assert.deepEqual(soundSamples[sound],[clip]);
+ for(const scenario of ['first-contact','scrap-yard']){
+  const game=E.newGame(1,{},scenario),actor=game.units[0],intel=[],actions=[];
+  actor.items.find(item=>item.slots.includes('mobility')).definitionId=sound;
+  game.onIntel=(message,sound,detail)=>intel.push({message,sound,...detail}); // visible events
+  game.onAction=event=>actions.push(event);
+  const {x,y}=E.reachable(game,actor).find(p=>p.cost===2);
+  const result=E.resolveAction(game,actor,{type:'move',x,y}); // two squares
+  assert.equal(result.ok,true);
+  const events=game.fog?compactEvents(intel):sequentialEvents(actions,game.units);
+  assert.deepEqual(events.filter(e=>e.sound).map(e=>e.sound),[sound,sound]);
+  E.reportMove(result,(_,cue,options)=>{
+   assert.equal(cue,sound);
+   assert.equal(options.steps,2);
+  }); // local movement
+ } // scenarios
+} // chassis
+const flight=['artillery','artillery-incoming','artillery-impact'];
+assert.deepEqual(attackSounds('artillery',{hit:true,damage:0}),flight);
+assert.deepEqual(attackSounds('artillery',{hit:false,damage:4}),[...flight,'hit']);
+assert.deepEqual(attackSounds('artillery',{hit:true,destroyed:true}),[...flight,'hit']);
+const timeline=[];
+const presenter=createPresenter({
+ play:cue=>timeline.push(cue),cancelSpeech:()=>{},speak:()=>{},
+ cueSeconds:cue=>cue==='artillery-incoming'?1.7:cue==='artillery-impact'?2:0,
+ wait:ms=>timeline.push(ms)
+}); // simulated playback
+await presenter.run(compactEvents([{sound:'artillery',attack:{hit:true},text:'Hit.'}]),{speed:2});
+assert.deepEqual(timeline,['artillery',275,'artillery-incoming',1700,'artillery-impact',2000,'hit',110]);
