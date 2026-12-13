@@ -629,3 +629,53 @@ assert.ok(E.friendlyFireRisk(coverShooter,coverEnemy,coverWeapon,coverRiskGame).
  assert.ok(act('evade').ok);
  assert.ok(pilot.evading&&!pilot.overwatch);
 } // persistent Aim and mutually exclusive stances
+
+{
+ const mover=E.createUnit({id:'runner',team:'enemy',profile:'sniper',x:0,y:1,hp:100,max:100,mp:4,tacticalIntelligence:5}); // elite mover
+ const watch=E.createUnit({id:'watch',team:'friendly',x:1,y:0,hp:100,rp:1,overwatch:'test',equippedWeapons:[{...E.weapons[0],id:'test',max:1}]}); // short watch zone
+ const game={seed:1,round:1,units:[mover,watch],terrain:new Map(),width:5,height:4}; // open board
+ const route=(x=2,y=1)=>E.tacticalRoutes(game,mover).find(p=>p.x===x&&p.y===y);
+ assert.equal(route().cost,4);
+ assert.equal(route().risk,0);
+ const danger=()=>route(1,1).risk;
+ const initial=danger();
+ assert.ok(initial>0);
+ mover.profile='assault';
+ assert.ok(danger()<initial);
+ mover.profile='defender';
+ const solo=danger();
+ game.units.push(E.createUnit({id:'ally',team:'enemy',x:2,y:0,hp:20})); // vulnerable ally acts later
+ assert.ok(danger()<solo);
+ game.units.pop();
+ mover.profile='sniper';mover.evasion=.3;
+ assert.ok(danger()<initial);
+ mover.evasion=0;mover.hp=10;
+ assert.ok(danger()>initial);
+ mover.hp=100;
+ game.units.push({...watch,id:'second',x:1,y:2}); // overlapping overwatch
+ assert.ok(danger()>initial);
+ game.units.pop();
+ game.fog={electronicWarfare:true,contacts:{enemy:new Map()}}; // undetected
+ assert.equal(route().cost,2);
+ game.fog.contacts.enemy.set('watch',{level:1}); // radar blip
+ assert.equal(route().cost,2);
+ game.fog.contacts.enemy.set('watch',{level:2}); // identified
+ assert.equal(route().cost,4);
+ delete game.fog;
+ mover.tacticalIntelligence=1;
+ while(E.noticesOverwatch(game,mover))game.seed++;
+ assert.equal(route().cost,2);
+ assert.equal(route().cost,2);
+ mover.tacticalIntelligence=5;
+ assert.equal(E.resolveAction(game,mover,{type:'move',x:2,y:1,path:[{x:2,y:1}]}).ok,false);
+ const result=E.resolveAction(game,mover,{type:'move',...route()});
+ assert.equal(result.cost,4);
+ assert.equal(result.reactions.length,0);
+ assert.equal(watch.overwatch,'test');
+ for(let level=1;level<=5;level++){
+  mover.tacticalIntelligence=level;
+  let noticed=0;
+  for(let seed=1;seed<=5000;seed++)if(E.noticesOverwatch({seed,round:1},mover))noticed++;
+  assert.ok(Math.abs(noticed/5000-level/5)<.025);
+ } // awareness distribution
+} // tactical route regression

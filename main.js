@@ -1,4 +1,4 @@
-import * as E from './engine.js?v=335';
+import * as E from './engine.js?v=340';
 import * as A from './audio.js?v=335';
 import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=335';
 import * as G from './garage.js?v=330';
@@ -296,10 +296,10 @@ function briefMessage(msg){
  return msg.replace(/\. [^.]+ has \d+ action points remaining\..*$/,' .').replace(/\. Movement remaining \d+\.$/,'.').replace(/\s+\.$/,'.');
 } // briefMessage
 function snapshotUnit(u){
- return {id:u.id,name:u.name,team:u.team,profile:u.profile,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
+ return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.33.5',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.34.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -544,10 +544,19 @@ function roster(team){
  return Array.from({length:maxSquadSize},(_,i)=>$(team+'Slot'+i).value).filter(Boolean);
 } // roster
 function encounterConfig(){
- return composeEncounter($('scenario').value,roster('friendly'),roster('enemy'));
+ const config=composeEncounter($('scenario').value,roster('friendly'),roster('enemy'));
+ const levels=[];
+ for(let i=0;i<maxSquadSize;i++)if($('enemySlot'+i).value)levels.push(Number($('training'+i).value));
+ config.units.filter(u=>u.team==='enemy').forEach((u,i)=>{u.tacticalIntelligence=levels[i]||E.training[u.build]||3;}); // preserve occupied slot order
+ return config;
 } // encounterConfig
 function refreshEncounter(){
  const f=roster('friendly'),e=roster('enemy');
+ for(let i=0;i<maxSquadSize;i++){
+  const build=$('enemySlot'+i).value,level=$('training'+i);
+  level.disabled=!build;
+  level.options[0].textContent=build?'Default level '+E.training[build]+', '+(20*E.training[build])+'% overwatch awareness':'Default for mech';
+ } // announce defaults
  let error='';
  try{encounterConfig();}catch(ex){error=ex.message;} // validate
  $('encounterSummary').textContent=f.length+' friendly versus '+e.length+' enemy combatants.';
@@ -563,9 +572,16 @@ function createRoster(team){
    const opt=document.createElement('option');opt.value=entry.id;opt.textContent=entry.name+(entry.id?' - '+entry.description:'');select.append(opt);
   } // choices
   select.onchange=refreshEncounter;wrap.append(label,select);holder.append(wrap);
+  if(team==='enemy'){
+   const level=document.createElement('select'),caption=document.createElement('label');
+   level.id='training'+i;caption.htmlFor=level.id;caption.textContent='Enemy slot '+(i+1)+' tactical intelligence';
+   options(level,[['','Default for mech'],[1,'1 Rookie, 20%'],[2,'2 Trained, 40%'],[3,'3 Experienced, 60%'],[4,'4 Veteran, 80%'],[5,'5 Elite, 100%']],'');
+   level.onchange=refreshEncounter;wrap.append(caption,level);
+  } // enemy training selector
  } // slots
 } // createRoster
 function defaultRoster(){
+ for(let i=0;i<maxSquadSize;i++)$('training'+i).value='';
  const s=scenarioById($('scenario').value);
  for(const team of ['friendly','enemy']){
   const choices=s.units.filter(u=>u.team===team).map(u=>u.build);

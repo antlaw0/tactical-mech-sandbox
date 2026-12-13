@@ -67,7 +67,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
    for(let i=0;i<100&&E.alive(u)&&u.ap>0&&!E.outcome(g);i++){
     const plan=(planners[team]??E.choosePlan)(g,u);
     if(!plan)break;
-    if(plan.p.cost)execute({type:'move',x:plan.p.x,y:plan.p.y});
+    if(plan.p.cost)execute({type:'move',x:plan.p.x,y:plan.p.y,path:plan.p.path});
     if(!E.alive(u)||E.outcome(g))break;
     if(plan.target&&!plan.target.square&&(!E.alive(plan.target)||!E.detected(g,team,plan.target)))continue;
     if(plan.reload)execute({type:'reload',weapon:plan.reload});
@@ -80,7 +80,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
    if(!E.alive(u)||E.outcome(g))continue;
    if(retreat[team]){
     const p=E.retreatPlan(g,u);
-    if(p)execute({type:'move',x:p.x,y:p.y});
+    if(p)execute({type:'move',x:p.x,y:p.y,path:p.path});
    } // retreat
    if(!E.alive(u)||E.outcome(g))continue;
    const utility=E.utilityChoice(g,u);if(utility)execute(utility);

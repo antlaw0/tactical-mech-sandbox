@@ -64,6 +64,7 @@ export function newGame(seed=Date.now(),loadouts={},scenario='scrap-yard'){
  const units=config.units.map(spec=>{
   const loadout=loadouts[spec.id]??(spec.build==='atlas'||spec.build==='viper'?loadouts[spec.build]:undefined)??defaultLoadout(spec.build);
   const {build,...unitSpec}=spec;
+  unitSpec.tacticalIntelligence??=training[build]??3;
   const items=loadout.items.map(item=>({...item,slots:[...item.slots]}));
   const module=spec.team==='enemy'&&config.enemyModules?.[build];
   if(module&&!loadouts[spec.id]&&!items.some(item=>item.definitionId===module[0])&&!items.some(item=>item.slots.includes(module[1])))items.push(makeInstance(module[0],[module[1]],spec.id+'-scenario-module'));
@@ -525,7 +526,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   return {ok:true,type:'reload',sound:'select',message:a.name+' reloads '+w.name+'. '+a.magazines[w.id]+' of '+w.magazine+' loaded. '+a.reserves[w.ammoType]+' '+w.ammoType+' reserve. '+a.ap+' action points remaining.'}; // result
  } // reload
  if(action.type==='move'){
-  const p=g&&!g.done&&alive(a)&&reachable(knownGame(g,a.team),a).find(p=>p.x===action.x&&p.y===action.y);
+  const p=g&&!g.done&&alive(a)&&movementRoute(g,a,action);
   if(!p)return {ok:false,reasons:['Destination unreachable']}; // rejected move
   if(a.team==='friendly'){(g.movementHistory??=[]).push({fog:g.fog?structuredClone(g.fog):null,id:a.id,x:a.x,y:a.y,mp:a.mp,aim:a.aim,aimWeapon:a.aimWeapon,aimTarget:a.aimTarget,braced:a.braced,evading:a.evading,overwatch:a.overwatch,toX:p.x,toY:p.y});} // reversible movement
   clearAim(a);a.braced=false;a.evading=false;a.overwatch=null;
@@ -646,6 +647,84 @@ export function outcome(g){
  if(!g.units.some(u=>u.team==='friendly'&&alive(u)))return 'Defeat. All friendly mechs destroyed.';
  return '';
 } // outcome
+// Awareness uses a separate deterministic roll per unit and round. Replanning
+// cannot reroll awareness or change the combat random stream.
+export const training={brawler:1,reaper:2,atlas:3,viper:3,titan:4,wraith:5}; // scenario defaults
+export function noticesOverwatch(g,u){
+ let hash=2166136261;
+ for(const ch of [g.seed??0,g.round??1,u.id].join(':'))hash=Math.imul(hash^ch.charCodeAt(0),16777619);
+ hash=Math.imul(hash^(hash>>>16),0x7feb352d);
+ hash=Math.imul(hash^(hash>>>15),0x846ca68b);
+ return ((hash^(hash>>>16))>>>0)/4294967296<(u.tacticalIntelligence??3)/5;
+} // noticesOverwatch
+function planningView(g,u){
+ const view=knownGame(g,u.team);
+ if(!g.fog?.electronicWarfare)return view;
+ const knownWatches=new Set(view.units.filter(v=>intelligenceLevel(g,u.team,v)>=2).map(v=>v.id));
+ return {...view,knownWatches}; // unidentified contacts reveal no overwatch
+} // planningView
+function watchCost(u,shots,protect){
+ const expected=shots.reduce((sum,q)=>sum+q.chance*expectedHitDamage(q),0);
+ const health=Math.max(1,u.hp),fraction=Math.min(1,health/(u.max||health));
+ const tolerance={assault:.55,scout:.85,defender:.75,sniper:1.8}[u.profile]??1;
+ const lethal=shots.reduce((sum,q)=>sum+q.damage,0)>=health;
+ return expected*tolerance*(protect ? .55 : 1)*(1+expected/health+1-fraction)+(lethal?35:0);
+} // watchCost
+export function tacticalRoutes(g,u){
+ if(g.fog)return tacticalRoutes(planningView(g,u),u);
+ const watchers=noticesOverwatch(g,u)?g.units.filter(v=>v.team!==u.team&&alive(v)&&v.overwatch&&v.rp>0&&(!g.knownWatches||g.knownWatches.has(v.id))):[];
+ if(!watchers.length)return reachable(g,u);
+ // A healthy defender can spend a known reaction before a weaker ally moves.
+ const screen=new Set();
+ if(u.profile==='defender'&&u.hp>u.max*.6){
+  const later=g.units.slice(g.units.findIndex(v=>v.id===u.id)+1).filter(v=>v.team===u.team&&alive(v)&&v.hp<u.hp);
+  for(const watcher of watchers)if(later.some(ally=>reactionPreview(g,watcher,ally)))screen.add(watcher.id);
+ } // potential protection
+ // Keep alternatives with distinct spent reactions. A watcher fires only once.
+ const cache=new Map(),seen=new Map(),routes=new Map();
+ let frontier=[{x:u.x,y:u.y,path:[],shots:new Map()}]; // origin
+ for(let step=1;step<=u.mp&&frontier.length;step++){
+  const next=new Map();
+  for(const prev of frontier)for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+   const x=prev.x+dx,y=prev.y+dy,k=key(x,y);
+   if(blocked(g,x,y)||prev.path.some(p=>p.x===x&&p.y===y))continue;
+   if(!cache.has(k)){
+    const target={...u,x,y,braced:false,evading:false,aim:0}; // movement clears stances
+    const sim={...g,units:g.units.map(v=>v.id===u.id?target:v)}; // hypothetical square
+    const triggers=[];
+    for(const watcher of watchers){
+     const q=reactionPreview(sim,watcher,target)?.preview;
+     if(q)triggers.push([watcher.id,q]);
+    } // known hostile reactions
+    cache.set(k,triggers);
+   } // square preview
+   const shots=new Map(prev.shots);
+   for(const [id,q] of cache.get(k))if(!shots.has(id))shots.set(id,q);
+   const risk=watchCost(u,[...shots.values()],shots.size===1&&screen.has(shots.keys().next().value));
+   const state=JSON.stringify([k,...[...shots.keys()].sort()]);
+   if((seen.get(state)??Infinity)<=risk)continue;
+   seen.set(state,risk);
+   const path=[...prev.path,{x,y}]; // traversed squares
+   next.set(state,{x,y,path,shots}); // next breadth layer
+   const old=routes.get(k);
+   if(!old||risk+.7*step<old.risk+.7*old.cost)routes.set(k,{x,y,path,cost:step,risk});
+  } // legal adjacent moves
+  frontier=[...next.values()];
+ } // movement budget
+ return [...routes.values()];
+} // tacticalRoutes
+function movementRoute(g,a,action){
+ const view=knownGame(g,a.team);
+ if(!action.path)return reachable(view,a).find(p=>p.x===action.x&&p.y===action.y);
+ const path=action.path;
+ if(!Array.isArray(path)||!path.length||path.length>a.mp)return null;
+ let last=a;
+ for(const p of path){
+  if(!p||!Number.isInteger(p.x)||!Number.isInteger(p.y)||distance(last,p)!==1||blocked(view,p.x,p.y))return null;
+  last=p;
+ } // validate the planned route against current knowledge
+ return last.x===action.x&&last.y===action.y?{x:last.x,y:last.y,path,cost:path.length}:null;
+} // movementRoute
 const profiles={assault:{risk:.15,cover:2,range:0},scout:{risk:.35,cover:3,range:0},defender:{risk:.6,cover:6,range:0},sniper:{risk:.45,cover:3,range:5}}; // AI weights
 function expectedHitDamage(preview){
  return preview.damage+(preview.criticalChance??0)*((preview.criticalDamage??preview.damage)-preview.damage);
@@ -701,7 +780,7 @@ function reloadOpportunity(g,u,foes,choices,best,scatterAware){
 } // reloadOpportunity
 export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
  if(g.fog){
-  const view=knownGame(g,u.team);
+  const view=planningView(g,u);
   return view.units.some(unit=>unit.team!==u.team&&alive(unit))?choosePlan(view,u,{scatterAware,proactiveReload}):scoutPlan(g,u);
  } // plan from current team contacts
  const foes=g.units.filter(v=>alive(v)&&v.team!==u.team),profile=profiles[u.profile]??profiles.assault;
@@ -712,18 +791,25 @@ export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
  if(closeOnly&&u.mp&&!foes.some(v=>distance(u,v)===1)){
   const path=reachable(g,{...u,mp:g.width*g.height}).find(p=>foes.some(v=>distance(p,v)===1));
   if(path&&path.cost>u.mp){
+   const routes=tacticalRoutes(g,u);
+   if(routes.some(p=>p.risk)){
+    const remaining=new Map(path.path.map((point,i)=>[key(point.x,point.y),path.cost-i-1]));
+    const score=p=>(remaining.get(key(p.x,p.y))??distance(p,path.path.at(-1)))+(p.risk??0);
+    const safe=routes.sort((a,b)=>score(a)-score(b))[0];
+    return safe&&score(safe)<path.cost?{p:safe}:null;
+   } // avoid a dangerous melee approach
    const step=path.path[u.mp-1];
    return {p:{...step,cost:u.mp,path:path.path.slice(0,u.mp)}}; // approach beyond attack range
   } // multi-turn path
  } // melee approach
- const spots=[{x:u.x,y:u.y,cost:0},...reachable(g,u)];
+ const spots=[{x:u.x,y:u.y,cost:0},...tacticalRoutes(g,u)];
  for(const p of spots){
   const simulated={...u,x:p.x,y:p.y,aim:p.cost?0:u.aim,braced:!p.cost&&u.braced,evading:!p.cost&&u.evading};
   const simGame={...g,units:g.units.map(v=>v.id===u.id?simulated:v)};
   const exposure=foes.reduce((sum,v)=>sum+Math.max(0,...attacksFor(v).map(w=>{const q=attackPreview({...v,ap:v.maxAP??2},simulated,w,simGame);return q.available?q.chance*expectedHitDamage(q):0;})),0);
   for(const v of foes){
    const d=distance(simulated,v);
-   const advance=-d-(sight(simulated,v,simGame)?0:4)-p.cost*.15-exposure*profile.risk*.1;
+   const advance=-(p.risk??0)-d-(sight(simulated,v,simGame)?0:4)-p.cost*.15-exposure*profile.risk*.1;
    if(!approach||advance>approach.score)approach={p,score:advance}; // approach
    for(const w of attacksFor(u)){
     const q=attackPreview(simulated,v,w,simGame);
@@ -732,7 +818,7 @@ export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
     if(value<=0)continue;
     const baseDamage=w.blastRadius?q.blast.find(e=>e.unit===v)?.damage??0:q.damage;
     const adjusted=value+(baseDamage>0?q.criticalChance*(hitValue(v,q.criticalDamage)-hitValue(v,baseDamage)):0);
-    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,adjusted):q.chance*adjusted)-p.cost*.7-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
+    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,adjusted):q.chance*adjusted)-p.cost*.7-(p.risk??0)-exposure*profile.risk+(cover(simulated,v,simGame)?profile.cover:0)-(profile.range?Math.abs(d-profile.range)*1.5:0);
     if(w.fallback){
      if(!fallback||score>fallback.score)fallback={p,target:v,weapon:w,score}; // reserve for a lack of other attacks
     }else if(!best||score>best.score)best={p,target:v,weapon:w,score}; // best equipped attack
@@ -749,11 +835,13 @@ export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
     const q=attackPreview(simulated,v,w,simGame);if(!q.available)continue;
     const value=q.blast.reduce((sum,e)=>sum+(e.unit.team===u.team?-2:1)*(Math.min(e.unit.hp,e.damage)+(e.damage>=e.unit.hp?20:0)),0);
     if(value<=0)continue;
-    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,value):q.chance*value)-p.cost*.7-exposure*profile.risk;
+    const score=(scatterAware?expectedAttackValue(simulated,v,w,simGame,q,value):q.chance*value)-p.cost*.7-(p.risk??0)-exposure*profile.risk;
     if(!best||score>best.score)best={p,target:v,weapon:w,score}; // square attack
    } // targets
   } // area weapons
  } // positions
+ if(best?.p.risk&&best.score<=0)best=null;
+ if(fallback?.p.risk&&fallback.score<=0)fallback=null;
  best??=fallback;
  const reloads=weaponsFor(u).filter(w=>w.ammoType&&(u.magazines?.[w.id]??0)<w.ammoCost&&reloadPreview(u,w,g).available).sort((a,b)=>b.damage-a.damage);
  const reload=best?(proactiveReload?reloadOpportunity(g,u,foes,reloads,best,scatterAware):null):reloads[0];
@@ -762,7 +850,7 @@ export function choosePlan(g,u,{scatterAware=true,proactiveReload=true}={}){
 } // choosePlan
 // Use remaining MP after attacks to reduce exposure without abandoning useful range.
 export function retreatPlan(g,u){
- if(g.fog)return retreatPlan(knownGame(g,u.team),u); // use known threats
+ if(g.fog)return retreatPlan(planningView(g,u),u); // use known threats
  if(!alive(u)||!u.mp||outcome(g))return null;
  const foes=g.units.filter(v=>alive(v)&&v.team!==u.team);
  if(weaponsFor(u).every(w=>w.melee))return null; // retain contact
@@ -779,11 +867,11 @@ export function retreatPlan(g,u){
   } // opposing mechs
   const nearest=Math.min(...foes.map(v=>distance(me,v)));
   const ideal=u.profile==='sniper'?5:Math.max(2,Math.min(4,...weaponsFor(u).map(w=>w.max)));
-  return risk+Math.abs(nearest-ideal)*2+p.cost*.5;
+  return risk+(p.risk??0)+Math.abs(nearest-ideal)*2+p.cost*.5;
  } // score
  const start={x:u.x,y:u.y,cost:0}; // current position
  let best=start,bestScore=score(start);
- for(const p of reachable(g,u)){
+ for(const p of tacticalRoutes(g,u)){
   const value=score(p);
   if(value<bestScore-1){best=p;bestScore=value;} // improve position
  } // reachable positions
@@ -857,7 +945,7 @@ export function enemyRound(g,report){
   while(alive(e)&&e.ap>0&&!outcome(g)){
    const plan=choosePlan(g,e);
    if(!plan)break;
-   if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y});reportMove(result,report);} // move
+   if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y,path:plan.p.path});reportMove(result,report);} // move
    if(!alive(e)||outcome(g))break;
    if(plan.target&&!plan.target.square&&!alive(plan.target))continue; // reaction splash may kill planned target
    if(plan.reload){const result=resolveAction(g,e,{type:'reload',weapon:plan.reload});if(!result.ok)break;report(result.message,result.sound);continue;} // reload
@@ -870,7 +958,7 @@ export function enemyRound(g,report){
   } // action loop
   const retreat=retreatPlan(g,e);
   if(retreat){
-   const result=resolveAction(g,e,{type:'move',x:retreat.x,y:retreat.y}); // reposition
+   const result=resolveAction(g,e,{type:'move',x:retreat.x,y:retreat.y,path:retreat.path}); // reposition
    reportMove(result,report);
   } // retreat
   const utility=utilityChoice(g,e);

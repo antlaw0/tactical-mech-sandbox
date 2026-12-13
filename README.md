@@ -1,8 +1,16 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.5.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.0.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=335)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=340)
+
+## Tactical intelligence
+
+Each occupied enemy slot has a tactical intelligence selector. Default levels are Brawler 1, Reaper 2, Atlas and Viper 3, Titan 4 and Wraith 5. Each level adds 20 percentage points of overwatch awareness, from 20% to 100%. Restore default combatants resets overrides. Battle reports record tacticalIntelligence per unit.
+
+One deterministic roll per mech per round controls whether it accounts for known overwatch during planning. Hidden contacts and unidentified radar blips cannot contribute. Movement still triggers eligible reactions even when the planner overlooked them. A committed move continues if a hidden unit is discovered along the way.
+
+Routes are scored using movement cost, expected damage after passive evasion and resistance, remaining armor, overlapping reactions and role. Assault units accept more exposure. Snipers avoid it. Healthy defenders give extra weight to shielding a weaker ally who acts later. A watcher contributes once per route. Safer detours consume actual movement points.
 
 ## Canonical project documentation
 
