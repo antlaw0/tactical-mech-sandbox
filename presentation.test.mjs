@@ -3,7 +3,7 @@ import {attackSounds,compactEvents} from './presentation.js';
 
 assert.deepEqual(attackSounds('machinegun',{hit:false}),['machinegun']);
 assert.deepEqual(attackSounds('machinegun',{hit:true}),['machinegun','hit']);
-assert.deepEqual(attackSounds('laser',{hit:true,critical:true,destroyed:true}),['laser','hit','critical','explosion']);
+assert.deepEqual(attackSounds('laser',{hit:true,critical:true,destroyed:true}),['laser','impact-energy','critical','explosion']);
 assert.deepEqual(attackSounds('',{hit:true,destroyed:true}),['hit','explosion']);
 const actions=compactEvents([
  {actor:'Titan',type:'aim',message:'Titan aims, plus 10 percentage points.'},

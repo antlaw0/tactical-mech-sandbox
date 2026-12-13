@@ -23,8 +23,9 @@ export function activationSummary(actions,units){
  } // attacks
  return [...groups.values()].map(g=>g.name+(g.reaction?' overwatch: ':' attacks: ')+g.hits+' of '+g.shots+' hits. '+(g.criticals?g.criticals+' critical hits. ':'')+g.damage+' Armor damage.');
 } // activationSummary
+const energyWeapons=new Set(['laser','pulse-laser','heavy-laser','plasma-cannon','plasma-sword','plasma-greatsword']);
 export function attackSounds(weapon,{hit,critical,destroyed}){
- return [weapon,hit?'hit':null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues
+ return [weapon,hit?(energyWeapons.has(weapon)?'impact-energy':'hit'):null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues
 } // attackSounds
 
 export function compactEvents(observations){

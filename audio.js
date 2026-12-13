@@ -1,4 +1,33 @@
-// Native Web Audio synthesis: no remote dependency or audio assets.
+import {soundSamples} from './sound-samples.js?v=333';
+
+// Prerecorded cues share the same volume control as synthesized effects.
+const decodedSamples=new Map();
+function preloadSamples(){
+ for(const name of new Set(Object.values(soundSamples).flat())){
+  const url=new URL('sounds/'+name+'.mp3',import.meta.url);
+  fetch(url).then(response=>{
+   if(!response.ok)throw new Error('Sound sample unavailable');
+   return response.arrayBuffer();
+  }).then(bytes=>ctx.decodeAudioData(bytes))
+   .then(buffer=>decodedSamples.set(name,buffer))
+   .catch(()=>{}); // Each missing or unsupported clip retains its synthesized cue.
+ }
+}
+function playSample(kind,delay){
+ const available=(Object.hasOwn(soundSamples,kind)?soundSamples[kind]:[]).filter(name=>decodedSamples.has(name));
+ if(!available.length)return false;
+ const source=ctx.createBufferSource(),gain=ctx.createGain();
+ source.buffer=decodedSamples.get(available[Math.floor(Math.random()*available.length)]);
+ const start=ctx.currentTime+delay;
+ const duration=Math.min(source.buffer.duration,kind==='explosion'?2:kind.startsWith('mobility-')?.8:1.5);
+ const volume=kind==='explosion'?.58:.48;
+ gain.gain.setValueAtTime(volume,start);
+ gain.gain.setValueAtTime(volume,start+Math.max(0,duration-.10));
+ gain.gain.linearRampToValueAtTime(0,start+duration);
+ source.connect(gain);gain.connect(master);
+ source.start(start,0,duration);
+ return true;
+}
 let ctx,master,enabled=true,level=.55,pending=null;
 export function status(){return !enabled?'Sound disabled':ctx?'Audio '+ctx.state:'Audio not initialized';} // status
 export function init(){
@@ -6,6 +35,7 @@ export function init(){
   if(!ctx){
    ctx=new (window.AudioContext||window.webkitAudioContext)();
    master=ctx.createGain();master.gain.value=enabled?level:0;master.connect(ctx.destination);
+   preloadSamples();
    ctx.addEventListener('statechange',()=>window.dispatchEvent(new Event('gameaudiochange')));
   } // create audio graph
   if(ctx.state==='running')return Promise.resolve(true);
@@ -40,6 +70,7 @@ export function play(kind,delay=0){
 } // play
 function playNow(kind,delay=0){
  if(!enabled||!ctx||ctx.state!=='running')return;
+ if(playSample(kind,delay))return;
  switch(kind){
  case 'test':tone(440,440,.32,.4,'triangle',delay);tone(660,660,.4,.4,'triangle',delay+.4);break;
  case 'move':tone(90,40,.18,.23,'triangle',delay);noise(.16,.15,350,delay);break;
@@ -79,11 +110,12 @@ function playNow(kind,delay=0){
  case 'impact-heavy':noise(.34,.42,900,delay);tone(110,40,.35,.32,'triangle',delay);break;
  case 'impact-severe':noise(.43,.46,650,delay);tone(85,30,.45,.32,'triangle',delay);tone(560,170,.27,.16,'sawtooth',delay+.12);break;
  case 'impact-destroyed':noise(.48,.48,780,delay);tone(120,25,.52,.35,'triangle',delay);tone(900,100,.32,.14,'sawtooth',delay+.15);break;
- case 'impact-shield':tone(1200,400,.28,.22,'sine',delay);tone(600,240,.28,.15,'triangle',delay);break;
+ case 'impact-energy':case 'impact-shield':tone(1200,400,.28,.22,'sine',delay);tone(600,240,.28,.15,'triangle',delay);break;
  case 'reaction':tone(880,880,.10,.19,'square',delay);tone(1320,1320,.16,.17,'square',delay+.14);break;
  case 'aim':tone(450,850,.22,.13,'sine',delay);break;
  case 'evade':tone(420,680,.18,.18,'sine',delay);break;
  case 'brace':noise(.21,.25,500,delay);tone(140,70,.25,.22,'triangle',delay);break;
+ case 'empty-magazine':noise(.06,.20,2400,delay);break;
  case 'reload':noise(.075,.24,2100,delay);noise(.10,.24,1100,delay+.20);break;
  case 'overwatch':tone(650,900,.12,.16,'triangle',delay);tone(900,900,.16,.15,'triangle',delay+.15);break;
  case 'utility':tone(360,720,.30,.19,'sine',delay);break;

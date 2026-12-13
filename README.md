@@ -2,7 +2,7 @@
 
 Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=332)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=333)
 
 ## Canonical project documentation
 
@@ -21,7 +21,7 @@ Read these documents and relevant source at the start of each development sessio
 - Cover is physical: scrap barricades are low cover, concrete barriers and rocks are full cover. Low cover halves accuracy per intervening square; full cover blocks fire. No adjacent bonus or direct-hit damage penalty.
 - AI evaluates legal firing positions and targets using expected damage, kill potential, exposure, movement cost, cover and profile-specific range preferences. Scout, defender and sniper profiles are provisional weights.
 - main.js owns the accessible UI, cursor, contextual menus, ARIA announcements and sound dispatch. Do not duplicate combat rules here.
-- audio.js synthesizes sound effects with Web Audio.
+- audio.js plays local MP3 effects from sounds/ through Web Audio and synthesizes fallback cues. sound-samples.js maps recordings to game events.
 - No fog of war, heat, shields or active reactions yet.
 
 ## Testing
