@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.2.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.33.4.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=333)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=334)
 
 ## Canonical project documentation
 
