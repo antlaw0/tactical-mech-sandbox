@@ -77,3 +77,8 @@ equipment.js defines melee parts and a separate intrinsic bodySlam. Use engine.w
 main.js initializes voiceSettings from the Assistant speech rate select and saves changes independently of garage data. The presenter waits for speech completion.
 
 Aim uses aimWeapon and aimTarget on each unit. attackPreview computes applicable levels, public estimates and actual odds. chanceText formats both P and menu forecasts. clearAim resets all three fields. Movement undo restores the binding. The engine replaces stances atomically. main.js asks for confirmation before a player replaces an active stance.
+
+
+## 0.34.1 — Monochrome battlefield
+
+style.css sizes desktop tracks using the row and column counts set by main.js. The corner Menu and narrow-screen placeholder share the same grid position. Focus on the keyboard proxy restores the board. Mission controls follow the grid in document order.

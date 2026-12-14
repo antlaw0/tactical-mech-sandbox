@@ -1,8 +1,12 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.0.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.1.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=340)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=341)
+
+## Full-window battlefield
+
+On desktop the battlefield fills the browser viewport. Use Menu in the top-left corner or scroll down for mission controls. Return to last square or press Alt+Shift+G for keyboard battlefield mode. Narrow screens keep controls below the map in a separate scrolling region.
 
 ## Tactical intelligence
 

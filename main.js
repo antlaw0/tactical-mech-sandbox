@@ -299,7 +299,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.34.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.34.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  g.onAction=event=>battleReport.actions.push(event);
  g.onIntel=observe;
  $('battleReportText').hidden=true;$('battleReportText').value='';$('battleReportStatus').textContent='';
@@ -439,7 +439,8 @@ function render(){
  $('destination').disabled=!dest.length;
  const board=$('board');
  board.style.gridTemplateColumns='repeat('+(g.width+1)+',minmax(0,1fr))';
- board.style.maxHeight='';
+ board.style.setProperty('--rows',g.height+1);
+ board.style.setProperty('--cols',g.width+1);
  board.style.setProperty('--map-ratio',String((g.width+1)/(g.height+1)));
  const oldCells=new Map([...board.querySelectorAll('[data-square]')].map(el=>[el.dataset.square,el]));
  const firstBuild=oldCells.size===0;
@@ -447,7 +448,20 @@ function render(){
  function axis(label){
   const cell=document.createElement('span');cell.className='axis';cell.setAttribute('aria-hidden','true');cell.textContent=label;board.append(cell);
  } // axis
- if(firstBuild){axis('');for(let x=0;x<g.width;x++)axis(String(x+1));} // axis header 
+ if(firstBuild){
+  const menu=document.createElement('button');
+  menu.id='boardMenu';
+  menu.type='button';
+  menu.textContent='Menu';
+  menu.setAttribute('aria-label','Menu, jump to mission controls');
+  menu.setAttribute('aria-controls','missionControls');
+  menu.onclick=()=>{
+   $('round').focus();
+   $('missionControls').scrollIntoView();
+  }; // jump to mission controls
+  board.append(menu);
+  for(let x=0;x<g.width;x++)axis(String(x+1));
+ } // axis header 
  for(let y=0;y<g.height;y++){
  if(firstBuild)axis(String.fromCharCode(65+y));
  for(let x=0;x<g.width;x++){
@@ -777,6 +791,14 @@ $('testSound').onclick=()=>{
 }; // test audio
 $('sound').addEventListener('change',audioStatus);
 
+// Keep the board visible when focus moves to the keyboard proxy below it.
+$('game').addEventListener('focusin',event=>{
+ if(event.target===$("cursorPad")||$('board').contains(event.target)){
+  $('game').scrollTop=0;
+ }else if($('missionControls').contains(event.target)){
+  event.target.scrollIntoView({block:'nearest'}); // reveal controls even after preventScroll
+ } // mission focus destination
+}); // focus routing
 function enterKeyboardMode(){
  if(!g||$('game').hidden)return;
  if($('squareMenu').open)closeActions(false);

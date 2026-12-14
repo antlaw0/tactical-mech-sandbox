@@ -96,3 +96,8 @@ Every mech has Body Slam. Heavy Warhammer ignores half of positive kinetic resis
 Combat assistant narration defaults to 1.8 times normal. Speech rate changes do not affect turns, sound effects or screen-reader settings.
 
 P and target actions give estimated hit chances until level 3 intelligence. Estimates ignore hidden target evasion. Fully analyzed targets use the actual chance. Critical chance is conditional on a direct hit. S reports remaining AP first without spending resources or moving the cursor.
+
+
+## 0.34.1 — Monochrome battlefield
+
+Black backgrounds and white lettering apply throughout. Circles indicate friendly units, diamonds indicate enemies, a solid inset border indicates the active unit, and a dashed cursor indicates location. Desktop cells adapt to the viewport without changing movement distances.
