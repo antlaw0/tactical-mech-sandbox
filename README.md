@@ -1,8 +1,12 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.1.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=341)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=342)
+
+## Tactical overlays
+
+Press G on a square or in keyboard battlefield mode to toggle tile coordinates. Open Menu for the same control, a blinking cursor toggle and Battlefield symbols. Both preferences persist locally. T still opens targeting.
 
 ## Full-window battlefield
 

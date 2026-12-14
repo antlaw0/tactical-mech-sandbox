@@ -46,7 +46,7 @@ input[type=range]{width:100%} /* volume */
 #menuFeedback:empty{display:none} /* empty result */
 
 body.in-mission{overflow:hidden} /* fixed mission */
-body.in-mission>header,#missionControls .legend{display:none} /* hide masthead */
+body.in-mission>header{display:none} /* hide masthead */
 body.in-mission main{padding:0;max-width:none} /* mission width */
 #game{position:fixed;inset:0;display:flex;flex-direction:column;background:black;height:100dvh} /* mission */
 #battlefield{flex:none;margin:0;padding:0;border:0;text-align:center} /* map */
@@ -58,14 +58,12 @@ body.in-mission main{padding:0;max-width:none} /* mission width */
 #board::before{content:"";background:black} /* empty corner on narrow screens */
 #board button[data-square]{appearance:none;touch-action:manipulation;width:100%;isolation:isolate} /* native buttons */
 .tile-mark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none} /* centered letters */
-#board :is(.friendly,.enemy,.wall)::before{content:"";position:absolute;width:76%;aspect-ratio:1;border:1px solid white;box-sizing:border-box;pointer-events:none} /* marker */
-#board .friendly::before{border-radius:50%} /* friendly */
-#board .enemy::before{width:60%;transform:rotate(45deg)} /* enemy */
-#board .rock::before{border-radius:30%} /* rock */
-#board .scrap::before{transform:rotate(12deg)} /* scrap */
+#board :is(.friendly,.enemy)::before{content:"";position:absolute;width:76%;aspect-ratio:1;border:1px solid white;box-sizing:border-box;pointer-events:none} /* marker */
+#board .friendly::before{border-radius:50%;background:#00813e} /* friendly */
+#board .enemy::before{background:#c9142d;width:60%;transform:rotate(45deg)} /* enemy */
 #board .selected{box-shadow:inset 0 0 0 var(--ring) white} /* active */
 #board .targeted::before{border:3px double white} /* target */
-#board .los-blocker::before{border-style:dashed} /* obstruction */
+#board .los-blocker::before{outline:2px dashed white;outline-offset:-4px} /* obstruction */
 #board .last-known{outline:1px dotted white;outline-offset:-3px} /* lost contact */
 #board :is(.cursor,:focus-visible){outline:var(--ring) dashed white;outline-offset:calc(-2 * var(--ring));z-index:1} /* cursor */
 #board button:hover .tile-mark{text-decoration:underline} /* pointer */
@@ -83,7 +81,25 @@ body.in-mission main{padding:0;max-width:none} /* mission width */
  #board .axis{font-size:clamp(.8rem,calc(var(--tile) * .5),3.25rem)} /* axes */
  #board::before{display:none} /* menu occupies corner */
  #boardMenu{display:grid;font-size:clamp(.68rem,calc(var(--tile) * .28),1.6rem);text-decoration:underline} /* controls shortcut */
- #board :is(.friendly,.enemy,.wall)::before{width:calc(var(--tile) * .74);border-width:clamp(1px,.23vmin,4px)} /* marker size */
+ #board :is(.friendly,.enemy)::before{width:calc(var(--tile) * .74);border-width:clamp(1px,.23vmin,4px)} /* marker size */
  #board .enemy::before{width:calc(var(--tile) * .56)} /* diamond */
  #board .targeted::before{border:clamp(3px,.55vmin,8px) double white} /* targeted diamond */
 } /* desktop */
+
+/* State layers share the native square button without changing its hit area. */
+#board.no-coordinates .empty:not(.last-known) .tile-mark{visibility:hidden} /* visual coordinates only */
+#board .wall::before{content:"";position:absolute;inset:0;background:#666;pointer-events:none} /* full cover */
+#board .low-cover::before{top:50%} /* half cover */
+#board .ally-watch{background:linear-gradient(rgb(0 205 85 / 35%),rgb(0 205 85 / 35%)),black} /* friendly overwatch */
+#board .enemy-watch{background:linear-gradient(rgb(255 32 48 / 38%),rgb(255 32 48 / 38%)),black} /* hostile overwatch */
+#board .ally-watch.enemy-watch{background:linear-gradient(135deg,rgb(0 205 85 / 35%) 50%,rgb(255 32 48 / 38%) 50%),black} /* shared coverage */
+#board .reachable::before{content:"";position:absolute;inset:0;border:var(--ring) solid #2189ff;pointer-events:none;z-index:2} /* available movement */
+#board .cursor::after{content:"";position:absolute;inset:0;background:#ffdf00;opacity:.4;pointer-events:none} /* yellow wash */
+#board .tile-mark{z-index:3;text-shadow:0 1px 2px black,0 0 3px black} /* keep labels over tints */
+@keyframes cursorBlink{
+ 0%,100%{opacity:.20} /* dim */
+ 50%{opacity:.53} /* bright */
+} /* slow pulse */
+@media(prefers-reduced-motion:no-preference){
+ #board:not(.steady) .cursor::after{animation:cursorBlink 1.4s ease-in-out infinite} /* pulse */
+} /* respect motion preference */

@@ -101,3 +101,8 @@ P and target actions give estimated hit chances until level 3 intelligence. Esti
 ## 0.34.1 — Monochrome battlefield
 
 Black backgrounds and white lettering apply throughout. Circles indicate friendly units, diamonds indicate enemies, a solid inset border indicates the active unit, and a dashed cursor indicates location. Desktop cells adapt to the viewport without changing movement distances.
+
+
+## 0.34.2 — Battlefield overlays
+
+Green circles indicate allies, red diamonds enemies. Full gray tiles indicate full cover and bottom-half gray partial cover. Blue borders show reachable destinations. Open squares show friendly (green) and detected enemy (red) overwatch, diagonally split where both apply. Yellow marks the cursor. G toggles interior coordinates without affecting accessible names.

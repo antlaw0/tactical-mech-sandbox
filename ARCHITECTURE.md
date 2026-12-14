@@ -82,3 +82,8 @@ Aim uses aimWeapon and aimTarget on each unit. attackPreview computes applicable
 ## 0.34.1 — Monochrome battlefield
 
 style.css sizes desktop tracks using the row and column counts set by main.js. The corner Menu and narrow-screen placeholder share the same grid position. Focus on the keyboard proxy restores the board. Mission controls follow the grid in document order.
+
+
+## 0.34.2 — Battlefield overlays
+
+main.js uses reachable destinations and single-step movementThreat previews on the squad knowledge view. The cursor wash and movement border use separate pointer-transparent layers. The G shortcut is scoped to squares and cursorPad. Display preferences are independent of game state.

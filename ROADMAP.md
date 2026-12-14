@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — roadmap and status
-Last updated December 14, 2026. Current version 0.34.1. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
+Last updated December 14, 2026. Current version 0.34.2. Balance and quality work continues. See GAME_DESIGN.md and ARCHITECTURE.md.
 
 ## Completed milestones
 - 0.14–0.18: equipment-derived builds, resources, range/LOS, splash, garage, threat assessment, movement undo, scenario architecture, expanded catalog, diagnostic JSON.
@@ -158,3 +158,8 @@ Persistent Aim, critical bonuses, status shortcut, exclusive stances, AI and hit
 ## 0.34.1 — Monochrome battlefield
 
 Full-window desktop map and monochrome controls implemented. Chromium checks covered 19 scenarios at 1280 by 720, navigation at three additional desktop sizes and a narrow 390 by 844 viewport. Live NVDA and iPhone testing pending.
+
+
+## 0.34.2 — Battlefield overlays
+
+Chromium verified movement outlines on all 19 maps, overlapping coverage, hidden contacts, reaction point exhaustion, G and T, mobile preferences and reduced motion. Test with NVDA and VoiceOver on devices.
