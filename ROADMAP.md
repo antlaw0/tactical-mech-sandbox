@@ -79,6 +79,53 @@ First Contact gains passive masking, targeted jamming, advanced radar and target
 - End-turn/scan keyboard shortcuts (suggested, not assigned), phase summary shortcut, additional accessibility refinements.
 - Destructible fortifications, objectives beyond elimination, advanced mobility, sensors/EW, squad building, persistent campaign/economy and asynchronous multiplayer. No backend yet.
 
+### Tactical expansion proposals, December 13, 2026
+
+These are design candidates. The sequence and starting values below are playtest recommendations. Introduce one decision at a time and compare against the same scenario without it.
+
+#### 1. Dash and mobility parts
+
+Try spending 2 AP once per mech per friendly or enemy phase to add temporary MP until that phase ends. This competes directly with Brace or Evade. Use ordinary movement one square at a time, including overwatch, detection, stance and Aim rules. Buying MP alone should not count as moving. Preview the cost, new reach and AP remaining. Keep undo and refunds consistent with information revealed and reactions triggered.
+
+- Heavy or standard treads grant 1 extra square. Heavy variants favor load capacity and armor.
+- Standard bipeds grant 2. Lightweight bipeds could grant 3 or 4 in exchange for lower load capacity or protection.
+- Quadrupeds and hexapods grant 3. Start hover at 3 and compare 4 later. Wheels favor speed over tread capacity. Tune their bonus separately.
+- Later, test a back-mounted booster consuming AP and Energy for a larger burst. Try an existing shoulder mount first. Decide whether it replaces or stacks with Dash before testing both together.
+
+Replay a Brawler approach across an overwatched lane. Compare turns to first melee opportunity, AP left to attack, and exposure. Also test a fast ranged unit retreating each round. Revisit bonuses if the fastest builds can indefinitely avoid contact or Dash becomes automatic.
+
+#### 2. Destructible terrain and mission objects
+
+Start with one breachable wall and one supply crate using the same object HP rules. Allow deliberate targeting and incidental damage, including splash. Give objects individual durability. Resolve cover for the current impact before removing destroyed cover, then refresh paths, sight lines, scans, forecasts and AI choices. Announce newly opened coordinates.
+
+Test a shortcut versus a detour, then defend or destroy designated crates. Make objective status and collateral risk available before commitment. Keep permanent terrain distinguishable by inspection. Check that destroying the objective resolves the mission correctly even during an enemy action.
+
+#### 3. Hazards and area denial
+
+Start with manually placed fire with a fixed duration. Try damage on entry and when ending a phase on fire, capped at one damage event per unit per burning square per phase. Preview known danger along the route and announce expiry on inspection. Compare crossing fire with taking a safe detour.
+
+Later add intentional ignition via flamethrowers or incendiary attacks and accidental ignition of selected objects. Defer spreading fire. Consider water as a movement penalty or damaging terrain, then traps and mines with detection and disclosure rules consistent with First Contact. Test forced movement into hazards when displacement exists.
+
+#### 4. Deployable allies
+
+- Begin with one stationary autonomous turret per deployer. Test placement, activation timing, AI targeting and enemy-phase audio length before adding mobile allies.
+- Independent mini-mechs use regular unit rules with lighter armor and lower damage. Give them their own AI activations. Test optional player control for reconnaissance.
+- Attached flying drones share the owner's square and follow automatically. Try one follow-up attack or repair per round, with no recursive triggers. Decide how enemies can disable them and what happens when the owner falls.
+
+Compare the cost of deployment with the extra actions gained over a mission. Track time between player decisions and whether players can identify which ally acted. Offer concise results with details on demand.
+
+#### 5. Flight feasibility
+
+Prefer the existing mobility slot for rotor lift or jet propulsion, leaving some builds grounded. Explore dual ground and air modes for hover separately. Keep ordinary hover grounded during initial Dash tests. Defer a dedicated flight slot.
+
+Prototype two states with no altitude levels. Airborne units cross obstacles and see farther. Test greater exposure through loss of terrain cover before adding any airborne evasion bonus. Distinguish detection range from attack range. Charge substantial Energy each round and force grounding on depletion. Define a legal fallback landing when above blocked or occupied terrain before enabling flight. Announce endurance and landing risk before movement.
+
+Compare flight against a ground-only breach mission. Defer or restrict it if it routinely bypasses the central objective, negates ground hazards, or makes routes difficult to follow by ear.
+
+#### Review after each prototype
+
+Keep a mechanic when it changes a recurring decision and players can predict the consequence from spoken feedback. Check AI use, accessible inspection, hidden information, undo, and phase duration. Keep advanced systems scenario- or equipment-specific where possible.
+
 ## Known limitations and verification backlog
 - Live browser/NVDA/VoiceOver behavior not independently validated by automated tests. User confirmed Sequential Tactical and successful 0.25.2 playtest. Test modifier-only presses during sequential playback in 0.25.3; browser speech may behave differently from NVDA.
 - Friendly current/max Energy newly announced; verify F/Alt+F/Ctrl+F and arrow cursor in tactical/full detail. Ctrl+F/E can conflict with browser outside battlefield mode.
