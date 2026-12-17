@@ -55,10 +55,33 @@ function reportObservations(){
  return observations.map(event=>event.message);
 } // reportObservations
 const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]');
+const mobileLayout=()=>window.matchMedia('(max-width:699px), (max-width:999px) and (pointer:coarse)').matches;
+function revealMobileCursor(){
+ if(mobileLayout()&&$('board').classList.contains('zoomed'))squareAt(cursor.x,cursor.y)?.scrollIntoView({block:'nearest',inline:'nearest'});
+} // reveal active square without changing keyboard focus
+$('mobileZoom').onclick=()=>{
+ const zoomed=$('board').classList.toggle('zoomed');
+ $('mobileZoom').setAttribute('aria-pressed',String(zoomed));
+ $('mobileZoom').textContent=zoomed?'Fit grid':'Enlarge grid';
+ if(zoomed)revealMobileCursor();
+ else $('battlefield').scrollTo(0,0);
+}; // switch between overview and individually sized targets
+$('mobileActions').onclick=()=>{
+ const a=active();
+ if(a&&!g.done)openActions(a.x,a.y);
+}; // shared active-mech action menu
+$('mobileTargeting').onclick=()=>$('targetingMode').click();
+$('mobileEnd').onclick=()=>$('end').click();
+$('mobileLabels').onclick=()=>$('gridLabels').click();
+$('mobileMore').onclick=()=>{
+ $('round').focus();
+ $('round').scrollIntoView({block:'nearest'});
+}; // expose original controls without duplicating implementation
 let targetingMode=false,menuOrigin=null,keyboardLocked=false,actionTimer=0,lastAction='',batching=false; // keyboard exploration mode
 function returnSquare(x=cursor.x,y=cursor.y){
  if(cursor.x!==x||cursor.y!==y)cursor={x,y};
  refreshCursor(false);if(keyboardLocked)$('cursorPad').focus({preventScroll:true});else squareAt(x,y)?.focus({preventScroll:true});
+ revealMobileCursor();
 } // returnSquare
 function closeActions(restore=true){
  const origin=menuOrigin;menuOrigin=null;
@@ -172,6 +195,8 @@ function setTargetingMode(enabled){
  targetingMode=enabled;
  $('targetingMode').setAttribute('aria-pressed',String(enabled));
  $('targetingMode').textContent=enabled?'Targeting mode on. Turn off':'Targeting mode off. Turn on';
+ $('mobileTargeting').setAttribute('aria-pressed',String(enabled));
+ $('mobileTargeting').textContent=enabled?'Targeting on':'Targeting off';
 } // setTargetingMode
 function confirmFriendlyFire(target,weapon,risks){
  const dialog=$('friendlyFireDialog');
@@ -285,14 +310,20 @@ function openActions(x,y,reloadsOnly=false,targetOnly=false,watchOnly=false,util
   add('Inspect unit and detected mechs','',()=>{$('menuFeedback').textContent=intelligence(u);},true);
  } // entity actions
  if(!reloadsOnly&&!targetOnly&&!watchOnly&&!utilityOnly)add('End friendly round','',()=>{$('end').click();});
- const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel and return to '+E.coord(origin.x,origin.y);cancel.onclick=()=>closeActions();list.append(cancel);
+ const cancel=$('cancelSquareMenu');cancel.textContent='Cancel and return to '+E.coord(origin.x,origin.y);cancel.onclick=()=>closeActions();
  $('menuFeedback').textContent='';
  dialog.showModal();
- const rect=squareAt(x,y).getBoundingClientRect();
- const bounds=dialog.getBoundingClientRect();
- dialog.style.left=Math.max(4,Math.min(rect.left,window.innerWidth-bounds.width-4))+'px';
- dialog.style.top=Math.max(4,Math.min(rect.top,window.innerHeight-bounds.height-4))+'px';
- list.querySelector('button')?.focus({preventScroll:true});
+ if(!mobileLayout()){
+  const rect=squareAt(x,y).getBoundingClientRect();
+  const bounds=dialog.getBoundingClientRect();
+  dialog.style.left=Math.max(4,Math.min(rect.left,window.innerWidth-bounds.width-4))+'px';
+  dialog.style.top=Math.max(4,Math.min(rect.top,window.innerHeight-bounds.height-4))+'px';
+ }else{
+  dialog.style.removeProperty('left');
+  dialog.style.removeProperty('top');
+ } // anchor only on desktop
+ list.scrollTop=0;
+ (list.querySelector('button')??cancel).focus({preventScroll:true});
 } // openActions
 function activateSquare(x,y){
  if(g.done)return;
@@ -345,7 +376,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -446,6 +477,7 @@ function boardPreference(id,cssClass,offText,onText){
  function apply(){
   button.setAttribute('aria-pressed',String(enabled));
   $('board').classList.toggle(cssClass,!enabled);
+  if(id==='gridLabels')$('mobileLabels').setAttribute('aria-pressed',String(enabled));
  } // apply preference
  button.onclick=()=>{
   enabled=!enabled;
@@ -499,7 +531,7 @@ function refreshCursor(announce=false){
 } // refreshCursor
 function setCursor(x,y){
  if(!E.inBounds(g,x,y)){$('cursorSpeech').textContent='Battlefield edge. '+E.coord(cursor.x,cursor.y);return;} // boundary
- cursor={x,y};refreshCursor(true);A.play('select');
+ cursor={x,y};refreshCursor(true);revealMobileCursor();A.play('select');
 } // setCursor
 function selectCursor(restoreFocus=true){
  const u=cursorUnit();if(!u||g.done)return;
@@ -519,6 +551,10 @@ function render(){
  options($('target'),enemies.map(u=>[u.id,unitName(u)]),targetId);targetId=$('target').value;
  const a=active(),b=target(),end=E.outcome(g);
  g.done=!!end;$('round').textContent=end||g.scenarioName+'. Round '+g.round;
+ $('mobileStatus').textContent=(end||'Round '+g.round)+(a?' · '+a.name+' '+E.coord(a.x,a.y)+' · AP '+a.ap+' · MP '+a.mp+' · Armor '+a.hp+'/'+a.max+' · Energy '+a.energy:' · No surviving friendly units');
+ $('mobileActions').disabled=g.done||!a;
+ $('mobileTargeting').disabled=g.done||!a;
+ $('mobileEnd').disabled=g.done;
  $('stats').textContent=a?a.name+' at '+E.coord(a.x,a.y)+'. Armor '+a.hp+' of '+a.max+'. Movement '+a.mp+'. Actions '+a.ap+'.'+tacticalText(a)+buildInfo(a):'No surviving friendly units.';
  $('targetInfo').textContent=a&&b?describe(a,b):'No target available.';
  const buttons=$('weapons');buttons.replaceChildren();
@@ -912,7 +948,7 @@ $('returnSquare').onclick=()=>returnSquare();
 $('squareMenu').addEventListener('cancel',event=>{event.preventDefault();closeActions();}); // Escape
 $('squareMenu').addEventListener('keydown',event=>{
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
- const items=[...$('squareActions').querySelectorAll('button')];
+ const items=[...$('squareMenu').querySelectorAll('button')];
  const i=items.indexOf(document.activeElement);
  event.preventDefault();items[(i+(event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus();
 }); // menu keyboard
@@ -964,3 +1000,4 @@ document.addEventListener('keydown',event=>{
 $('repeatAction').onclick=()=>announceAction(lastAction||'No action result yet.'); // repeat result
 
 $('showKeyboardHelp').onclick=()=>{$('cursorSpeech').textContent=$('keyboardHelp').textContent;}; // on-demand instructions
+
