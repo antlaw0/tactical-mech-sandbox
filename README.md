@@ -1,8 +1,14 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.34.2.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.35.0.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=342)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=350)
+
+## Pilot radio
+
+Toggle Pilot radio or adjust Pilot volume in Audio settings. Friendly Atlas and Viper get matching voices when available. Other seats draw distinct remaining pilots per deployment. One successful move gets a single 10% roll per square actually travelled (capped at 100%). Overwatch reactions compete with that acknowledgment. Each enemy phase gets at most one report after narration, with none for skipped or instant presentations. Combat rolls, mechanical steps and accessibility announcements are independent.
+
+The 546 mono Vorbis clips include both squelch sounds. Each entry in pilots/index.json identifies a pack, byte offset and byte count. Packs contain consecutive complete OGG files, fetched only when needed. Avoid caching more than eight compressed packs.
 
 ## Tactical overlays
 

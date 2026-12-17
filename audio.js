@@ -173,3 +173,5 @@ export function speak(text,key){
   }else synth(); // optional asset
  }); // promise
 } // speak
+
+export const radioContext=()=>voiceResolve?null:ctx;

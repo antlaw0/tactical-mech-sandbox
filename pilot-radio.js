@@ -1,0 +1,128 @@
+// Radio decisions use presentation randomness only. Never consume combat rolls.
+export const movementChance=steps=>Math.min(1,Math.max(0,steps)/10);
+export function assignPilots(units){
+ const pool=['atlas','viper','bravo','charlie','echo','delta'];
+ const roster=new Map(),friends=units.filter(u=>u.team==='friendly');
+ for(const u of friends){
+  const i=pool.findIndex(p=>u.name.toLowerCase().split(' ')[0]===p);
+  if(i>=0)roster.set(u.id,pool.splice(i,1)[0]);
+ } // matching callsigns
+ for(const u of friends)if(!roster.has(u.id)){
+  roster.set(u.id,pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+ } // remaining pilots stay assigned until restart
+ return roster;
+} // assignPilots
+
+export function callout(g,event){
+ const r=event.result,id=event.actor,unit=k=>g.units.find(u=>u.id===k);
+ const friendly=k=>unit(k)?.team==='friendly';
+ const before=k=>event.before.find(u=>u.id===k);
+ const after=k=>event.after.find(u=>u.id===k);
+ const say=(speaker,priority,chance,lines)=>({speaker,priority,chance,lines:lines.split('|')} /* candidate */);
+ if(!r?.ok)return;
+ if(event.type==='attack'){
+  const hurt=event.after.filter(u=>before(u.id)?.hp>u.hp);
+  const allies=hurt.filter(u=>friendly(u.id));
+  const injured=allies.filter(u=>u.hp>0).sort((a,b)=>a.hp/unit(a.id).max-b.hp/unit(b.id).max)[0];
+  if(friendly(id)&&allies.some(u=>u.id!==id))return say(id,5,1,'We_clipped_a_friendly|Friendly_hit_Check_fire');
+  if(injured){
+   const k=injured.id,max=unit(k).max,old=before(k).hp;
+   if(injured.hp<=max*.25&&old>max*.25)return say(k,5,1,'Armor_critical|Barely_holding_together_here');
+   if(event.reaction)return say(k,4,.74,'Caught_in_their_overwatch|They_had_that_lane_covered');
+   if(r.critical&&r.hit&&event.target?.id===k)return say(k,4,.7,'Critical_hit_on_my_rig|They_hit_me_hard');
+   if(old-injured.hp>=max*.25)return say(k,4,.65,'Heavy_damage_Still_online|Taking_heavy_fire|They_hit_me_hard');
+   if(old-injured.hp<=max*.1)return say(k,1,.12,'Just_a_scratch|Light_damage_Still_good|Took_a_glancing_hit');
+   return say(k,2,.18,'Taking_heavy_fire|They_re_firing_on_me');
+  } // friendly hit
+  if(!friendly(id)){
+   const target=event.target?.id;
+   if(!allies.length&&friendly(target)&&!r.hit)return say(target,1,.09,'That_was_close');
+   return;
+  } // no hostile voices
+  if(!g.fog&&hurt.some(u=>!friendly(u.id)&&u.hp<=0)){
+   if(!g.units.some(u=>u.team==='enemy'&&u.hp>0))return say(id,6,1,'Last_hostile_down|That_s_the_last_of_em');
+   return say(id,4,.8,'Target_destroyed|Scratch_one|One_down|That_one_s_scrap');
+  } // avoid disclosing hidden results
+  const old=before(id),now=after(id),w=event.weapon;
+  if(old.magazines[w]>0&&now.magazines[w]===0)return say(id,3,.68,'Mag_empty|That_one_s_dry');
+  if(old.energy>unit(id).maxEnergy*.2&&now.energy<=unit(id).maxEnergy*.2)return say(id,3,.65,'Power_running_low|Low_on_energy');
+  if(g.fog)return;
+  if(r.critical&&r.hit&&r.damage>0)return say(id,3,.55,'Critical_hit|Hit_em_hard');
+  if(hurt.some(u=>u.id!==event.target?.id))return say(id,2,.32,'Splash_damage_confirmed|Caught_em_in_the_blast');
+  if(r.hit&&r.damage>0)return say(id,1,.16,'Hit_confirmed|Solid_hit|On_target');
+  if(!r.hit&&!hurt.length)return say(id,1,.13,'Missed|Off_target|No_joy');
+  return;
+ } // attack
+ if(!friendly(id))return;
+ switch(event.type){
+  case 'move':return say(id,1,movementChance(r.path?.length??0),'Moving');
+  case 'reload':return say(id,2,.42,'Reloading|Changing_mags|Swapping_mags');
+  case 'overwatch':return say(id,2,.52,'On_overwatch|Covering_this_sector|I_ve_got_this_lane');
+  case 'brace':return say(id,1,.24,'Bracing|Digging_in');
+  case 'evade':return say(id,1,.28,'Going_evasive|Evasive_maneuvers');
+  case 'aim':if(after(id).aim===1)return say(id,1,.22,'Taking_aim|Steady|Lining_up_the_shot');break;
+  case 'utility':
+   if(r.effect==='recharge')return say(event.target?.id??id,2,.36,'Power_restored|Power_s_back');
+   break;
+ } // action
+} // callout
+
+export function createRadio(context,controls){
+ let roster,index,source,gain,serial=0,last=-Infinity,phrase='',pilot='',spokenAt=-Infinity;
+ const packs=new Map();
+ const get=async path=>{
+  const res=await fetch(new URL(path,import.meta.url));
+  if(!res.ok)throw Error('Pilot audio unavailable');
+  return res;
+ }; // get
+ function stop(){
+  serial++;
+  if(source)source.stop();
+  source=null;
+ } // stop
+ function reset(units){
+  stop();roster=assignPilots(units);last=spokenAt=-Infinity;phrase=pilot='';
+ } // reset
+ function volume(){
+  if(!controls.enabled.checked||!Number(controls.volume.value))stop();
+  if(gain)gain.gain.value=Number(controls.volume.value)/100;
+ } // volume
+ async function play(c){
+  const who=roster.get(c.speaker),ctx=context(),start=performance.now(),token=++serial;
+  if(!who||!controls.enabled.checked||!Number(controls.volume.value)||ctx?.state!=='running'||source||document.hidden)return;
+  if(start-last<(c.priority>=4?900:4000)||Math.random()>=c.chance)return;
+  try{
+   index??=await (await get('pilots/index.json')).json();
+   const available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
+   if(!available.length)return;
+   const pick=list=>list[Math.floor(Math.random()*list.length)];
+   const key=pick(available),[file,offset,size]=pick(index[who][key]);
+   if(who===pilot&&start-spokenAt<5500&&c.priority<4)return;
+   let bytes=packs.get(file);
+   if(!bytes){
+    bytes=await (await get(file)).arrayBuffer();
+    if(packs.size>=8)packs.delete(packs.keys().next().value);
+    packs.set(file,bytes);
+   } // bounded cache of compressed clips
+   const buffer=await ctx.decodeAudioData(bytes.slice(offset,offset+size));
+   if(serial!==token||source||document.hidden||performance.now()-start>1300||window.speechSynthesis?.speaking)return;
+   const node=ctx.createBufferSource();
+   gain=ctx.createGain();volume();gain.connect(ctx.destination);
+   node.buffer=buffer;node.connect(gain);
+   node.onended=()=>{if(source===node)source=null;}; // release
+   node.start();source=node;phrase=key;pilot=who;spokenAt=performance.now();last=spokenAt+buffer.duration*1000;
+  } // audio
+  catch(error){console.warn('Pilot radio skipped',error);} // fail quietly
+ } // play
+ function submit(g,actions,waitMs=0){
+  const token=++serial;
+  const best=actions.map(e=>callout(g,e)).filter(c=>c&&g.units.some(u=>u.id===c.speaker&&u.hp>0))
+   .sort((a,b)=>b.priority-a.priority)[0];
+  if(!best)return;
+  if(waitMs>0){
+   setTimeout(()=>{if(token===serial)void play(best);},waitMs); // let impacts precede reports
+  } // delayed report
+  else void play(best);
+ } // submit
+ return {stop,reset,volume,submit}; // radio interface
+} // createRadio
