@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Prototype 0.36.1, reviewed against source on December 17, 2026. GitHub main is canonical. See README.md for the live link and AGENTS.md for development policy.
+Prototype 0.36.2, reviewed against source on December 17, 2026. GitHub main is canonical. See README.md for the live link and AGENTS.md for development policy.
 
 ## Runtime and module boundaries
 Static HTML/CSS and native ES modules, no bundler or backend. GitHub Pages serves the client and recorded assets. See [PROJECT_MAP.md](PROJECT_MAP.md) for targeted file/function/test routing.
@@ -60,7 +60,7 @@ Aim uses aimWeapon and aimTarget on each unit. attackPreview computes applicable
 
 
 ## Rendering and controls
-style.css sizes desktop tracks using row/column counts set by main.js. Menu occupies the board corner; narrow-screen controls follow the grid. main.js uses reachable destinations and single-step movementThreat previews on the squad knowledge view. Cursor wash and movement border are pointer-transparent layers; G is scoped to squares and cursorPad. Board display preferences are independent of game state.
+style.css sizes desktop tracks using row/column counts set by main.js. Menu occupies the desktop board corner. Phone and narrow touch layouts use a bounded independently scrolling board, current-mech status and six quick native controls above an independently scrolling detail panel; landscape places the map left and controls right. Fit grid retains the overview; Enlarge grid uses 44px minimum squares and native pan/scroll, with cursor reveal on explicit navigation. Quick controls call existing action handlers; coordinate and targeting states stay synchronized. The contextual native dialog is viewport-centered on mobile with a scrollable action list and persistent Cancel; desktop retains square anchoring. main.js uses reachable destinations and single-step movementThreat previews on the squad knowledge view. Cursor wash and movement border are pointer-transparent layers; G is scoped to squares and cursorPad. Board display preferences are independent of game state.
 
 ## Audio and presentation contracts
 - audio.js initializes Web Audio on trusted interaction; preloads and decodes mapped local MP3 samples, falls back to synthesized effects when samples are absent/unavailable. Destruction cue is synthesized independently of weapon impact. Protected whistle/impact/breakup cue durations come from cueSeconds; do not truncate important cues merely to accelerate phases.

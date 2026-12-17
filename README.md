@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.1**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.2**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=361)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=362)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -21,7 +21,7 @@ Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode 
 | G / F1 | Toggle interior coordinates / keyboard help |
 | Escape / Tab or Shift+Tab | Skip current enemy presentation or stay on board / leave keyboard mode |
 
-On iPhone, explore squares by touch, double-tap to act; use the accessible popup and directional controls. Menu opens desktop mission controls; Return to last square restores focus.
+On iPhone, explore squares by touch and double-tap to act. The same battlefield symbols as desktop remain visible. Portrait places the map above quick controls and a separate scrolling detail panel; landscape places the map on the left. Enlarge grid switches to touch-sized squares with native scrolling; Fit grid returns to the overview. Mech actions opens the active mech’s menu; Targeting, End round, Coordinates and More controls are also directly available. Action dialogs scroll independently with Cancel always available. Menu opens desktop mission controls; Return to last square restores focus.
 
 ## Audio
 Effects, assistant voice and Pilot radio have separate controls. Sequential Tactical presentation is the default. Enable **Always announce pilot hits and misses** (on by default) for protected confirmed result calls. Confirmed destruction has its own cue after weapon impact; unavailable audio, mute and other playback conditions still apply. Use Copy battle report for a diagnostic record including action and pilot playback details. Export again after a transmission finishes to capture its latest status.
