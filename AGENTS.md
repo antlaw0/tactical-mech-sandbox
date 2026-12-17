@@ -11,6 +11,7 @@ GitHub `main` is canonical. Anthony wants ChatGPT to implement directly in the r
 ## Implementation contracts
 - Engine is authoritative for rules and seeded RNG; UI/presentation/radio must not change combat results or reveal hidden intel. Browser and headless simulation must share rules. Separate behavior changes from balance experiments.
 - Preserve native controls, focus and keyboard behavior, nonvisual equivalents, stable accessible square names, and separate action/cursor announcements. Write screen-reader-friendly instructions. Add a descriptive closing-brace comment after each new closing curly brace where syntactically possible.
+- Keep battlefield visible during normal combat on desktop and mobile. Use one active command panel at a time, independent map and panel scrolling, shared high-contrast state overlays, native zoom/pan and cursor-follow navigation. Expanded battlefield is an optional view; command access must restore the dock. Never make map-size limits a substitute for accessible viewport design.
 - Distinguish approved mechanics from proposals. Do not silently alter gameplay, data schemas, or storage IDs. Keep changes compatible with saved garage builds and battle reports or document an explicit migration.
 - Use focused regression tests first, then broader tests when dependencies warrant; see PROJECT_MAP.md. Test browser/AT/audio behavior when affected, and accurately report anything not tested. Logs or mocked playback do not establish audibility.
 
