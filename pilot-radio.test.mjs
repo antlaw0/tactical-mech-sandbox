@@ -34,7 +34,6 @@ const reaction={
  after:[{...actor,hp:1} /* critical */,victim]
 }; // overwatch
 assert.equal(radio.callout(game,reaction).priority,5);
-console.log('Radio checks passed');
 const fatal={...reaction,after:[{...actor,hp:0} /* lethal */,victim]}; // fatal attack
 const originalRandom=Math.random;
 try{
@@ -59,3 +58,58 @@ const radar=radio.callout(game,{actor:actor.id,type:'intel',count:1,radar:true,r
 assert.ok(!radar.lines.includes('Hostile_spotted'));
 const dodge={...reaction,after:reaction.before,result:{ok:true,hit:false,activeEvasion:.2,chance:.5,roll:.6} /* evade */ }; // miss
 assert.ok(radio.callout(game,dodge).lines.includes('Dodged_it'));
+const fogGame={...game,fog:true}; // confirmation survives contact refresh
+const observed={...attack,result:{...attack.result,confirmedHits:[victim.id]} /* public damage */ }; // visible kill
+assert.equal(radio.callout(fogGame,observed).chance,1);
+assert.equal(radio.callout(game,attack).chance,1);
+const hidden={...attack,result:{...attack.result,confirmedHits:[]} /* blind shot */ }; // hidden damage
+assert.equal(radio.callout(fogGame,hidden),undefined);
+const logs=[];
+const controls={enabled:{checked:false} /* radio switch */,volume:{value:55} /* volume */ }; // preferences
+const channel=radio.createRadio(()=>null,controls);
+channel.reset(game.units,logs);
+channel.submit(fogGame,[hidden]);
+assert.equal(logs.at(-1).reason,'No confirmed damage');
+channel.submit(fogGame,[observed]);
+assert.equal(logs.at(-1).reason,'Muted');
+assert.equal(logs.at(-1).trigger,'confirmed kill');
+assert.equal(logs.at(-1).probability,1);
+assert.equal(logs.at(-1).pilot,'atlas');
+
+// First Contact round two. Contacts are removed immediately after lethal damage.
+import {composeEncounter} /* roster */ from './scenarios.js';
+import {makeInstance} /* custom equipment */ from './equipment.js';
+function replayFirstContact(){
+ const build=(name,parts,reserves)=>({
+  items:parts.map(([part,...slots])=>makeInstance(part,slots,name+'-mount-'+slots[0])),reserves
+ }); // loadout
+ const atlas=build('atlas',[
+  ['head-tactical','head'],['arms-stabilized','arms'],['mobility-quad','mobility'],['core-standard','core'],
+  ['artillery','leftShoulder','rightShoulder'],['laser','rightHand'],['reactor-standard','reactor']
+ ],{artillery:2} /* reserves */);
+ const viper=build('viper',[
+  ['core-light','core'],['mobility-light','mobility'],['reactor-light','reactor'],
+  ['sniper','leftHand','rightHand'],['head-targeting','head'],['arms-precision','arms']
+ ],{heavy:4} /* reserves */);
+ const config=composeEncounter('first-contact',['atlas','viper'],['reaper','titan','wraith']);
+ const g=E.newGame(1797524012160,{atlas,viper} /* player loadouts */,config);
+ const [a,v,target]=g.units;
+ let shot;
+ g.onAction=e=>shot=e;
+ for(const [u,x,y] of [[a,3,5],[a,5,5],[v,4,8],[v,5,9]])E.resolveAction(g,u,{type:'move',x,y} /* route */);
+ const sniper=E.weaponsFor(v).find(w=>w.definitionId==='sniper');
+ E.resolveAction(g,v,{type:'overwatch',weapon:sniper} /* reserve */);
+ E.enemyRound(g,()=>{ /* silent */ } /* log sink */);
+ E.resolveAction(g,a,{type:'attack',target,weapon:E.weaponsFor(a).find(w=>w.definitionId==='artillery')} /* soften target */);
+ assert.equal(target.hp,4);
+ E.resolveAction(g,v,{type:'attack',target,weapon:sniper} /* finishing shot */);
+ assert.ok(target.hp<=0);
+ assert.equal(E.detected(g,'friendly',target),false);
+ assert.deepEqual(shot.result.confirmedHits,[target.id]);
+ const choice=radio.callout(g,shot);
+ assert.equal(choice.speaker,v.id);
+ assert.equal(choice.chance,1);
+ assert.ok(choice.lines.includes('Target_destroyed'));
+} // replayFirstContact
+replayFirstContact();
+console.log('Radio checks passed');

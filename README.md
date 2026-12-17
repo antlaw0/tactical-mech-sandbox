@@ -1,10 +1,12 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.35.1.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.35.2.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=351)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=352)
 
 ## Pilot radio
+
+Confirmed kills always pass the probability check, including observed kills in fog. Hidden damage cannot trigger a confirmation. The exported battle report includes a radio array with round, action number when applicable, speaker, pilot, trigger, clip key, probability, roll, playback state and reason. Null means the decision did not reach that stage. Playing indicates Web Audio started the source. Completed indicates it ended normally. Neither confirms hardware volume. Only the latest export reflects subsequent playback changes.
 
 Toggle Pilot radio or adjust Pilot volume in Audio settings. Friendly Atlas and Viper get matching voices when available. Other seats draw distinct remaining pilots per deployment. One successful move gets a single 10% roll per square actually travelled (capped at 100%). Overwatch reactions compete with that acknowledgment. Each enemy phase gets at most one report after narration, with none for skipped or instant presentations. Combat rolls, mechanical steps and accessibility announcements are independent.
 
