@@ -45,15 +45,40 @@ input[type=range]{width:100%} /* volume */
 #squareActions button,#cancelSquareMenu{text-align:left;line-height:1.35;margin:0;width:100%} /* choices */
 #menuFeedback:empty{display:none} /* empty result */
 
-body.in-mission{overflow:hidden} /* fixed mission */
+html.in-mission,body.in-mission{overflow:hidden;overscroll-behavior:none;height:100%;margin:0} /* only internal panes may scroll */
 body.in-mission>header{display:none} /* hide masthead */
-body.in-mission main{padding:0;max-width:none} /* mission width */
-#game{position:fixed;inset:0;display:flex;flex-direction:column;background:black;height:100dvh} /* mission */
-#battlefield{flex:none;margin:0;padding:0;border:0;text-align:center} /* map */
-#missionControls{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:.5rem 1rem 1rem;width:100%;max-width:850px;margin:0 auto;overflow-wrap:anywhere} /* narrow layout */
-#board{display:grid;width:min(100%,calc(56dvh * var(--map-ratio,1)));margin:auto;gap:1px;padding:1px;background:white;font-weight:700;line-height:1;--ring:2px} /* white grid */
-#board>*{position:relative;display:grid;place-items:center;min-width:0;min-height:0;margin:0;padding:0;aspect-ratio:1;background:black;color:white;border:0;border-radius:0;font-weight:700;font-size:clamp(.55rem,2.3vw,1rem);line-height:1} /* tiles and labels */
-#board .axis{font-size:clamp(.65rem,2.6vw,1.25rem);pointer-events:none} /* headings */
+body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no page scroll */
+#game{position:fixed;inset:0 0 auto;display:grid;grid-template-rows:minmax(0,45fr) minmax(0,55fr);width:100%;height:100vh;height:100dvh;overflow:hidden;overflow:clip;background:black;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)} /* persistent app viewport */
+#game.map-expanded{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)} /* optional full-screen map */
+#mapRegion{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;border-bottom:1px solid white} /* pinned map region */
+#mapToolbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:2px;min-width:0} /* visible before the map in navigation order */
+#mapToolbar button{min-height:44px;margin:0;padding:.2rem;font-size:.78rem;overflow-wrap:anywhere} /* persistent controls */
+#battlefield{min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;display:flex;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-x pan-y pinch-zoom} /* scroll only the grid */
+#board{display:grid;flex:none;margin:auto;gap:1px;padding:1px;background:white;font-weight:700;line-height:1;--ring:clamp(1px,calc(var(--tile,25px) * .07),5px);grid-template-rows:repeat(var(--rows),minmax(0,1fr))} /* explicit square geometry set by layout controller */
+#commandRegion{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;overflow:hidden} /* command dock */
+#commandHeader{min-width:0;padding:3px 5px;background:black;border-bottom:1px solid white} /* pinned controls */
+#commandStatus{display:flex;align-items:center;gap:.35rem} /* current unit and turn */
+#mobileStatus{flex:1;min-width:0;margin:0;font-size:.85rem;line-height:1.25;overflow-wrap:anywhere;font-weight:700} /* concise status */
+#mobileEnd{flex:none;min-height:44px;margin:0;padding:.3rem;font-size:.85rem} /* always available */
+#commandTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin-top:3px} /* panel navigation */
+#commandTabs button{min-height:44px;margin:0;padding:.2rem;font-size:.82rem;overflow-wrap:anywhere} /* full touch targets */
+#commandTabs button[aria-pressed=true]{background:white;color:black;font-weight:bold} /* active panel */
+#commandFeedback{display:flex;align-items:center;gap:3px} /* latest action */
+#announcement{flex:1;min-width:0;min-height:0;margin:0;font-size:.8rem;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere} /* full detail in log and announcements */
+#commandFeedback:has(#announcement:empty) #announcement{display:none} /* avoid blank space */
+#skipPhase{min-height:44px;font-size:.75rem;padding:.25rem;margin:0;max-width:40%} /* interruption control */
+#skipPhase:disabled{display:none} /* no action when phase finished */
+#missionControls{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:.4rem;scrollbar-width:thin} /* only the selected command panel scrolls */
+.commandPanel{margin:0;border:0;border-radius:0;padding:.3rem;min-width:0} /* no second panel frame */
+.commandPanel h3{font-size:1.05rem;margin:0 0 .35rem} /* panel titles */
+.commandPanel button,.commandPanel select{max-width:100%} /* avoid lateral command scroll */
+.commandPanel p{margin:.4rem 0} /* compact text */
+#weapons{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem} /* full width choices */
+#weapons button{text-align:left;line-height:1.4;margin:0} /* readable forecast */
+#panControls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px} /* explicit non-gesture panning */
+#panControls button{min-height:44px;padding:.2rem;font-size:.82rem;overflow-wrap:anywhere} /* accessible pan buttons */
+#board>*{position:relative;display:grid;place-items:center;min-width:0;min-height:0;margin:0;padding:0;aspect-ratio:auto;background:black;color:white;border:0;border-radius:0;font-weight:700;font-size:clamp(.4rem,calc(var(--tile,25px) * .43),3rem);line-height:1} /* tiles and labels */
+#board .axis{font-size:clamp(.4rem,calc(var(--tile,25px) * .5),3rem);pointer-events:none} /* headings */
 #boardMenu{display:none}  /* reserved corner */
 #board::before{content:"";background:black} /* empty corner on narrow screens */
 #board button[data-square]{appearance:none;touch-action:manipulation;width:100%;isolation:isolate} /* native buttons */
@@ -67,21 +92,14 @@ body.in-mission main{padding:0;max-width:none} /* mission width */
 #board .last-known{outline:1px dotted white;outline-offset:-3px} /* lost contact */
 #board :is(.cursor,:focus-visible){outline:var(--ring) dashed white;outline-offset:calc(-2 * var(--ring));z-index:1} /* cursor */
 #board button:hover .tile-mark{text-decoration:underline} /* pointer */
-#mobileCommand{display:none} /* desktop has no duplicate controls */
-@media(min-width:700px) and (pointer:fine), (min-width:1000px){
- #game{overflow-y:auto;overscroll-behavior:contain} /* one continuous page */
- #battlefield{height:100dvh} /* full viewport */
- #missionControls{flex:none;overflow:visible;min-height:100dvh} /* controls below board */
- #board{width:100%;height:100%;gap:2px;padding:2px;grid-template-rows:repeat(var(--rows),minmax(0,1fr));--ring:clamp(2px,.36vmin,5px);--tile:min(calc(98vw / var(--cols)),calc(98dvh / var(--rows)))} /* fit map */
- #board>*{aspect-ratio:auto;font-size:clamp(.75rem,calc(var(--tile) * .43),3rem);font-variant-numeric:tabular-nums} /* coordinates */
- #board .axis{font-size:clamp(.8rem,calc(var(--tile) * .5),3.25rem)} /* axes */
+@media(orientation:landscape) and (min-width:560px), (min-width:900px){
+ #game{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:minmax(0,1fr)} /* side by side desktop and landscape */
+ #mapRegion{border-bottom:0;border-right:1px solid white} /* persistent map at left */
+ #mapToolbar button,#commandTabs button{font-size:.9rem} /* wider layouts */
+ #mobileStatus{font-size:1rem} /* desktop unit summary */
  #board::before{display:none} /* menu occupies corner */
- #boardMenu{display:grid;font-size:clamp(.68rem,calc(var(--tile) * .28),1.6rem);text-decoration:underline} /* controls shortcut */
- #board :is(.friendly,.enemy)::before{width:calc(var(--tile) * .74);border-width:clamp(1px,.23vmin,4px)} /* marker size */
- #board .enemy::before{width:calc(var(--tile) * .56)} /* diamond */
- #board .targeted::before{border:clamp(3px,.55vmin,8px) double white} /* targeted diamond */
-} /* desktop */
-
+ #boardMenu{display:grid;font-size:clamp(.45rem,calc(var(--tile,25px) * .3),1.6rem);text-decoration:underline} /* command shortcut */
+} /* landscape and desktop */
 /* State layers share the native square button without changing its hit area. */
 #board.no-coordinates .empty:not(.last-known) .tile-mark{visibility:hidden} /* visual coordinates only */
 #board .wall::before{content:"";position:absolute;inset:0;background:#666;pointer-events:none} /* full cover */
@@ -101,39 +119,12 @@ body.in-mission main{padding:0;max-width:none} /* mission width */
 } /* respect motion preference */
 
 
-/* Phones and small touch tablets: share the board and its state layers, not the desktop layout. */
-@media(max-width:699px), (max-width:999px) and (pointer:coarse){
- #game{display:grid;grid-template-rows:auto auto minmax(0,1fr);overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)} /* three independent regions */
- #battlefield{min-width:0;min-height:0;max-height:44dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:0} /* bounded pan viewport */
- #board{width:min(100%,calc(44dvh * var(--map-ratio,1)));height:auto;grid-template-rows:repeat(var(--rows),minmax(0,1fr))} /* fit overview */
- #board>*{font-size:clamp(.5rem,2.1vw,.85rem)} /* fit interior labels */
- #board .axis{font-size:clamp(.55rem,2.2vw,.9rem)} /* readable axes */
- #board.zoomed{width:max(100%,calc(var(--cols) * 46px));margin:0} /* 44px targets plus grid line */
- #board.zoomed>*{font-size:1rem} /* enlarged tiles */
- #board.zoomed .axis{font-size:1rem} /* enlarged axes */
- #board button[data-square]{touch-action:manipulation} /* native tap, pan and pinch */
- #mobileCommand{display:block;min-width:0;padding:.35rem .5rem;border-block:1px solid white;background:black} /* quick controls */
- #mobileStatus{font-size:.89rem;line-height:1.35;margin:0 0 .35rem;overflow-wrap:anywhere;font-weight:700} /* current mech and turn */
- #mobileButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem} /* compact native controls */
- #mobileButtons button{margin:0;min-height:44px;padding:.3rem;font-size:.85rem;overflow-wrap:anywhere} /* touch targets */
- #missionControls{min-height:0;min-width:0;max-width:none;overflow:auto;padding:.5rem;overscroll-behavior:contain} /* separate controls, never underneath grid */
- #missionControls>section{padding:.65rem;margin:.6rem 0} /* compact panels */
- #missionControls button{max-width:100%} /* prevent horizontal overflow */
- #weapons{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem} /* full width weapon choices */
- #weapons button{text-align:left;line-height:1.4;margin:0} /* readable descriptions */
- #squareMenu[open]{display:flex;flex-direction:column;gap:.4rem;position:fixed;inset:0!important;margin:auto;width:min(92vw,32rem);max-width:92vw;max-height:calc(100dvh - 2rem);overflow:hidden;border:2px solid white;padding:.65rem} /* viewport-centered modal, no square anchoring */
- #squareMenu::backdrop{background:rgb(0 0 0 / 65%)} /* isolate the current action */
- #squareMenu h2{flex:none;margin:0;line-height:1.35} /* pinned heading */
- #squareActions{min-height:0;overflow:auto;overscroll-behavior:contain;padding:.15rem} /* scroll actions independently */
- #squareActions button{flex:none;min-height:48px;padding:.55rem;text-align:left;overflow-wrap:anywhere} /* reliable activation area */
- #menuFeedback{max-height:20dvh;overflow:auto;margin:0} /* bounded feedback */
- #cancelSquareMenu{flex:none;text-align:center;min-height:48px} /* always reachable cancel */
- #stanceDialog,#friendlyFireDialog{max-width:92vw;max-height:calc(100dvh - 2rem);overflow:auto} /* confirmation fits screen */
-} /* mobile layout */
-@media(orientation:landscape) and (max-width:699px), (orientation:landscape) and (max-width:999px) and (pointer:coarse){
- #game{grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto minmax(0,1fr)} /* side by side */
- #battlefield{grid-row:1 / 3;max-height:none;display:block;border-right:1px solid white} /* board at left */
- #board:not(.zoomed){width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--map-ratio,1)))} /* fit landscape */
- #mobileCommand{grid-column:2} /* command strip at right */
- #missionControls{grid-column:2} /* scrollable detail */
-} /* landscape */
+/* Context menu stays within the command dock, leaving the board visible. */
+#squareMenu[open]{display:flex;flex-direction:column;gap:.35rem;position:fixed;margin:0;overflow:hidden;max-width:none;max-height:none;border:2px solid white;padding:.5rem} /* measured by command dock */
+#squareMenu::backdrop{background:rgb(0 0 0 / 10%)} /* board remains visible but inert while choosing */
+#squareMenu h2{flex:none;margin:0;line-height:1.2;font-size:1rem} /* pinned title */
+#squareActions{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:.15rem} /* independently scrolling actions */
+#squareActions button{flex:none;min-height:48px;padding:.5rem;text-align:left;overflow-wrap:anywhere} /* available options */
+#menuFeedback{max-height:15%;overflow:auto;margin:0} /* bounded feedback */
+#cancelSquareMenu{flex:none;text-align:center;min-height:44px} /* persistent cancel */
+#stanceDialog,#friendlyFireDialog{max-width:92vw;max-height:calc(100dvh - 2rem);overflow:auto} /* explicit confirmations */
