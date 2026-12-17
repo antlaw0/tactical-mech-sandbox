@@ -1,0 +1,20 @@
+# Tactical Mech Sandbox — AI development instructions
+
+GitHub `main` is canonical. Anthony wants ChatGPT to implement directly in the repository, not Copilot. Preserve the audio-first, keyboard- and screen-reader-accessible design.
+
+## Load context selectively
+1. Read [PROJECT_MAP.md](PROJECT_MAP.md) first; check current HEAD and version in `main.js` / `index.html`. Do not assume old chat context is current.
+2. Open only the relevant sections of [GAME_DESIGN.md](GAME_DESIGN.md) (rules), [ARCHITECTURE.md](ARCHITECTURE.md) (contracts), and [ROADMAP.md](ROADMAP.md) (status/proposals). Read [CHANGELOG.md](CHANGELOG.md) only for historical investigation. README is player-facing.
+3. Find relevant functions and direct callers/tests using targeted search. Read necessary source before editing; expand scope when dependencies or evidence require it. Do not enumerate or download binary audio packs or MP3s as routine context; use their manifest/mapping.
+4. Keep task scope narrow. Reuse existing interfaces, IDs, data models and tests; avoid unrelated refactors, duplicate rules, repeated full-repo scans and unnecessary regeneration. Do not sacrifice correctness to reduce tokens.
+
+## Implementation contracts
+- Engine is authoritative for rules and seeded RNG; UI/presentation/radio must not change combat results or reveal hidden intel. Browser and headless simulation must share rules. Separate behavior changes from balance experiments.
+- Preserve native controls, focus and keyboard behavior, nonvisual equivalents, stable accessible square names, and separate action/cursor announcements. Write screen-reader-friendly instructions. Add a descriptive closing-brace comment after each new closing curly brace where syntactically possible.
+- Distinguish approved mechanics from proposals. Do not silently alter gameplay, data schemas, or storage IDs. Keep changes compatible with saved garage builds and battle reports or document an explicit migration.
+- Use focused regression tests first, then broader tests when dependencies warrant; see PROJECT_MAP.md. Test browser/AT/audio behavior when affected, and accurately report anything not tested. Logs or mocked playback do not establish audibility.
+
+## Completion
+- Update relevant current-state docs in the same commit as substantive changes; update only affected sections. Maintain the file/function map when responsibilities change; move superseded details and historical experiments to CHANGELOG.md. Don't duplicate detailed mechanics across docs.
+- For runtime releases, maintain cache-busting import URLs for changed dependencies, index entrypoint, report version and README link consistently. Documentation-only edits need no runtime version bump.
+- Verify diff, tests and branch head before committing; do not overwrite concurrent changes. Report commit, test results, limitations and next steps. Keep summaries concise.
