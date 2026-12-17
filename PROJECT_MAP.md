@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.36.2 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
+Quick routing index for prototype 0.36.3 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -10,8 +10,8 @@ Quick routing index for prototype 0.36.2 (source audited December 17, 2026). Sta
 | Fog, scanning, masking/jamming | `engine.js`: detected, knownGame, intelligenceLevel, directContact, endRadarJam, resolveAction; `main.js`: observe, reportObservations, forecast | fog.test.mjs, pilot-radio.test.mjs |
 | Parts, weapon stats, loadouts | `equipment.js`: catalog, partById, deriveBuild, presets; `loadout-presets.js`; `garage.js`: inspectLoadout, getLoadouts, refreshDeployment | engine.test.mjs, preset-matrix.test.mjs |
 | Maps, squads and setup | `scenarios.js`: scenarios, combatants, composeEncounter, validateScenario; `main.js`: encounterConfig, createRoster, start | engine.test.mjs, fog.test.mjs |
-| Combat UI and keyboard/accessibility | `main.js`: render, refreshCursor, openActions, activateSquare, cycleCombatant, enterKeyboardMode, fireAt, revealMobileCursor; `index.html`, `style.css` | browser/NVDA/VoiceOver; engine tests if rules affected |
-| Visual overlays and responsive map | `main.js`: render, coveredBy, boardPreference, overwatchWarning; `style.css`, `index.html` | visual and keyboard browser tests, fog privacy |
+| Combat UI and keyboard/accessibility | `main.js`: render, refreshCursor, openActions, activateSquare, cycleCombatant, enterKeyboardMode, fireAt, showPanel, focusControl, revealCursor, setExpanded; `index.html`, `style.css` | browser/NVDA/VoiceOver; engine tests if rules affected |
+| Visual overlays and responsive map | `main.js`: render, coveredBy, boardPreference, overwatchWarning; `mission-layout.js`: gridSize, revealOffset, panOffset; `style.css`, `index.html` | mission-layout.test.mjs, mission-browser.test.mjs, fog privacy |
 | Sound effects, movement, explosion | `presentation.js`: attackSounds, cueGain, compactEvents, sequentialEvents; `audio.js`: play, cueSeconds, duckEffects; `sound-samples.js` | presentation.test.mjs, sound-samples.test.mjs |
 | Pilot radio/dialogue | `pilot-radio.js`: assignPilots, callout, createRadio (submit/select/settle/stop); `main.js`: beginReport, transmit; `presentation.js`: createPresenter | pilot-radio.test.mjs, presentation.test.mjs |
 | Narration/phase pacing | `main.js`: stopPhase, skipPhase, announceAction, report; `presentation.js`: createPresenter, sequentialEvents, compactEvents, phaseSummary; `audio.js`: speak, cancelVoice | presentation.test.mjs, pilot-radio.test.mjs; actual speech listening |
@@ -21,14 +21,14 @@ Quick routing index for prototype 0.36.2 (source audited December 17, 2026). Sta
 ## Assets and deployment
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=362`; version also appears in the visible header and battle report (0.36.2). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=363`; version also appears in the visible header and battle report (0.36.3). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands
 Run from repo root, Node 22+:
 ```sh
-node --experimental-default-type=module --test engine.test.mjs fog.test.mjs preset-matrix.test.mjs presentation.test.mjs sound-samples.test.mjs pilot-radio.test.mjs
+node --experimental-default-type=module --test engine.test.mjs fog.test.mjs preset-matrix.test.mjs presentation.test.mjs sound-samples.test.mjs pilot-radio.test.mjs mission-layout.test.mjs
 node --experimental-default-type=module simulate.mjs 20 first-contact 1
 node --experimental-default-type=module --check main.js
 ```
-For a fast targeted check, pass only the affected test file(s). CI currently omits pilot-radio.test.mjs; run it explicitly for radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
+For a fast targeted check, pass only the affected test file(s). CI includes geometry/panel contract tests and a separate Playwright WebKit/Chromium smoke job on PRs and main. To run locally: `npm install --no-save --no-package-lock playwright@1.62.1`, `npx playwright install chromium webkit`, `node --test mission-browser.test.mjs`. CI currently omits pilot-radio.test.mjs; run it explicitly for radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
