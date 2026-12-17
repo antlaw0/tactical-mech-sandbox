@@ -3,6 +3,7 @@
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)
+- 0.36.2: Responsive phone battlefield and command strip, enlarged pannable grid, and viewport-bounded action dialogs; desktop state graphics and engine rules retained.
 - Require a separate mech destruction cue after lethal artillery hits ([6109ffe](https://github.com/antlaw0/tactical-mech-sandbox/commit/6109ffec104a6928611e5d81faed266ebfe6ef56))
 - 0.36.1 Announce confirmed shots by default and separate mech destruction from weapon impact ([aa41744](https://github.com/antlaw0/tactical-mech-sandbox/commit/aa417442498c5f3c42762319f592c72ee2d9936a))
 - 0.36.0 Sequence pilot reactions per attack, prioritize critical calls and duck effects ([8b476a9](https://github.com/antlaw0/tactical-mech-sandbox/commit/8b476a9ea9368ae5e668270255370a46023b8185))
