@@ -20,9 +20,27 @@ export function callout(g,event){
  const after=k=>event.after.find(u=>u.id===k);
  const say=(speaker,priority,chance,lines)=>({speaker,priority,chance,lines:lines.split('|')} /* candidate */);
  if(!r?.ok)return;
+ if(event.type==='select'&&friendly(id))return say(id,0,.24,'Standing_by|Ready|Awaiting_orders|Go_ahead_Commander|Reading_you|What_s_the_plan');
+ if(event.type==='intel'&&friendly(id)){
+  if(event.count>1)return say(id,3,.7,'Multiple_contacts');
+  if(event.count)return say(id,3,.56,event.radar?'New_contact_on_radar|Contact|I_ve_got_movement':'Contact|Hostile_spotted');
+  return say(id,2,.24,'Lost_visual');
+ } // only from public contact messages
  if(event.type==='attack'){
   const hurt=event.after.filter(u=>before(u.id)?.hp>u.hp);
   const allies=hurt.filter(u=>friendly(u.id));
+  const lost=allies.find(u=>u.hp<=0&&before(u.id).hp>0);
+  if(lost){
+   const survivors=g.units.filter(u=>friendly(u.id)&&u.hp>0);
+   if(survivors.length&&Math.random()<.42){
+    const witness=survivors[Math.floor(Math.random()*survivors.length)];
+    return say(witness.id,7,1,'Friendly_down|Friendly_mech_down|Damn_it_We_lost_a_mech|One_of_ours_is_offline|They_re_gone|We_lost_a_rig|We_lost_one|We_re_down_one_mech|We_ve_lost_contact');
+   } // one surviving squadmate
+   const final=say(lost.id,7,1,'Catastrophic_failure|Damn_it_I_m_out|I_m_going_down|I_m_hit_I_m|I_ve_lost_control|Lost_my_mech_I_m_out|Mayday_Mayday|Systems_failing|Sorry_I_m_out|That_s_my_rig_gone');
+   if(survivors.length)final.lines.push('Carry_on_without_me','Give_em_hell_for_me','Lost_the_link_You_re_up','They_scrapped_my_ride_Finish_it');
+   final.lastTransmission=true;
+   return final;
+  } // fatal hit outranks other damage
   const injured=allies.filter(u=>u.hp>0).sort((a,b)=>a.hp/unit(a.id).max-b.hp/unit(b.id).max)[0];
   if(friendly(id)&&allies.some(u=>u.id!==id))return say(id,5,1,'We_clipped_a_friendly|Friendly_hit_Check_fire');
   if(injured){
@@ -36,7 +54,10 @@ export function callout(g,event){
   } // friendly hit
   if(!friendly(id)){
    const target=event.target?.id;
-   if(!allies.length&&friendly(target)&&!r.hit)return say(target,1,.09,'That_was_close');
+   if(!allies.length&&friendly(target)&&!r.hit){
+    if(r.activeEvasion>0&&r.roll>=r.chance&&r.roll<Math.min(.95,r.chance+r.activeEvasion))return say(target,2,.4,'Dodged_it|They_missed|Too_slow|That_was_too_close');
+    return say(target,1,.09,'That_was_close');
+   } // surviving near miss
    return;
   } // no hostile voices
   if(!g.fog&&hurt.some(u=>!friendly(u.id)&&u.hp<=0)){
@@ -55,7 +76,7 @@ export function callout(g,event){
  } // attack
  if(!friendly(id))return;
  switch(event.type){
-  case 'move':return say(id,1,movementChance(r.path?.length??0),'Moving');
+  case 'move':return say(id,1,movementChance(r.path?.length??0),'Moving|Copy_that|Heading_there|Moving_out|On_my_way|Repositioning|Understood');
   case 'reload':return say(id,2,.42,'Reloading|Changing_mags|Swapping_mags');
   case 'overwatch':return say(id,2,.52,'On_overwatch|Covering_this_sector|I_ve_got_this_lane');
   case 'brace':return say(id,1,.24,'Bracing|Digging_in');
@@ -90,9 +111,9 @@ export function createRadio(context,controls){
  async function play(c){
   const who=roster.get(c.speaker),ctx=context(),start=performance.now(),token=++serial;
   if(!who||!controls.enabled.checked||!Number(controls.volume.value)||ctx?.state!=='running'||source||document.hidden)return;
-  if(start-last<(c.priority>=4?900:4000)||Math.random()>=c.chance)return;
+  if(start-last<(c.priority===7?0:c.priority>=4?900:4000)||Math.random()>=c.chance)return;
   try{
-   index??=await (await get('pilots/index.json')).json();
+   index??=await (await get('pilots/index351.json')).json();
    const available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
    if(!available.length)return;
    const pick=list=>list[Math.floor(Math.random()*list.length)];
@@ -114,9 +135,19 @@ export function createRadio(context,controls){
   } // audio
   catch(error){console.warn('Pilot radio skipped',error);} // fail quietly
  } // play
+ let selectionTimer;
+ function select(g,id){
+  clearTimeout(selectionTimer);
+  const current=serial;
+  selectionTimer=setTimeout(()=>{
+   if(serial!==current||g.done||!g.units.some(u=>u.id===id&&u.hp>0))return;
+   const choice=callout(g,{actor:id,type:'select',result:{ok:true} /* explicit change */ } /* selection */);
+   if(choice)void play(choice);
+  },550); // wait for cycling to settle
+ } // select
  function submit(g,actions,waitMs=0){
   const token=++serial;
-  const best=actions.map(e=>callout(g,e)).filter(c=>c&&g.units.some(u=>u.id===c.speaker&&u.hp>0))
+  const best=actions.map(e=>callout(g,e)).filter(c=>c&&(c.lastTransmission||g.units.some(u=>u.id===c.speaker&&u.hp>0)))
    .sort((a,b)=>b.priority-a.priority)[0];
   if(!best)return;
   if(waitMs>0){
@@ -124,5 +155,5 @@ export function createRadio(context,controls){
   } // delayed report
   else void play(best);
  } // submit
- return {stop,reset,volume,submit}; // radio interface
+ return {stop,reset,volume,submit,select}; // radio interface
 } // createRadio
