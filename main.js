@@ -1,14 +1,14 @@
-import {createRadio} /* radio factory */ from './pilot-radio.js?v=352';
-import * as E from './engine.js?v=352';
-import * as A from './audio.js?v=350';
-import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=335';
+import {createRadio} /* radio factory */ from './pilot-radio.js?v=360';
+import * as E from './engine.js?v=360';
+import * as A from './audio.js?v=360';
+import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=360';
 import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
 import {partById} from './equipment.js?v=330';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
-const radio=createRadio(A.radioContext,pilotControls);
+const radio=createRadio(A.radioContext,pilotControls,A.duckEffects);
 try{
  pilotControls.enabled.checked=localStorage.getItem('tm.radio')!=='off';
  pilotControls.volume.value=localStorage.getItem('tm.radio.volume')??'55';
@@ -318,8 +318,20 @@ function announceAction(msg){
 } // announceAction
 let battleReport=null;
 let phasePlaying=false,phaseCollecting=false,lastPhaseSummary='',phaseToken=0;
-const presenter=createPresenter({cueSeconds:A.cueSeconds,play:A.play,speak:(msg,key)=>A.speak(msg,key),cancelSpeech:()=>A.cancelVoice()});
-function stopPhase(){phaseToken++;presenter.stop();phasePlaying=false;phaseCollecting=false;$('skipPhase').disabled=true;} // cancel presentation
+const attackStates=new WeakMap();
+let remainingRadio=new Set();
+function transmit(event){
+ remainingRadio.delete(event);
+ return radio.submit(attackStates.get(event)??g,[event]);
+} // transmit
+const presenter=createPresenter({transmit,cueSeconds:A.cueSeconds,play:A.play,speak:(msg,key)=>A.speak(msg,key),cancelSpeech:()=>A.cancelVoice()});
+function stopPhase(){
+ if(phasePlaying){
+  radio.stop('Phase skipped');
+  if(remainingRadio.size)radio.submit(g,[...remainingRadio],0,'Phase skipped');
+  remainingRadio.clear();
+ } // discard unplayed actions
+ phaseToken++;presenter.stop();phasePlaying=false;phaseCollecting=false;$('skipPhase').disabled=true;} // cancel presentation
 function skipPhase(){if(!phasePlaying)return;stopPhase();announceAction(lastPhaseSummary); } // skip to summary
 $('skipPhase').onclick=skipPhase;
 $('repeatPhase').onclick=()=>announceAction(lastPhaseSummary||'No enemy phase yet.');
@@ -331,14 +343,24 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.35.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
  g.onAction=event=>{
   event.actionNumber=battleReport.actions.push(event);
-  if(phaseCollecting)return;
-  if(phasePlaying){contactReports.length=0;radio.submit(g,[event],0,'Narration in progress');return;} // narration in progress
+  if(phaseCollecting){
+   if(event.type==='attack'&&event.result.ok){
+    const units=g.units.map(u=>({id:u.id,team:u.team,hp:u.hp,max:u.max,maxEnergy:u.maxEnergy} /* state at impact */));
+    attackStates.set(event,{units,round:g.round,fog:!!g.fog}); // later hits may destroy this pilot
+    if(event.result.reportedAttack){
+     const report=observations.findLast(o=>o.type==='attack'&&!o.radioAction);
+     if(report)report.radioAction=event;
+    } // match only public attacks
+   } // attack
+   return;
+  } // phase collection
+  if(phasePlaying&&event.result.ok)stopPhase(); // a new command takes precedence
   if(event.reaction)reactions.push(event);
   else{
    const group=[...reactions.splice(0),event,...takeContacts(event.actor)];
@@ -750,7 +772,7 @@ $('end').onclick=async()=>{
  friendlyCycle=null;
  if(g.done)return;
  if(phasePlaying)stopPhase();
- radio.stop('Enemy phase started');
+ const ready=radio.settle();
  setTargetingMode(false);delay=0;clearTimeout(actionTimer);$('actionSpeech').textContent='';$('cursorSpeech').textContent='';
  observations=[];
  const before=(g.fog?g.units.filter(unit=>unit.team==='friendly'):g.units).map(u=>({id:u.id,name:u.name,team:u.team,hp:u.hp,max:u.max}));
@@ -765,7 +787,7 @@ $('end').onclick=async()=>{
  const summary=phaseSummary(before,g.units,E.outcome(g),g.round,{fog:!!g.fog});
  lastPhaseSummary=summary;
  const actions=battleReport.actions.slice(startIndex);
- const radioEvents=[...actions,...takeContacts(unitId)];
+ const contacts=takeContacts(unitId);
  $('announcement').textContent=summary;
  render();
  // Combat is already resolved. Audio playback never blocks command availability.
@@ -773,14 +795,11 @@ $('end').onclick=async()=>{
  else if(keyboardLocked)returnSquare();else $('unit').focus();
  const events=g.fog?compactEvents(observations):mode==='cinematic'?cinematicEvents(actions,g.units):sequentialEvents(actions,g.units);
  const voice=$('assistantVoice').checked&&A.voiceAvailable();
- if(!voice||mode==='instant'||mode==='detailed'){
-  let offset=0;
-  for(const event of events.filter(event=>event.sound)){A.play(event.sound,offset,event.gain);offset+=A.cueSeconds(event.sound)||event.duration/1000/Number($('phaseSpeed').value);} // cues with screen-reader fallback
+ const fallback=!voice||mode==='instant'||mode==='detailed';
+ if(fallback){
   const speech=mode==='instant'?[]:mode==='detailed'?entries:events.filter(event=>event.text).map(event=>event.text);
   announceAction([...speech,summary].join(' '));
-  radio.submit(g,radioEvents,offset*1000,mode==='instant'?'Instant phase':'');
-  return;
- } // screen-reader fallback
+ } // retain accessible phase announcements
  if(!g.fog&&mode==='cinematic'&&voice){
   for(const event of actions.filter(e=>e.reaction&&e.result?.ok)){const actor=g.units.find(u=>u.id===event.actor),target=g.units.find(u=>u.id===event.target?.id);events.push({text:(actor?.name??'Friendly mech')+' overwatch. '+(event.result.critical?'Critical hit. ':event.result.hit?'Hit. ':'Miss. ')+(target?.name??'Target')+'. '+event.result.damage+' total Armor damage.'});} // reaction summary
   for(const old of before.filter(u=>u.team==='friendly'&&u.hp>0)){
@@ -791,14 +810,24 @@ $('end').onclick=async()=>{
   } // important warnings
   if(before.some(u=>u.team==='enemy'&&u.hp>0&&g.units.find(v=>v.id===u.id)?.hp<=0))events.push({text:'Target eliminated.',key:'target_eliminated'});
  } // cinematic voice
- const phaseGame=g;
+ const sequence=fallback?events.filter(event=>event.sound||event.radioAction).map(event=>({
+  sound:event.sound,gain:event.gain,duration:event.duration,radioAction:event.radioAction
+ } /* effects and radio only */)):events;
+ remainingRadio=new Set(sequence.map(item=>item.radioAction).filter(Boolean));
+ const omitted=actions.filter(action=>!remainingRadio.has(action)&&action.type==='attack');
+ if(omitted.length)radio.submit(g,omitted,0,'Unobserved or rejected attack');
  phasePlaying=true;$('skipPhase').disabled=false;const token=++phaseToken;
- try{await presenter.run(events,{speed:Number($('phaseSpeed').value)});}
+ try{
+  if(ready)await ready;
+  if(token!==phaseToken)return;
+  await presenter.run(sequence,{speed:Number($('phaseSpeed').value)} /* playback options */);
+  if(token===phaseToken&&contacts.length&&mode!=='instant')await radio.submit(g,contacts);
+ } // phase presentation
  finally{
-  if(token===phaseToken){phasePlaying=false;$('skipPhase').disabled=true;announceAction(summary);
-   if(g===phaseGame)radio.submit(g,radioEvents,0,battleReport.actions.length===startIndex+actions.length?'':'Phase superseded');
-  } // only current sequence
-  else if(g===phaseGame)radio.submit(g,radioEvents,0,'Phase skipped');
+  if(token===phaseToken){
+   phasePlaying=false;$('skipPhase').disabled=true;
+   if(!fallback)announceAction(summary);
+  } // current phase
  } // playback
 }; // enemy round
 

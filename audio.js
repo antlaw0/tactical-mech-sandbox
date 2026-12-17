@@ -56,8 +56,15 @@ export function init(){
   return pending;
  }catch(e){console.warn('Audio unavailable',e);return Promise.resolve(false);} // fallback
 } // init
+let ducked=false;
+export function duckEffects(active){
+ ducked=active;
+ if(!master)return;
+ master.gain.cancelScheduledValues(ctx.currentTime);
+ master.gain.setTargetAtTime(enabled?level*(active?.35:1):0,ctx.currentTime,active?.012:.08);
+} // duckEffects
 export function settings(on,vol){
- enabled=on;level=vol;if(master)master.gain.value=on?vol:0;
+ enabled=on;level=vol;if(master)duckEffects(ducked);
 } // settings
 function tone(f,end,duration,vol,type='sine',delay=0){
  const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();

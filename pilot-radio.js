@@ -46,9 +46,9 @@ export function callout(g,event){
   if(injured){
    const k=injured.id,max=unit(k).max,old=before(k).hp;
    if(injured.hp<=max*.25&&old>max*.25)return say(k,5,1,'Armor_critical|Barely_holding_together_here');
+   if(r.critical&&r.hit&&event.target?.id===k)return say(k,5,1,'Critical_hit_on_my_rig|They_hit_me_hard');
+   if(old-injured.hp>=max*.25)return say(k,4,.75,'Heavy_damage_Still_online|Taking_heavy_fire|They_hit_me_hard');
    if(event.reaction)return say(k,4,.74,'Caught_in_their_overwatch|They_had_that_lane_covered');
-   if(r.critical&&r.hit&&event.target?.id===k)return say(k,4,.7,'Critical_hit_on_my_rig|They_hit_me_hard');
-   if(old-injured.hp>=max*.25)return say(k,4,.65,'Heavy_damage_Still_online|Taking_heavy_fire|They_hit_me_hard');
    if(old-injured.hp<=max*.1)return say(k,1,.12,'Just_a_scratch|Light_damage_Still_good|Took_a_glancing_hit');
    return say(k,2,.18,'Taking_heavy_fire|They_re_firing_on_me');
   } // friendly hit
@@ -65,14 +65,13 @@ export function callout(g,event){
    if(!g.units.some(u=>u.team==='enemy'&&u.hp>0))return say(id,6,1,'Last_hostile_down|That_s_the_last_of_em');
    return say(id,6,1,'Target_destroyed|Scratch_one|One_down|That_one_s_scrap');
   } // avoid disclosing hidden results
+  if(r.critical&&r.hit&&confirmed.some(u=>u.id===event.target?.id))return say(id,5,1,'Critical_hit|Hit_em_hard');
+  if(confirmed.some(u=>u.id!==event.target?.id))return say(id,4,.5,'Splash_damage_confirmed|Caught_em_in_the_blast');
+  if(r.hit&&confirmed.length)return say(id,4,.5,'Hit_confirmed|Solid_hit|On_target');
+  if(!r.hit&&(g.fog?r.confirmedMiss:!hurt.length))return say(id,4,.6,'Missed|Off_target|No_joy');
   const old=before(id),now=after(id),w=event.weapon;
-  if(old.magazines[w]>0&&now.magazines[w]===0)return say(id,3,.68,'Mag_empty|That_one_s_dry');
-  if(old.energy>unit(id).maxEnergy*.2&&now.energy<=unit(id).maxEnergy*.2)return say(id,3,.65,'Power_running_low|Low_on_energy');
-  if(g.fog&&!confirmed.length)return;
-  if(r.critical&&r.hit&&confirmed.some(u=>u.id===event.target?.id))return say(id,3,.55,'Critical_hit|Hit_em_hard');
-  if(confirmed.some(u=>u.id!==event.target?.id))return say(id,2,.32,'Splash_damage_confirmed|Caught_em_in_the_blast');
-  if(r.hit&&r.damage>0)return say(id,1,.16,'Hit_confirmed|Solid_hit|On_target');
-  if(!r.hit&&!hurt.length)return say(id,1,.13,'Missed|Off_target|No_joy');
+  if(old?.magazines?.[w]>0&&now?.magazines?.[w]===0)return say(id,3,.68,'Mag_empty|That_one_s_dry');
+  if(old?.energy>unit(id).maxEnergy*.2&&now.energy<=unit(id).maxEnergy*.2)return say(id,3,.65,'Power_running_low|Low_on_energy');
   return;
  } // attack
  if(!friendly(id))return;
@@ -89,18 +88,30 @@ export function callout(g,event){
  } // action
 } // callout
 
-export function createRadio(context,controls){
+export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* default */){
  let roster,index,source,gain,last=-Infinity,phrase='',pilot='',spokenAt=-Infinity;
  const packs=new Map();
  const get=async path=>{
-  const res=await fetch(new URL(path,import.meta.url));
+  const res=await fetch(new URL(path,import.meta.url),{signal:AbortSignal.timeout(5000)} /* bound loading */);
   if(!res.ok)throw Error('Pilot audio unavailable');
   return res;
  }; // get
  let log=[],pending,current,selectionTimer,selection;
+ const queued=[];
+ const finished=new WeakMap();
+ function complete(row){
+  finished.get(row)?.();
+  finished.delete(row);
+  if(!pending&&!current&&queued.length){
+   const [choice,next]=queued.shift();
+   pending=next;
+   void play(choice,next);
+  } // next protected message
+ } // complete
  const skip=(row,reason)=>{
   row.status='skipped';row.reason=reason;
   if(pending===row)pending=null;
+  complete(row);
  }; // skip
  function cancelSelection(){
   clearTimeout(selectionTimer);
@@ -109,9 +120,11 @@ export function createRadio(context,controls){
  } // cancelSelection
  function stop(reason='Radio stopped'){
   cancelSelection();
+  for(const [,row] of queued.splice(0))skip(row,reason);
   if(pending)skip(pending,reason);
+  duck(false);
   if(current){
-   current.status='interrupted';current.reason=reason;current=null;
+   current.status='interrupted';current.reason=reason;complete(current);current=null;
   } // playback interrupted
   if(source)source.stop();
   source=null;
@@ -125,7 +138,7 @@ export function createRadio(context,controls){
  } // volume
  function record(g,e,c){
   const speaker=c?.speaker??e.actor;
-  const trigger=c?.priority===6?'confirmed kill':c?.priority===7?'friendly destroyed':e.type;
+  const trigger=c?.lines.includes('Armor_critical')?'critical armor':c?.lines.includes('Critical_hit')||c?.lines.includes('Critical_hit_on_my_rig')?'critical hit':c?.lines.includes('Missed')?'miss':c?.lines.includes('Hit_confirmed')?'hit':c?.priority===6?'confirmed kill':c?.priority===7?'friendly destroyed':e.type;
   const row={round:e.round??g.round,actionNumber:e.actionNumber??null,trigger,speaker,pilot:roster.get(speaker)??null,priority:c?.priority??null,probability:c?.chance??null,roll:null,line:null,status:'pending',reason:null}; // diagnostic snapshot
   log.push(row);
   return row;
@@ -139,7 +152,7 @@ export function createRadio(context,controls){
  } // unavailable
  async function play(c,row){
   if(pending!==row)return;
-  const who=row.pilot,start=performance.now(),urgent=c.priority>=6;
+  const who=row.pilot,start=performance.now(),urgent=c.priority>=5;
   if(!who)return skip(row,'No pilot');
   if(unavailable())return skip(row,unavailable());
   if(source&&(!urgent||current.priority>=c.priority))return skip(row,'Transmission active');
@@ -167,17 +180,21 @@ export function createRadio(context,controls){
    if(unavailable())return skip(row,unavailable());
    if(performance.now()-start>(urgent?4000:1300))return skip(row,'Late audio');
    if(source){
-    current.status='interrupted';current.reason='Higher priority transmission';
+    current.status='interrupted';current.reason='Higher priority transmission';complete(current);
     source.stop();source=null;current=null;
    } // preempt routine speech only after new audio is ready
    const node=ctx.createBufferSource();
    gain=ctx.createGain();volume();gain.connect(ctx.destination);
    node.buffer=buffer;node.connect(gain);
+   const watchdog=setTimeout(()=>{
+    if(source===node)stop("Playback timed out");
+   },buffer.duration*1000+2000); // release stalled audio
    node.onended=()=>{
+    clearTimeout(watchdog);
     if(source!==node)return;
-    row.status='completed';current=null;source=null;
+    row.status='completed';current=null;source=null;duck(false);complete(row);
    }; // release
-   node.start();row.status='playing';pending=null;current=row;
+   node.start();duck(true);row.status='playing';pending=null;current=row;
    source=node;phrase=key;pilot=who;spokenAt=performance.now();last=spokenAt+buffer.duration*1000;
   } // audio
   catch(error){
@@ -212,17 +229,42 @@ export function createRadio(context,controls){
   } // candidates
   if(suppressed)return;
   choices.sort((a,b)=>b[0].priority-a[0].priority);
-  const best=choices.shift();
-  for(const [,row] of choices)skip(row,'Higher priority event');
-  if(pending&&pending.priority>=6&&pending.priority>=(best?.[0].priority??0)){
-   if(best)skip(best[1],'Priority transmission pending');
-   return;
-  } // protect a pending kill from routine actions
-  if(pending)skip(pending,'Superseded by next action');
-  if(!best)return;
-  const [c,row]=best;pending=row;
-  if(waitMs>0)setTimeout(()=>play(c,row),waitMs);
-  else void play(c,row);
+  const jobs=[];
+  for(const [choice,row] of choices){
+   if(jobs.length&&choice.priority<5){
+    skip(row,'Higher priority event');
+    continue;
+   } // one routine line per group
+   if(pending?.priority>=5||current?.priority>=5){
+    if(choice.priority<5){
+     skip(row,'Priority transmission pending');
+     continue;
+    } // protect important messages
+    jobs.push(new Promise(resolve=>finished.set(row,resolve)));
+    queued.push([choice,row]);
+    continue;
+   } // serialize protected messages
+   if(pending)skip(pending,'Superseded by next action');
+   jobs.push(new Promise(resolve=>finished.set(row,resolve)));
+   pending=row;
+   if(waitMs>0)setTimeout(()=>play(choice,row),waitMs);
+   else void play(choice,row);
+  } // schedule
+  return Promise.all(jobs);
  } // submit
- return {stop,reset,volume,submit,select}; // radio interface
+ function settle(){
+  if(!pending&&!current)return;
+  if((pending?.priority??0)<5&&(current?.priority??0)<5){
+   stop('Enemy phase started');
+   return;
+  } // drop routine chatter
+  return new Promise(resolve=>{
+   const check=()=>{
+    if(!pending&&!current)resolve();
+    else setTimeout(check,40);
+   }; // check
+   check();
+  }); // wait for protected speech
+ } // settle
+ return {stop,reset,volume,submit,select,settle}; // radio interface
 } // createRadio

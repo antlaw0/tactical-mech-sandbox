@@ -51,9 +51,11 @@ export function compactEvents(observations){
   if(actor||type==='attack')acting=actor;
   const sounds=attack?attackSounds(sound,attack):sound?[sound]:[];
   for(const cue of sounds)events.push({sound:cue,gain:cueGain(cue,attack),duration:cue==='explosion'?450:attack&&cue===sound?550:220}); // paced effects
+  if(event.radioAction&&sounds.length)events.at(-1).radioAction=event.radioAction;
   const next=observations[index+1];
   if(type==='move'&&next?.type==='move'&&next.actor===actor)continue; // speak only the final square of a continuous move
   events.push({text:text??verbs[type]??(type==='utility'?'Uses '+(effect??'utility')+'.':message)});
+  if(event.radioAction&&!sounds.length)events.at(-1).radioAction=event.radioAction;
  } // observations
  return events;
 } // compactEvents
@@ -62,7 +64,7 @@ export function cinematicEvents(actions,units){
  return sequentialEvents(actions,units).filter(event=>event.sound);
 } // cinematicEvents
 
-export function createPresenter({play,speak,cancelSpeech,cueSeconds=()=>0,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+export function createPresenter({play,speak,cancelSpeech,transmit,cueSeconds=()=>0,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  let generation=0;
  function stop(){generation++;cancelSpeech();} // cancellation
  async function run(events,{speed=1}={}){
@@ -71,7 +73,8 @@ export function createPresenter({play,speak,cancelSpeech,cueSeconds=()=>0,wait=m
    if(token!==generation)return false;
    if(event.sound)play(event.sound,0,event.gain);
    if(event.text)await speak(event.text,event.key);
-   else await wait(1000*cueSeconds(event.sound)||(event.duration??200)/speed);
+   else if(event.sound||!event.radioAction)await wait(1000*cueSeconds(event.sound)||(event.duration??200)/speed);
+   if(token===generation&&event.radioAction&&transmit)await transmit(event.radioAction);
   } // events
   return token===generation;
  } // run
@@ -88,7 +91,7 @@ export function sequentialEvents(actions,units){
    const damaged=event.after.filter(unit=>event.before.some(before=>before.id===unit.id&&before.hp>unit.hp));
    const damage=damaged.map(unit=>(find(unit.id)?.name??unit.id)+(unit.hp<=0?' destroyed.':' loses '+(event.before.find(before=>before.id===unit.id).hp-unit.hp)+' Armor.')).join(' ');
    const attack={blastDistance:result.blastDistance,impact:!!result.impact,damage:result.damage,hit:result.hit,critical:result.critical,destroyed:damaged.some(unit=>unit.hp<=0)}; // outcome cues
-   observations.push({actor:name,type:'attack',sound:weapon?.definitionId??(result.blastDistance!==undefined?weapon?.id:undefined)??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':(weapon?.melee?'Uses ':'Fires ')+(weapon?.name??'weapon').split(' (')[0]+'.'+(result.aimText??'')+' ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
+   observations.push({radioAction:event.actionNumber?event:null,actor:name,type:'attack',sound:weapon?.definitionId??(result.blastDistance!==undefined?weapon?.id:undefined)??weapon?.kind??'gun',attack,text:(event.reaction?'Overwatch. ':(weapon?.melee?'Uses ':'Fires ')+(weapon?.name??'weapon').split(' (')[0]+'.'+(result.aimText??'')+' ')+(attack.critical?'Critical. ':'')+(damage||(attack.hit?'Hit.':'Miss.'))});
   }else if(event.type==='move'){
    observations.push({actor:name,type:'move',sound:actor?.items?.find(item=>item.slots?.includes('mobility'))?.definitionId??'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
   }else{

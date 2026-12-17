@@ -64,6 +64,19 @@ assert.equal(radio.callout(fogGame,observed).chance,1);
 assert.equal(radio.callout(game,attack).chance,1);
 const hidden={...attack,result:{...attack.result,confirmedHits:[]} /* blind shot */ }; // hidden damage
 assert.equal(radio.callout(fogGame,hidden),undefined);
+const miss={...attack,after:attack.before,result:{ok:true,hit:false,confirmedMiss:true} /* detected target */ }; // miss
+assert.equal(radio.callout(fogGame,miss).chance,.6);
+miss.result.confirmedMiss=false;
+assert.equal(radio.callout(fogGame,miss),undefined);
+const lastRound={
+ ...observed,weapon:'gun',
+ before:[{...actor,magazines:{gun:1} /* loaded */ } /* shooter */,victim],
+ after:[{...actor,magazines:{gun:0} /* empty */ } /* shooter */,{...victim,hp:victim.hp-5} /* survivor */]
+}; // confirmed hit and empty magazine
+assert.equal(radio.callout(fogGame,lastRound).chance,.5);
+lastRound.result.critical=true;
+assert.equal(radio.callout(fogGame,lastRound).chance,1);
+assert.ok(radio.callout(fogGame,lastRound).lines.includes('Critical_hit'));
 const logs=[];
 const controls={enabled:{checked:false} /* radio switch */,volume:{value:55} /* volume */ }; // preferences
 const channel=radio.createRadio(()=>null,controls);
@@ -112,4 +125,22 @@ function replayFirstContact(){
  assert.ok(choice.lines.includes('Target_destroyed'));
 } // replayFirstContact
 replayFirstContact();
+import {compactEvents,createPresenter} /* playback */ from './presentation.js';
+const timeline=[];
+const presenter=createPresenter({
+ play:sound=>timeline.push(sound),
+ speak:async text=>timeline.push(text),
+ cancelSpeech:()=>undefined,
+ wait:async()=>undefined,
+ transmit:async action=>{
+  timeline.push(action);
+  await Promise.resolve();
+  timeline.push('ended');
+ } // pilot playback
+}); // mock output
+const phase=compactEvents([fatal,reaction].map((radioAction,index)=>({
+ type:'attack',sound:'gun',attack:{hit:true} /* impact */,radioAction,text:'result '+index
+} /* observation */)));
+await presenter.run(phase);
+assert.deepEqual(timeline,['gun','hit',fatal,'ended','result 0','gun','hit',reaction,'ended','result 1']);
 console.log('Radio checks passed');

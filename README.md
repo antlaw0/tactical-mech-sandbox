@@ -1,14 +1,14 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible turn-based tactical combat. Current prototype: 0.35.2.
+Audio-first, accessible turn-based tactical combat. Current prototype: 0.36.0.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=352)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=360)
 
 ## Pilot radio
 
 Confirmed kills always pass the probability check, including observed kills in fog. Hidden damage cannot trigger a confirmation. The exported battle report includes a radio array with round, action number when applicable, speaker, pilot, trigger, clip key, probability, roll, playback state and reason. Null means the decision did not reach that stage. Playing indicates Web Audio started the source. Completed indicates it ended normally. Neither confirms hardware volume. Only the latest export reflects subsequent playback changes.
 
-Toggle Pilot radio or adjust Pilot volume in Audio settings. Friendly Atlas and Viper get matching voices when available. Other seats draw distinct remaining pilots per deployment. One successful move gets a single 10% roll per square actually travelled (capped at 100%). Overwatch reactions compete with that acknowledgment. Each enemy phase gets at most one report after narration, with none for skipped or instant presentations. Combat rolls, mechanical steps and accessibility announcements are independent.
+Toggle Pilot radio or adjust Pilot volume in Audio settings. Friendly Atlas and Viper get matching voices when available. Other seats draw distinct remaining pilots per deployment. One successful move gets a single 10% roll per square actually travelled (capped at 100%). Overwatch reactions compete with that acknowledgment. Pilot reports follow individual attacks during enemy playback. Skip cancels outstanding phase audio. Instant mode keeps its immediate summary and plays combat reports with the effects. Protected reports for critical hits, critical armor and destruction bypass chatter cooldowns. A lethal hit uses a destruction line, and a critical armor crossing uses an armor warning. Ordinary pilot hit and miss chances are 50% and 60%. Heavy damage has a 75% chance. Effects fade to 35% of the configured level during pilot speech. Computer narration waits for the transmission to finish. Combat rolls, mechanical steps and accessibility announcements are independent.
 
 Selection pauses 550 ms before a 24% chance to acknowledge. A fatal hit can trigger a final transmission or one surviving pilot’s reaction. Fog contact calls use public reports only.
 
