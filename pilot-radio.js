@@ -164,7 +164,8 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
   try{
    index??=await (await get('pilots/index351.json')).json();
    if(pending!==row)return;
-   const available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
+   let available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
+   if(urgent&&!available.length)available=c.lines.filter(key=>index[who][key]);
    if(!available.length)return skip(row,'Repeat or unavailable clip');
    const pick=list=>list[Math.floor(Math.random()*list.length)];
    const key=pick(available),[file,offset,size]=pick(index[who][key]);
@@ -220,6 +221,9 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
   for(const e of actions){
    const c=callout(g,e);
    if(!c&&!roster.has(e.actor))continue;
+   if(controls.results?.checked&&c?.priority===4&&c.lines.some(line=>['Missed','Hit_confirmed','Splash_damage_confirmed'].includes(line))){
+    c.chance=1;c.priority=5;
+   } // protect observed outgoing results without changing movement or incoming chatter
    const row=record(g,e,c);
    if(suppressed)skip(row,suppressed);
    else if(!e.result.ok)skip(row,'Action rejected');

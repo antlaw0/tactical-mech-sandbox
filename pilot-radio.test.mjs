@@ -143,4 +143,23 @@ const phase=compactEvents([fatal,reaction].map((radioAction,index)=>({
 } /* observation */)));
 await presenter.run(phase);
 assert.deepEqual(timeline,['gun','hit',fatal,'ended','result 0','gun','hit',reaction,'ended','result 1']);
+import {attackSounds} /* weapon cues */ from './presentation.js';
+const lethalBlast={hit:true,impact:true,blastDistance:0,damage:45,destroyed:true}; // observed kill
+for(const weapon of ['artillery','rocket','sniper']){
+ const outcome=weapon==='sniper'?{hit:true,destroyed:true} /* direct kill */:lethalBlast;
+ assert.equal(attackSounds(weapon,outcome).at(-1),'explosion');
+ assert.ok(!attackSounds(weapon,{...outcome,destroyed:false} /* nonlethal */).includes('explosion'));
+} // single destruction cue
+controls.results={checked:true}; // always announce
+miss.result.confirmedMiss=true;
+lastRound.result.critical=false;
+for(const shot of [miss,lastRound]){
+ channel.submit(fogGame,[shot]);
+ assert.equal(logs.at(-1).probability,1);
+ assert.equal(logs.at(-1).priority,5);
+ assert.equal(logs.at(-1).reason,'Muted');
+} // deterministic mode still respects mute
+controls.results.checked=false;
+channel.submit(fogGame,[miss]);
+assert.equal(logs.at(-1).probability,.6);
 console.log('Radio checks passed');

@@ -36,6 +36,7 @@ export function attackSounds(weapon,{hit,critical,destroyed,damage,impact=true,b
   cues.push(weapon==='artillery'?'artillery-impact':'blast-impact');
   if(impact&&(damage===undefined?hit:damage>0))cues.push('hit');
   if(hit&&critical)cues.push('critical');
+  if(destroyed)cues.push('explosion');
   return cues;
  } // explosive attack
  return [weapon,hit?(energyWeapons.has(weapon)?'impact-energy':'hit'):null,hit&&critical?'critical':null,destroyed?'explosion':null].filter(Boolean); // ordered cues

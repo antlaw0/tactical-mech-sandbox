@@ -1,22 +1,24 @@
-import {createRadio} /* radio factory */ from './pilot-radio.js?v=360';
-import * as E from './engine.js?v=360';
-import * as A from './audio.js?v=360';
-import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=360';
+import {createRadio} /* radio factory */ from './pilot-radio.js?v=361';
+import * as E from './engine.js?v=361';
+import * as A from './audio.js?v=361';
+import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=361';
 import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
 import {partById} from './equipment.js?v=330';
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
-const pilotControls={enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
+const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
 const radio=createRadio(A.radioContext,pilotControls,A.duckEffects);
 try{
+ pilotControls.results.checked=localStorage.getItem('tm.radio.results')!=='off';
  pilotControls.enabled.checked=localStorage.getItem('tm.radio')!=='off';
  pilotControls.volume.value=localStorage.getItem('tm.radio.volume')??'55';
 } // restore preferences
 catch{ /* storage unavailable */ } // default controls
-pilotControls.enabled.onchange=pilotControls.volume.oninput=()=>{
+pilotControls.results.onchange=pilotControls.enabled.onchange=pilotControls.volume.oninput=()=>{
  radio.volume();
  try{
+  localStorage.setItem('tm.radio.results',pilotControls.results.checked?'on':'off');
   localStorage.setItem('tm.radio',pilotControls.enabled.checked?'on':'off');
   localStorage.setItem('tm.radio.volume',pilotControls.volume.value);
  } // persist
@@ -343,7 +345,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -368,7 +370,7 @@ function beginReport(){
    queueMicrotask(()=>{
     if(resolvedGame!==g||phasePlaying)return;
     const impact=event.type==='attack'||group.some(item=>item.reaction);
-    radio.submit(g,group,impact?Math.min(2200,delay*850):0);
+    radio.submit(g,group,impact?Math.round(delay*1000):0);
    }); // read scheduled cue length after rendering
   } // player action
  }; // group overwatch reactions with the single move that triggered them

@@ -16,6 +16,7 @@ function preloadSamples(){
 // The full whistle and the two-second impact excerpt must finish even at accelerated phase speeds.
 const protectedCues=new Map([['artillery-incoming',.85],['artillery-impact',.48],['blast-impact',.48]]);
 export function cueSeconds(kind){
+ if(kind==='explosion')return 1.15; // allow the wreck sound to finish before radio
  const fallback=protectedCues.get(kind);
  if(!fallback)return 0;
  const duration=decodedSamples.get(soundSamples[kind][0])?.duration??fallback;
@@ -85,6 +86,13 @@ export function play(kind,delay=0,scale=1){
 } // play
 function playNow(kind,delay=0,scale=1){
  if(!enabled||!ctx||ctx.state!=='running')return;
+ if(kind==='explosion'){
+  noise(.62,.45*scale,1050,delay);
+  tone(130,28,.86,.36*scale,'triangle',delay);
+  tone(960,95,.45,.12*scale,'sawtooth',delay+.16);
+  noise(.34,.22*scale,3300,delay+.59);
+  return;
+ } // mech breakup, independent of weapon blast and sample loading
  if(playSample(kind,delay,scale))return;
  if(kind.startsWith('mobility-'))kind='move';
  switch(kind){
@@ -123,7 +131,7 @@ function playNow(kind,delay=0,scale=1){
  case 'artillery-incoming':tone(1850,240,.85,.15,'sine',delay);break;
  case 'blast-impact':
  case 'artillery-impact':
- case 'explosion':noise(.44,.45*scale,620,delay);tone(90,30,.48,.30*scale,'triangle',delay);break;
+
  case 'impact-minor':noise(.11,.23,3300,delay);tone(780,420,.12,.12,'triangle',delay);break;
  case 'impact-moderate':noise(.21,.32,1900,delay);tone(200,80,.23,.24,'triangle',delay);break;
  case 'impact-heavy':noise(.34,.42,900,delay);tone(110,40,.35,.32,'triangle',delay);break;
