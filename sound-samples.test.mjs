@@ -38,7 +38,7 @@ for(const [part,clip] of chassis){
 const flight=['artillery','artillery-incoming','artillery-impact'];
 assert.deepEqual(attackSounds('artillery',{hit:true,damage:0}),flight);
 assert.deepEqual(attackSounds('artillery',{hit:false,damage:4}),[...flight,'hit']);
-assert.deepEqual(attackSounds('artillery',{hit:true,destroyed:true}),[...flight,'hit']);
+assert.deepEqual(attackSounds('artillery',{hit:true,destroyed:true} /* lethal artillery */),[...flight,'hit','explosion']);
 const timeline=[];
 const presenter=createPresenter({
  play:cue=>timeline.push(cue),cancelSpeech:()=>{},speak:()=>{},
