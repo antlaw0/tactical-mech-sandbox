@@ -38,7 +38,7 @@ function playSample(kind,delay,scale){
  return true;
 }
 let ctx,master,enabled=true,level=.55,pending=null;
-export function status(){return !enabled?'Sound disabled':ctx?'Audio '+ctx.state:'Audio not initialized';} // status
+export function status(){return !enabled?'Sound effects disabled':ctx?'Audio '+ctx.state:'Audio not initialized';} // status
 export function init(){
  try{
   if(!ctx){
@@ -160,7 +160,7 @@ function playNow(kind,delay=0,scale=1){
 const voiceAssets={}; // Add supplied recordings here, for example target_eliminated: './voices/target_eliminated.wav'.
 let voiceEnabled=true,voiceLevel=.7,voiceRate=1.8,voiceResolve=null,voiceTimer=null,voiceAudio=null,voiceUtterance=null;
 export function voiceAvailable(){return typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';} // availability
-export function voiceSettings(on,volume,rate){voiceEnabled=on;voiceLevel=volume;voiceRate=rate;if(!on)cancelVoice();} // settings
+export function voiceSettings(on,volume,rate){voiceEnabled=on;voiceLevel=volume;voiceRate=rate;if(!on||!volume)cancelVoice();} // settings
 export function cancelVoice(){
  if(voiceTimer){clearTimeout(voiceTimer);voiceTimer=null;} // timeout
  if(voiceAudio){voiceAudio.pause();voiceAudio=null;} // clip
@@ -190,3 +190,4 @@ export function speak(text,key){
 } // speak
 
 export const radioContext=()=>voiceResolve?null:ctx;
+export const musicContext=()=>ctx; // Independent music gain, even while narration is active.

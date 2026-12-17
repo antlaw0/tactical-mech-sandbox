@@ -1,6 +1,8 @@
 import {createRadio} /* radio factory */ from './pilot-radio.js?v=361';
 import * as E from './engine.js?v=361';
-import * as A from './audio.js?v=361';
+import * as A from './audio.js?v=364';
+import {createMusic} /* music factory */ from './music.js?v=364';
+import {bindAudioPreferences} /* preference binding */ from './audio-preferences.js?v=364';
 import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=361';
 import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
@@ -9,23 +11,25 @@ import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363
 const $=id=>document.getElementById(id);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
-const radio=createRadio(A.radioContext,pilotControls,A.duckEffects);
-try{
- pilotControls.results.checked=localStorage.getItem('tm.radio.results')!=='off';
- pilotControls.enabled.checked=localStorage.getItem('tm.radio')!=='off';
- pilotControls.volume.value=localStorage.getItem('tm.radio.volume')??'55';
-} // restore preferences
-catch{ /* storage unavailable */ } // default controls
-pilotControls.results.onchange=pilotControls.enabled.onchange=pilotControls.volume.oninput=()=>{
- radio.volume();
- try{
-  localStorage.setItem('tm.radio.results',pilotControls.results.checked?'on':'off');
-  localStorage.setItem('tm.radio',pilotControls.enabled.checked?'on':'off');
-  localStorage.setItem('tm.radio.volume',pilotControls.volume.value);
- } // persist
- catch{ /* private browsing */ } // session only
-}; // radio preferences
-document.addEventListener('visibilitychange',()=>{if(document.hidden)radio.stop('Tab hidden');}); // silence background tabs
+const music=createMusic({media:new Audio()} /* streaming music player */);
+const radio=createRadio(A.radioContext,pilotControls,active=>{
+ A.duckEffects(active);music.duck('radio',active);
+}); // independent radio and music gains
+let narrationToken=0;
+function speakWithMusic(msg,key){
+ const token=++narrationToken;
+ music.duck('assistant',true);
+ return A.speak(msg,key).finally(()=>{
+  if(token===narrationToken)music.duck('assistant',false);
+ }); // restore after latest narration
+} // speakWithMusic
+function syncMusicScreen(){
+ music.setScreen(!$('game').hidden?'combat':!$('garage').hidden?'garage':'menu');
+} // track follows actual screen, not victory flag or command panel
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)radio.stop('Tab hidden');
+ music.setHidden(document.hidden);
+}); // silence background tabs
 const active=()=>g.units.find(u=>u.id===unitId);
 const unitName=unit=>E.contactName(g,'friendly',unit);
 const intel=unit=>unit&&!unit.square?E.intelligenceLevel(g,'friendly',unit):3;
@@ -445,7 +449,7 @@ function transmit(event){
  remainingRadio.delete(event);
  return radio.submit(attackStates.get(event)??g,[event]);
 } // transmit
-const presenter=createPresenter({transmit,cueSeconds:A.cueSeconds,play:A.play,speak:(msg,key)=>A.speak(msg,key),cancelSpeech:()=>A.cancelVoice()});
+const presenter=createPresenter({transmit,cueSeconds:A.cueSeconds,play:A.play,speak:speakWithMusic,cancelSpeech:()=>A.cancelVoice()});
 function stopPhase(){
  if(phasePlaying){
   radio.stop('Phase skipped');
@@ -464,7 +468,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.3',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.4',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -783,18 +787,19 @@ function start(restart=false){
  let next;
  try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
+ g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>start(true);
 function exitMission(toGarage){
- radio.stop('Mission closed');
  if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
+ radio.stop('Mission closed');
  stopPhase();
  if($('squareMenu').open)closeActions(false);
  keyboardLocked=false;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
- $('game').before($('audioSettings'));
+ $('setup').before($('audioSettings'));
  if(toGarage)G.showGarage();else G.showSetup();
+ syncMusicScreen();
 } // exitMission
 $('missionGarage').onclick=()=>exitMission(true);
 $('missionMenu').onclick=()=>exitMission(false);
@@ -859,19 +864,19 @@ $('scenario').onchange=scenarioInfo;
 $('defaultRoster').onclick=defaultRoster;
 $('scenario').value='first-contact'; // default browser playtest
 defaultRoster();scenarioInfo();
-$('assistantVoice').onchange=$('voiceVolume').oninput=$('voiceRate').oninput=()=>A.voiceSettings($('assistantVoice').checked,Number($('voiceVolume').value)/100,Number($('voiceRate').value));
-const rateKey='tactical-mech-sandbox.voiceRate';
-try{
- const savedRate=localStorage.getItem(rateKey);
- if(Array.from($('voiceRate').options).some(option=>option.value===savedRate))$('voiceRate').value=savedRate;
-}catch{ /* Storage unavailable. Keep the default. */ } // restore preferred rate
-$('voiceRate').onchange=()=>{
- $('assistantVoice').onchange();
- try{localStorage.setItem(rateKey,$('voiceRate').value);}catch{ /* Session only. */ } // optional storage
-}; // apply and remember rate
-$('assistantVoice').onchange();
-$('sound').onchange=()=>A.settings($('sound').checked,Number($('volume').value)/100);
-$('volume').oninput=$('sound').onchange;
+function applyAudioPreferences(){
+ A.settings($('sound').checked,Number($('volume').value)/100);
+ A.voiceSettings($('assistantVoice').checked,Number($('voiceVolume').value)/100,Number($('voiceRate').value));
+ radio.volume();
+ music.settings($('musicEnabled').checked,Number($('musicVolume').value)/100,$('musicDuck').checked);
+ $('testSound').disabled=!$('sound').checked||!Number($('volume').value);
+ audioStatus();
+} // applyAudioPreferences
+bindAudioPreferences($,applyAudioPreferences,()=>localStorage);
+music.setHidden(document.hidden);
+syncMusicScreen();
+const screenObserver=new MutationObserver(syncMusicScreen);
+for(const id of ['setup','garage','game'])screenObserver.observe($(id),{attributes:true,attributeFilter:['hidden']} /* screen visibility */);
 $('unit').onchange=()=>{friendlyCycle=null;commandUnit($('unit').value);A.play('select');render();const a=active();if(a){cursor={x:a.x,y:a.y};refreshCursor(false);revealCursor();} // follow newly commanded unit
  report($('stats').textContent);}; // unit selection
 $('target').onchange=()=>{targetId=$('target').value;A.play('select');render();const b=target();if(b){cursor={x:b.x,y:b.y};refreshCursor(false);revealCursor();} // follow explicitly selected target
@@ -1046,12 +1051,19 @@ function audioStatus(){
  const status=A.status();if($('audioStatus').textContent!==status)$('audioStatus').textContent=status;
 } // audioStatus
 window.addEventListener('gameaudiochange',audioStatus);
-document.addEventListener('click',()=>{if($('sound').checked)A.init().then(audioStatus);},true); // trusted activation, including VoiceOver clicks
+function activateAudio(event){
+ if(!event.isTrusted)return;
+ if(event.type==='keydown'&&(event.repeat||isModifierKey(event.key)))return;
+ if($('sound').checked||pilotControls.enabled.checked||$('musicEnabled').checked){
+  A.init().then(audioStatus);
+ } // music and radio work even when effects are off
+ music.activate(A.musicContext());
+} // activateAudio
+document.addEventListener('click',activateAudio,true);
+document.addEventListener('keydown',activateAudio,true);
 $('testSound').onclick=()=>{
- $('sound').checked=true;A.settings(true,Number($('volume').value)/100);
- A.init().then(ok=>{audioStatus();if(ok)A.play('test');else $('audioStatus').textContent='Audio could not start. Try activating Test sound again.';});
+ A.init().then(ok=>{audioStatus();if(ok)A.play('test');else $('audioStatus').textContent='Audio could not start. Try activating Test sound again.';}); // explicit effects test
 }; // test audio
-$('sound').addEventListener('change',audioStatus);
 
 // Focus can reveal a control only inside its own scroll region.
 $('game').addEventListener('focusin',event=>{

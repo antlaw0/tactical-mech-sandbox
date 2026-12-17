@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.36.3 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
+Quick routing index for prototype 0.36.4 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -13,21 +13,23 @@ Quick routing index for prototype 0.36.3 (source audited December 17, 2026). Sta
 | Combat UI and keyboard/accessibility | `main.js`: render, refreshCursor, openActions, activateSquare, cycleCombatant, enterKeyboardMode, fireAt, showPanel, focusControl, revealCursor, setExpanded; `index.html`, `style.css` | browser/NVDA/VoiceOver; engine tests if rules affected |
 | Visual overlays and responsive map | `main.js`: render, coveredBy, boardPreference, overwatchWarning; `mission-layout.js`: gridSize, revealOffset, panOffset; `style.css`, `index.html` | mission-layout.test.mjs, mission-browser.test.mjs, fog privacy |
 | Sound effects, movement, explosion | `presentation.js`: attackSounds, cueGain, compactEvents, sequentialEvents; `audio.js`: play, cueSeconds, duckEffects; `sound-samples.js` | presentation.test.mjs, sound-samples.test.mjs |
+| Music and audio settings | `music.js`: createMusic, tracks; `audio-preferences.js`: bindAudioPreferences; `main.js`: syncMusicScreen, activateAudio, applyAudioPreferences; `index.html`: audioSettings | music.test.mjs, mission-browser.test.mjs; actual iOS/desktop audio |
 | Pilot radio/dialogue | `pilot-radio.js`: assignPilots, callout, createRadio (submit/select/settle/stop); `main.js`: beginReport, transmit; `presentation.js`: createPresenter | pilot-radio.test.mjs, presentation.test.mjs |
 | Narration/phase pacing | `main.js`: stopPhase, skipPhase, announceAction, report; `presentation.js`: createPresenter, sequentialEvents, compactEvents, phaseSummary; `audio.js`: speak, cancelVoice | presentation.test.mjs, pilot-radio.test.mjs; actual speech listening |
 | Battle diagnostic export | `main.js`: beginReport, snapshotUnit, exportReport; `engine.js`: resolveAction/onAction; `pilot-radio.js`: record | engine.test.mjs, fog.test.mjs, pilot-radio.test.mjs |
 | Balance and simulation | `simulation.js`: assertState, simulate, batch; `simulate.mjs`, `preset-matrix.mjs` | repeat identical seeds; preset-matrix.test.mjs |
 
 ## Assets and deployment
+- `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=363`; version also appears in the visible header and battle report (0.36.3). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=364`; version also appears in the visible header and battle report (0.36.4). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands
 Run from repo root, Node 22+:
 ```sh
-node --experimental-default-type=module --test engine.test.mjs fog.test.mjs preset-matrix.test.mjs presentation.test.mjs sound-samples.test.mjs pilot-radio.test.mjs mission-layout.test.mjs
+node --experimental-default-type=module --test engine.test.mjs fog.test.mjs preset-matrix.test.mjs presentation.test.mjs sound-samples.test.mjs pilot-radio.test.mjs mission-layout.test.mjs music.test.mjs
 node --experimental-default-type=module simulate.mjs 20 first-contact 1
 node --experimental-default-type=module --check main.js
 ```

@@ -20,6 +20,10 @@ for(const [name,browserType,viewport,mobile] of [
   try{
    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
    const errors=[];
+   await page.addInitScript(()=>{
+    const NativeAudio=window.Audio;
+    window.Audio=function(...args){const element=new NativeAudio(...args);window.musicTestElement=element;return element;}; // observe the real music element without claiming audibility
+   }); // test-only observer
    page.on('pageerror',error=>errors.push(error.message));
    await page.route('https://tactical.test/**',async route=>{
     const path=resolve(root,decodeURIComponent(new URL(route.request().url).pathname).replace(/^\//,'')||'index.html');
@@ -27,11 +31,26 @@ for(const [name,browserType,viewport,mobile] of [
     await route.fulfill({path});
    }); // serve the exact checkout without relying on external audio or network
    await page.goto('https://tactical.test/');
+   await page.locator('#audioSettings summary').click();
+   await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
+   assert.equal(await page.evaluate(()=>window.musicTestElement.loop),true);
+   await page.locator('#enterGarage').click();
+   assert.equal(await page.locator('#garage').isVisible(),true);
+   assert.ok((await page.evaluate(()=>window.musicTestElement.src)).endsWith('/music/menu.mp3'));
+   await page.locator('#garageBack').click();
+   await page.locator('#musicEnabled').uncheck();
    await page.locator('#sound').uncheck();
    await page.locator('#assistantVoice').uncheck();
    await page.locator('#pilotEnabled').uncheck();
+   await page.reload(); // verify preferences persist through reload
+   if(!await page.locator('#musicEnabled').isVisible())await page.locator('#audioSettings summary').click();
+   assert.equal(await page.locator('#musicEnabled').isChecked(),false);
+   assert.equal(await page.locator('#pilotEnabled').isChecked(),false);
+   assert.equal(await page.locator('#sound').isChecked(),false);
+   await page.locator('#musicEnabled').check(); // effects and pilot radio stay off
    await page.locator('#start').click();
    await page.locator('#board [data-square]').first().waitFor();
+   await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/steel-front-1.mp3'));
    const map=await rect(page,'battlefield'),dock=await rect(page,'commandRegion');
    assert.ok(map.width>0&&map.height>0&&dock.width>0&&dock.height>0);
    assert.ok(inside(await rect(page,'board'),map),'fit board within viewport');
@@ -64,6 +83,11 @@ for(const [name,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#squareMenu').isHidden(),true);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileActions');
    assert.equal(await page.evaluate(()=>window.scrollY),0);
+   await page.locator('[data-panel="mission"]').click();
+   page.once('dialog',dialog=>dialog.accept()); // confirm leaving combat
+   await page.locator('#missionMenu').click();
+   assert.equal(await page.locator('#setup').isVisible(),true);
+   await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
    assert.deepEqual(errors,[]);
   }finally{
    await browser.close();
