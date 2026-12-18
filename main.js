@@ -9,7 +9,7 @@ import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from '.
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
 import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=365';
-import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=367';
+import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=368';
 import {parseOrder} /* deterministic order grammar */ from './tactical-console.js?v=367';
 const $=id=>document.getElementById(id);
 const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobileHost:$('mobileLogHost'),viewport:$('telemetryViewport'),jump:$('telemetryLatest'),media:matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)')} /* shared log */);
@@ -475,7 +475,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.7',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.8',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -1129,7 +1129,7 @@ function dispatchShortcut(event,scope){
  const command=resolveShortcut(event,{scope,singleKeys:$('singleKeyShortcuts').checked} /* preference */);
  if(!command)return false;
  event.preventDefault();
- if(command.id==='coordinates'&&event.repeat)return true;
+ if((command.id==='coordinates'||command.id==='console')&&event.repeat)return true;
  // For keyboard dialogs retain original battlefield focus restoration, not a menu invoker.
  dispatchCommand(command.id,{source:'keyboard',backward:command.backward} /* shortcut invocation */);
  return true;
@@ -1149,7 +1149,13 @@ $('game').addEventListener('keydown',event=>{
  if(event.target.hasAttribute('data-square'))dispatchShortcut(event,'square');
 }); // G on native map squares
 document.addEventListener('keydown',event=>{
- if(!g||$('game').hidden||event.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+ if(!g||$('game').hidden||event.defaultPrevented)return;
+ const command=resolveShortcut(event,{scope:'global'} /* explicit global shortcuts */);
+ if(!command)return;
+ if(command.id==='console'){
+  // Explicit console shortcuts also work from form fields, but cannot interrupt confirmations.
+  if(document.querySelector('dialog[open]'))return;
+ }else if(event.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
  dispatchShortcut(event,'global');
 },true); // global modified shortcut
 

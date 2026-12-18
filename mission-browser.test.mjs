@@ -26,7 +26,7 @@ for(const [name,browserType,viewport,mobile] of [
    }); // test-only observer
    page.on('pageerror',error=>errors.push(error.message));
    await page.route('https://tactical.test/**',async route=>{
-    const path=resolve(root,decodeURIComponent(new URL(route.request().url).pathname).replace(/^\//,'')||'index.html');
+    const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
     if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
     await route.fulfill({path});
    }); // serve the exact checkout without relying on external audio or network
@@ -150,8 +150,16 @@ for(const [name,browserType,viewport,mobile] of [
    assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileActions');
    assert.equal(await page.evaluate(()=>window.scrollY),0);
    // Typed console shares native command rules and keeps focus in the input.
-   await page.locator('[data-panel="view"]').click();
-   await page.locator('#openConsole').click();
+   await page.locator('[data-panel="unit"]').click();
+   await page.locator('#unit').focus(); // shortcut must also work from a native select
+   await page.keyboard.press('Alt+Shift+C');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   await page.locator('#typedConsole summary').click(); // close disclosure
+   await page.locator('#mapExpand').click(); // console shortcut restores expanded map
+   await page.keyboard.press('F2');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   assert.equal(await page.locator('#commandRegion').isVisible(),true);
+   await page.locator('#openConsole').click(); // native route remains equivalent
    const input=page.locator('#commandInput'),receipt=page.locator('#consoleResult');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
    const beforeConsole=await page.locator('#mobileStatus').textContent();

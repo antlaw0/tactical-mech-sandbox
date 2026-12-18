@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox — status and roadmap
 
-Updated December 18, 2026; runtime 0.36.7. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
+Updated December 18, 2026; runtime 0.36.8. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Implemented current state
 - Equipment-derived builds, garage/presets, resources, physical cover, Aim/Brace/Evade/Overwatch, melee/Body Slam, utilities, ongoing resistance shields, critical hits, friendly-fire confirmation, movement planning and conditional undo.
@@ -10,7 +10,7 @@ Updated December 18, 2026; runtime 0.36.7. Current rules and implementation: [GA
 - Headless simulation, regression suites and CI exist; latest CI/test outcomes were not re-run in this documentation audit. CI does not currently invoke pilot-radio.test.mjs.
 
 ## Next priorities
-1. Validate 0.36.7 in live playtests, particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
+1. Validate 0.36.8 in live playtests, particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
 2. Further balance testing using identical seeds and builds; compare AI routing, roles and overwatch exposure, mixed squads, melee approach, energy, repair and utility choices. Repair reduction to 15 remains unapproved; current 20 Armor, two uses, 3 AP/15 Energy.
 3. Improve AI-assisted development efficiency: targeted context via AGENTS.md and PROJECT_MAP.md, keep docs current, prefer targeted tests before broader regression. Consider adding radio tests to CI and categorized diagnostic export (not yet implemented).
 4. Review module boundaries incrementally when features justify it; do not refactor solely based on file length.

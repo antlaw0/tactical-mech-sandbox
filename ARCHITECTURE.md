@@ -1,5 +1,5 @@
 # Tactical Mech Sandbox — architecture and developer handoff
-Prototype 0.36.7, command interface updated December 18, 2026. GitHub main is canonical. See README.md for the live link and AGENTS.md for development policy.
+Prototype 0.36.8, command interface updated December 18, 2026. GitHub main is canonical. See README.md for the live link and AGENTS.md for development policy.
 
 ## Runtime and module boundaries
 Static HTML/CSS and native ES modules, no bundler or backend. GitHub Pages serves the client and recorded assets. See [PROJECT_MAP.md](PROJECT_MAP.md) for targeted file/function/test routing.

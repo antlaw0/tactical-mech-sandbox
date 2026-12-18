@@ -2,7 +2,7 @@
 // The engine remains authoritative; no parsing or combat rules live here.
 export const commands=Object.freeze([
  ['keyboard','Enter keyboard battlefield mode','Alt+Shift+G','keyboardMode'],
- ['console','Open command console','Alt+Shift+C','openConsole'],
+ ['console','Open command console','F2 Alt+Shift+C','openConsole'],
  ['commandMech','Command named mech','',''],
  ['inspectSquare','Inspect named square','',''],
  ['returnSquare','Return to last square','','returnSquare'],
@@ -50,8 +50,14 @@ export const commands=Object.freeze([
 
 export function resolveShortcut(event,{singleKeys=true,scope='pad'} /* keyboard scope */={} /* default */){
  if(event.isComposing||event.metaKey)return null;
- const key=event.key.toLowerCase(),alt=!!event.altKey,ctrl=!!event.ctrlKey,shift=!!event.shiftKey;
- if(scope==='global')return alt&&shift&&!ctrl?event.code==='KeyG'?{id:'keyboard'} /* battlefield */:event.code==='KeyC'?{id:'console'} /* console */:null:null;
+ const key=(event.key??'').toLowerCase(),alt=!!event.altKey,ctrl=!!event.ctrlKey,shift=!!event.shiftKey;
+ if(scope==='global'){
+  if(!alt&&!ctrl&&!shift&&(key==='f2'||event.code==='F2'))return {id:'console'} /* alternative console entry */;
+  if(!alt||!shift||ctrl)return null;
+  if(key==='g'||event.code==='KeyG')return {id:'keyboard'} /* battlefield */;
+  if(key==='c'||event.code==='KeyC')return {id:'console'} /* console */;
+  return null;
+ } // global shortcut resolution supports key and code
  if((scope==='square'||scope==='pad')&&key==='g'&&!alt&&!ctrl&&!shift)return singleKeys?{id:'coordinates'} /* grid toggle */:null;
  if(scope!=='pad')return null;
  if(!alt&&!ctrl&&key.length===1&&!singleKeys)return null; // native commands remain operable
@@ -73,6 +79,6 @@ export function createCommandDispatcher(handlers){
 } // createCommandDispatcher
 
 export function keyboardHelpText(singleKeys=true){
- return commands.filter(command=>command.shortcut&&(singleKeys||command.shortcut.length!==1)).map(command=>command.shortcut+': '+command.label+'.').join(' ')+
+ return commands.filter(command=>command.shortcut&&(singleKeys||command.shortcut.length!==1)).map(command=>command.shortcut.replace('F2 Alt+Shift+C','F2 or Alt+Shift+C')+': '+command.label+'.').join(' ')+
  ' Shift with Alt or Ctrl plus F or E cycles backward. The first arrow after E or F explores from the active mech. Escape skips enemy presentation when playing and otherwise stays in battlefield mode. Tab or Shift+Tab exits. In NVDA, use NVDA+Space if browse mode intercepts keys.'; // help generated from the same bindings
 } // keyboardHelpText

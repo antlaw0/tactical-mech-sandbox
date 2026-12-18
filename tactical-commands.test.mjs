@@ -14,6 +14,9 @@ test('existing keyboard shortcuts, scopes and reverse cycling are preserved',()=
  assert.equal(resolveShortcut(event('a'),{scope:'square'} /* map square */),null);
  assert.equal(resolveShortcut(event('G',{code:'KeyG',altKey:true,shiftKey:true} /* chord */),{scope:'global'} /* global */).id,'keyboard');
  assert.equal(resolveShortcut(event('C',{code:'KeyC',altKey:true,shiftKey:true} /* chord */),{scope:'global'} /* global */).id,'console');
+ assert.equal(resolveShortcut(event('C',{altKey:true,shiftKey:true} /* key-only event */),{scope:'global'} /* global */).id,'console');
+ assert.equal(resolveShortcut(event('F2'),{scope:'global',singleKeys:false} /* global */).id,'console');
+ assert.equal(resolveShortcut(event('F2',{ctrlKey:true} /* unrelated chord */),{scope:'global'} /* global */),null);
  assert.equal(resolveShortcut(event('g'),{scope:'global'} /* global */),null);
  assert.equal(resolveShortcut(event('a',{isComposing:true} /* IME */)),null);
 }); // shortcut coverage
