@@ -59,3 +59,10 @@ test('Every command panel has one native control and exactly one panel is initia
  for(const id of ['mapFit','mapZoomOut','mapZoomIn','mapCenterCursor','mapCommands','mapCenterMech','cursorActivate','mobileEnd','cursorSpeech'])assert.ok(ids.includes(id),id);
 }); // panel markup contract
 
+
+test('one native order input is shared by three responsive hosts',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ assert.equal([...html.matchAll(/id="commandInput"/g)].length,1);
+ for(const host of ['desktopConsoleHost','mobileConsoleHost','mobileLogConsoleHost'])assert.match(html,new RegExp('id="'+host+'"'));
+ assert.match(html,/<form id="commandForm"><label for="commandInput">/);
+}); // no duplicate controls or IDs

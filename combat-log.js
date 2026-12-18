@@ -1,7 +1,7 @@
 // Display-only categorization. Never read diagnostic actions or hidden units.
 const labels=Object.freeze({
  system:'SYSTEM',movement:'MOVE',friendly:'ALLY ATTACK',hostile:'HOSTILE ATTACK',
- attack:'ATTACK',warning:'WARNING',intel:'INTEL',tactics:'TACTICS',mission:'MISSION'
+ attack:'ATTACK',warning:'WARNING',intel:'INTEL',tactics:'TACTICS',mission:'MISSION',console:'COMMAND'
 } /* categories */);
 export function classifyLog(message,{type,attack,actor,names=[],steps=1,sound} /* public report metadata */={} /* optional metadata */){
  const text=message.trim(),body=text.replace(/^Overwatch[.:]\s*/i,'');
@@ -13,7 +13,8 @@ export function classifyLog(message,{type,attack,actor,names=[],steps=1,sound} /
  const prefix=longest&&candidates.some(unit=>body.startsWith(unit.name+' '))?body.slice(longest).trimStart():body;
  const firing=type==='attack'||!!attack||(!type&&(/^(?:fires|uses)\b.*\b(?:damage|hit|miss|destroyed)\b/i.test(prefix)||/^Fire from an unidentified attacker\./i.test(body)||/^fires\b/i.test(prefix)));
  let category='system';
- if(/^(?:Victory|Defeat)\b/i.test(text)||sound==='victory'||sound==='defeat')category='mission';
+ if(type==='console')category='console';
+ else if(/^(?:Victory|Defeat)\b/i.test(text)||sound==='victory'||sound==='defeat')category='mission';
  else if(firing)category=team==='friendly'?'friendly':team==='enemy'?'hostile':'attack';
  else if(/^Contact (?:gained|regained|lost):|\bradar (?:jammed|restored)\b/i.test(text)||type==='intel')category='intel';
  else if(/^Movement stopped\b/i.test(text)||/^Cannot\b/i.test(text)||sound==='empty-magazine')category='warning';
@@ -30,20 +31,22 @@ export function classifyLog(message,{type,attack,actor,names=[],steps=1,sound} /
 } // classifyLog
 
 // One list, newest-first on mobile (existing behavior), chronological in the desktop terminal.
-export function createCombatLog({list,terminal,mobileHost,viewport,jump,media} /* DOM dependencies */){
+export function createCombatLog({list,terminal,mobileHost,viewport,jump,media,onLayout} /* DOM dependencies */){
  let desktop=false;
  const atEnd=()=>viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop<=4;
  function latest(){viewport.scrollTop=viewport.scrollHeight;} // never scroll the page
  function layout(){
   const next=media.matches;
   if(next===desktop&&list.parentElement===(next?viewport:mobileHost))return;
-  const focused=terminal.contains(document.activeElement)||list.contains(document.activeElement);
+  const previousFocus=document.activeElement;
+  const focused=terminal.contains(previousFocus)||list.contains(previousFocus);
   if(next!==desktop)list.replaceChildren(...Array.from(list.children).reverse());
   desktop=next;
   (desktop?viewport:mobileHost).append(list);
   terminal.hidden=!desktop;
+  const restored=onLayout?.(desktop,previousFocus);
   if(desktop)latest();
-  if(focused&&!desktop)document.querySelector('[data-panel="log"]')?.focus({preventScroll:true} /* preserve keyboard access */);
+  if(!restored&&focused&&!desktop)document.querySelector('[data-panel="log"]')?.focus({preventScroll:true} /* preserve keyboard access */);
  } // relocate instead of duplicating the list
  function append(message,metadata){
   const follow=desktop&&atEnd();

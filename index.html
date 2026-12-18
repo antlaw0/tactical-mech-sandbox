@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=367"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.36.8 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=369"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.36.9 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -72,10 +72,10 @@
 <div id="commandQuickLinks"><button id="openConsole" type="button" aria-keyshortcuts="F2 Alt+Shift+C">Open command console</button><button id="keyboardMode" aria-keyshortcuts="Alt+Shift+G">Enter keyboard battlefield mode</button><button id="openSettings" type="button" aria-controls="accessibilitySettings">Settings</button><button id="openHelp" type="button" aria-controls="commandHelp">Help</button></div>
 <div id="cursorPad" hidden role="application" tabindex="-1" aria-label="Battlefield keyboard navigation">Battlefield keyboard navigation</div>
 <details id="typedConsole"><summary>Command console</summary>
-<form id="commandForm"><label for="commandInput">Tactical order</label><input id="commandInput" type="text" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="commandHint"><button id="sendOrder" type="submit">Issue order</button></form>
-<p id="commandHint">Type or dictate one order, then press Enter or Issue order. Use exact names; omit the mech name to command the active mech.</p>
-<p id="consoleResult"></p>
-<details><summary>Order examples</summary><ul><li>Atlas move to G3 (or Golf three)</li><li>Viper overwatch with sniper rifle</li><li>Atlas report status</li><li>Atlas attack Enemy 1 with autocannon</li><li>Viper fire sniper rifle at Enemy 1</li><li>Viper reload sniper rifle</li><li>Atlas aim, Atlas brace, Atlas evade (one order at a time)</li><li>Select Viper; read square G3; scan battlefield; undo; repeat; skip presentation; end turn</li></ul><p>Use the full displayed name if more than one mech or mounted weapon has the same name. Only current enemy contacts can be named as targets.</p></details></details>
+<div id="mobileConsoleHost"><div id="consoleEntry"><form id="commandForm"><label for="commandInput">Tactical order</label><input id="commandInput" type="text" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="commandHint" placeholder="Type an order or help"><button id="sendOrder" type="submit">Issue order</button></form>
+<p id="commandHint">Type or dictate one order, then press Enter or Issue order. Type help for commands. Up and Down recall orders. Escape returns to battlefield keyboard navigation. Use exact names; omit the mech name to command the active mech.</p>
+<p id="consoleResult"></p></div></div>
+<details><summary>Order examples</summary><ul><li>help; help move; squad; weapons</li><li>Atlas move to G3 (or Golf three)</li><li>Viper overwatch with sniper rifle</li><li>Atlas report status</li><li>Atlas attack Enemy 1 with autocannon</li><li>Viper fire sniper rifle at Enemy 1</li><li>Viper reload sniper rifle</li><li>Atlas aim, Atlas brace, Atlas evade (one order at a time)</li><li>Select Viper; read square G3; scan battlefield; undo; repeat; skip presentation; end turn</li></ul><p>Use the full displayed name if more than one mech or mounted weapon has the same name. Only current enemy contacts can be named as targets.</p></details></details>
 <details id="cursorCommands"><summary>Cursor and unit commands</summary>
 <button id="returnSquare">Return to last square</button><button id="readSquare">Read current square</button>
 <p id="cursorInfo"></p><div id="cursorDirections" role="group" aria-label="Move exploration cursor"><button data-cursor-dir="0,-1" id="cursorNorth">Cursor north</button><button data-cursor-dir="-1,0" id="cursorWest">Cursor west</button><button data-cursor-dir="0,1" id="cursorSouth">Cursor south</button><button data-cursor-dir="1,0" id="cursorEast">Cursor east</button></div><div id="cursorActions"><button id="cursorMove">Move mech to cursor</button><button id="cursorSelect">Select unit at cursor</button><button id="cursorActivate">Activate cursor square</button><button id="cursorAttack">Choose attack at cursor</button><button id="cursorReload">Choose reload weapon</button><button id="cursorHome">Jump to active mech</button><button id="cursorTarget">Jump to target</button><button id="nearestFriendly">Nearest friendly</button><button id="clearFriendly">Next friendly in line of sight</button><button id="nextFriendly">Next friendly by distance</button><button id="nearestEnemy">Nearest enemy</button><button id="clearEnemy">Next enemy in line of sight</button><button id="nextEnemy">Next enemy by distance</button></div>
@@ -88,13 +88,13 @@
 </div>
 </details>
 </section>
-<section id="panel-log" class="commandPanel" aria-label="Log panel" hidden><h3>Combat log</h3><button id="repeatAction">Repeat last action result</button><button id="repeatPhase">Repeat enemy phase summary</button><button id="copyBattleReport">Copy diagnostic battle report</button><button id="showBattleReport">Show diagnostic battle report for manual copy</button><p>Diagnostic reports include hidden enemy positions and actions.</p><p id="battleReportStatus" role="status"></p><textarea id="battleReportText" aria-label="Complete battle report" readonly hidden rows="8" style="width:100%"></textarea><div id="mobileLogHost"><ol id="log" role="list" aria-label="Combat messages"></ol></div></section>
+<section id="panel-log" class="commandPanel" aria-label="Log panel" hidden><h3>Combat log</h3><button id="openLogConsole" type="button">Open command console</button><div id="mobileLogConsoleHost"></div><button id="repeatAction">Repeat last action result</button><button id="repeatPhase">Repeat enemy phase summary</button><button id="copyBattleReport">Copy diagnostic battle report</button><button id="showBattleReport">Show diagnostic battle report for manual copy</button><p>Diagnostic reports include hidden enemy positions and actions.</p><p id="battleReportStatus" role="status"></p><textarea id="battleReportText" aria-label="Complete battle report" readonly hidden rows="8" style="width:100%"></textarea><div id="mobileLogHost"><ol id="log" role="list" aria-label="Combat messages"></ol></div></section>
 <section id="panel-mission" class="commandPanel" aria-label="Mission panel" hidden><h3>Mission and settings</h3><button id="restart">Restart mission with same loadouts</button><button id="missionGarage">End playtest and enter garage</button><button id="missionMenu">End playtest and return to main menu</button>
 </section>
 </div>
 <section id="combatTerminal" aria-labelledby="telemetryTitle" hidden>
 <div id="telemetryHeader"><h3 id="telemetryTitle">Combat telemetry</h3><button type="button" id="telemetryLatest" aria-controls="telemetryViewport">Jump to latest</button></div>
-<div id="telemetryViewport" tabindex="0" role="region" aria-label="Combat telemetry history"></div>
+<div id="telemetryViewport" tabindex="0" role="region" aria-label="Combat telemetry history"></div><div id="desktopConsoleHost"></div>
 </section>
 </div><p id="cursorSpeech" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><button id="end" type="button" hidden>End friendly round</button></div></main><div id="actionSpeech" class="sr-only" role="alert" aria-atomic="true"></div><dialog id="squareMenu" aria-labelledby="squareMenuTitle"><h2 id="squareMenuTitle"></h2><div id="squareActions"></div><p id="menuFeedback" role="status" aria-live="polite" aria-atomic="true"></p><button type="button" id="cancelSquareMenu">Cancel</button></dialog>
 <dialog id="stanceDialog" aria-labelledby="stanceTitle" aria-describedby="stanceDetails">
@@ -106,7 +106,7 @@
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<script type="module" src="main.js?v=368"></script></body></html>
+<script type="module" src="main.js?v=369"></script></body></html>
 
 
 

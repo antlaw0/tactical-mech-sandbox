@@ -55,6 +55,7 @@ for(const [name,browserType,viewport,mobile] of [
    assert.ok(map.width>0&&map.height>0&&dock.width>0&&dock.height>0);
    assert.ok(inside(await rect(page,'board'),map),'fit board within viewport');
    const terminal=page.locator('#combatTerminal');
+   assert.equal(await page.locator('#commandInput').isVisible(),!mobile,'desktop input is always available');
    assert.equal(await terminal.isVisible(),!mobile);
    assert.equal(await page.locator('#log li').count(),1);
    assert.match(await page.locator('#log li').first().textContent(),/^\[SYSTEM\]/);
@@ -65,11 +66,14 @@ for(const [name,browserType,viewport,mobile] of [
     await page.locator('[data-panel="intel"]').click();
     for(let i=0;i<20;i++)await page.locator('#terrain').click();
     const feed=page.locator('#telemetryViewport');
+    const commandRect=await rect(page,'commandInput');
+    assert.ok(commandRect.y>=(await rect(page,'telemetryViewport')).y+(await rect(page,'telemetryViewport')).height-1,'input is beneath history');
     assert.ok(await feed.evaluate(el=>el.scrollHeight>el.clientHeight));
     assert.ok(await feed.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=4));
     await feed.evaluate(el=>el.scrollTop=0);
     await page.locator('#terrain').click();
     assert.equal(await feed.evaluate(el=>el.scrollTop),0);
+    assert.deepEqual(await rect(page,'commandInput'),commandRect,'input stays pinned while history scrolls');
     await page.locator('#telemetryLatest').click();
     assert.ok(await feed.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=4));
     await page.setViewportSize({width:390,height:844} /* narrow desktop */);
@@ -154,11 +158,12 @@ for(const [name,browserType,viewport,mobile] of [
    await page.locator('#unit').focus(); // shortcut must also work from a native select
    await page.keyboard.press('Alt+Shift+C');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
-   await page.locator('#typedConsole summary').click(); // close disclosure
+   assert.equal(await page.locator('#consoleEntry').evaluate(el=>el.parentElement.id),mobile?'mobileConsoleHost':'desktopConsoleHost');
    await page.locator('#mapExpand').click(); // console shortcut restores expanded map
    await page.keyboard.press('F2');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
    assert.equal(await page.locator('#commandRegion').isVisible(),true);
+   await page.locator('[data-panel="view"]').click();
    await page.locator('#openConsole').click(); // native route remains equivalent
    const input=page.locator('#commandInput'),receipt=page.locator('#consoleResult');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
@@ -167,6 +172,43 @@ for(const [name,browserType,viewport,mobile] of [
    await input.press('Enter');
    assert.match(await receipt.textContent(),/Unknown current enemy contact/);
    assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole);
+   assert.equal(await input.inputValue(),'Atlas attack Hidden enemy with autocannon','invalid order retained');
+   await input.fill('help move');
+   await input.press('Enter');
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Move:'));
+   assert.equal(await input.inputValue(),'');
+   assert.ok((await page.locator('#log').textContent()).includes('[COMMAND] Move:'));
+   await input.fill('squad');
+   await input.press('Enter');
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Friendly squad:'));
+   await input.fill('weapons');
+   await input.press('Enter');
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('equipped weapons:'));
+   await input.fill('draft');
+   await input.press('ArrowUp');
+   assert.equal(await input.inputValue(),'weapons');
+   await input.press('ArrowUp');
+   assert.equal(await input.inputValue(),'squad');
+   await input.press('ArrowDown');
+   await input.press('ArrowDown');
+   assert.equal(await input.inputValue(),'draft');
+   if(mobile){
+    await page.locator('[data-panel="log"]').click();
+    await page.locator('#openLogConsole').click();
+    assert.equal(await page.locator('#consoleEntry').evaluate(el=>el.parentElement.id),'mobileLogConsoleHost');
+   }else{
+    await page.setViewportSize({width:390,height:844} /* narrow desktop */);
+    await page.waitForFunction(()=>document.getElementById('consoleEntry').parentElement.id==='mobileConsoleHost');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(()=>document.getElementById('consoleEntry').parentElement.id==='desktopConsoleHost');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   } // shared input survives panel and breakpoint changes
+   assert.equal(await input.inputValue(),'draft');
+   await input.press('Escape');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'cursorPad');
+   await page.keyboard.press('F2');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
    await input.fill('read square A1');
    await input.press('Enter');
    await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('A1'));

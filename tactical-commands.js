@@ -3,6 +3,9 @@
 export const commands=Object.freeze([
  ['keyboard','Enter keyboard battlefield mode','Alt+Shift+G','keyboardMode'],
  ['console','Open command console','F2 Alt+Shift+C','openConsole'],
+ ['consoleHelp','List accepted orders','',''],
+ ['consoleSquad','List friendly squad','',''],
+ ['consoleWeapons','List active mech weapons','',''],
  ['commandMech','Command named mech','',''],
  ['inspectSquare','Inspect named square','',''],
  ['returnSquare','Return to last square','','returnSquare'],

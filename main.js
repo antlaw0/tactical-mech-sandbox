@@ -8,11 +8,13 @@ import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
-import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=365';
-import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=368';
-import {parseOrder} /* deterministic order grammar */ from './tactical-console.js?v=367';
+import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=369';
+import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=369';
+import {parseOrder,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=369';
 const $=id=>document.getElementById(id);
-const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobileHost:$('mobileLogHost'),viewport:$('telemetryViewport'),jump:$('telemetryLatest'),media:matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)')} /* shared log */);
+const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
+const consoleHistory=createOrderHistory();
+const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobileHost:$('mobileLogHost'),viewport:$('telemetryViewport'),jump:$('telemetryLatest'),media:terminalMedia,onLayout:syncConsoleLayout} /* shared log */);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
 const music=createMusic({media:new Audio()} /* streaming music player */);
@@ -67,6 +69,8 @@ const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]')
 let selectedPanel='unit',zoomLevel=0,tileSize=1; // presentation only
 const panelButtons=[...$('commandTabs').querySelectorAll('[data-panel]')];
 function showPanel(name){
+ // The same mobile input is available in Commands after returning from the Log panel.
+ if(name==='view'&&!terminalMedia.matches&&$('consoleEntry').parentElement!==$('mobileConsoleHost'))$('mobileConsoleHost').append($('consoleEntry'));
  if(!panelButtons.some(button=>button.dataset.panel===name))return;
  const changed=selectedPanel!==name;
  selectedPanel=name;
@@ -96,6 +100,28 @@ function focusControl(id){
  element.focus({preventScroll:true});
  if(panel)revealIn($('missionControls'),element,false,false);
 } // ensure programmatic focus never lands in a hidden panel
+function syncConsoleLayout(desktop,previousFocus){
+ const entry=$('consoleEntry'),focused=entry.contains(previousFocus);
+ const selection=previousFocus===$('commandInput')?[previousFocus.selectionStart,previousFocus.selectionEnd,previousFocus.selectionDirection]:null;
+ const host=desktop?$('desktopConsoleHost'):$('mobileConsoleHost');
+ if(entry.parentElement!==host)host.append(entry);
+ if(focused){
+  if(!desktop){showPanel('view');$('typedConsole').open=true;} // maintain visible input after responsive change
+  previousFocus.focus({preventScroll:true});
+  if(selection)previousFocus.setSelectionRange(...selection);
+  if(!desktop)revealIn($('missionControls'),previousFocus,false,false);
+ } // restore the same DOM control after reparenting
+ return focused;
+} // syncConsoleLayout
+function openCommandConsole(fromLog=false){
+ setExpanded(false);
+ if(!terminalMedia.matches){
+  showPanel(fromLog?'log':'view');
+  if(fromLog)$('mobileLogConsoleHost').append($('consoleEntry'));
+  else $('typedConsole').open=true;
+ } // mobile uses the selected scrolling panel
+ focusControl('commandInput');
+} // openCommandConsole
 function revealCursor(center=false){
  if(g&&!$('game').hidden)revealIn($('battlefield'),squareAt(cursor.x,cursor.y),center);
 } // follow cursor without relocating focus
@@ -475,7 +501,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.8',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.9',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -795,7 +821,7 @@ function start(restart=false){
  let next;
  try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');$('cursorPad').hidden=true;clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;$('commandForm').reset();$('consoleResult').textContent='';$('typedConsole').open=false;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;combatLog.clear();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
+ g=next;consoleHistory.clear();$('commandForm').reset();$('consoleResult').textContent='';$('typedConsole').open=false;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;combatLog.clear();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>start(true);
@@ -1092,7 +1118,14 @@ $('cursorPad').addEventListener('blur',()=>{
 }); // blur
 // All static tactical command controls and shortcut handlers dispatch the same command IDs.
 const dispatchCommand=createCommandDispatcher({
- keyboard:enterKeyboardMode,console:()=>focusControl('commandInput'),
+ keyboard:enterKeyboardMode,console:()=>openCommandConsole(),
+ consoleHelp:context=>consoleInfo(orderHelp(context.topic)),
+ consoleSquad:()=>consoleInfo('Friendly squad: '+(consoleContext().units.map(unit=>unit.name+(unit.id===unitId?' (active)':'')).join('; ')||'None remaining')+'.'),
+ consoleWeapons:()=>{
+  const u=active();
+  if(!u)return consoleInfo('No active friendly mech.');
+  return consoleInfo(u.name+' equipped weapons: '+(E.weaponsFor(u).map(w=>w.name).join('; ')||'None')+'. Other attacks: '+(E.attacksFor(u).filter(w=>!E.weaponsFor(u).some(weapon=>weapon.id===w.id)).map(w=>w.name).join('; ')||'None')+'.');
+ } /* public friendly loadout */,
  commandMech:()=>{report('Commanding '+active().name);return true;} /* explicit selection */,
  inspectSquare:context=>{cursor={x:context.x,y:context.y};refreshCursor(false);revealCursor();const msg=squareAt(cursor.x,cursor.y)?.getAttribute('aria-label')??$('cursorInfo').textContent;$('cursorSpeech').textContent=msg;return msg;} /* inspect without moving */,
  returnSquare:()=>returnSquare(),
@@ -1168,16 +1201,38 @@ function consoleContext(){
   targets:view.units.filter(u=>u.team==='enemy'&&E.alive(u)).map(u=>{const name=unitName(u);return {id:u.id,name,aliases:[name.match(/\((Enemy \d+)\)$/i)?.[1]].filter(Boolean)} /* current public contact */;}) /* no hidden roster */
  } /* parser input */;
 } // consoleContext
-function consoleFeedback(message,announce=false){
+function consoleInfo(message){announceAction(message);return message;} // informational command
+function consoleFeedback(message,announce=false,log=true){
  $('consoleResult').textContent=message;
+ if(log)combatLog.append(message,{type:'console'} /* public command response */);
  if(announce)announceAction(message);
+ if(document.activeElement===$('sendOrder'))$('commandInput').focus({preventScroll:true}); // edit the next or rejected order
 } // consoleFeedback
+$('openLogConsole').onclick=()=>openCommandConsole(true); // mobile Log access
+const commandInput=$('commandInput');
+commandInput.addEventListener('input',()=>consoleHistory.resetNavigation()); // editing starts a new draft
+commandInput.addEventListener('keydown',event=>{
+ if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+  event.preventDefault();
+  commandInput.value=consoleHistory.navigate(event.key==='ArrowUp'?-1:1,commandInput.value);
+  commandInput.setSelectionRange(commandInput.value.length,commandInput.value.length);
+ }else if(event.key==='Escape'){
+  event.preventDefault();enterKeyboardMode();
+ } // return directly to the battlefield
+}); // command-line keyboard controls
+function completeConsoleOrder(submitted){
+ if(commandInput.value===submitted)commandInput.value='';
+ if(!g.done&&document.activeElement===$('sendOrder'))commandInput.focus({preventScroll:true});
+} // clear successful orders without discarding edits or stealing unrelated focus
 let consoleBusy=false;
 $('commandForm').onsubmit=async event=>{
  event.preventDefault();
  if(consoleBusy||!g||$('game').hidden)return;
  if(g.done){consoleFeedback('Mission complete. Restart or return to the menu.',true);return;} // no post-mission orders
- const order=parseOrder($('commandInput').value,consoleContext());
+ const submitted=commandInput.value;
+ consoleHistory.record(submitted);
+ const order=parseOrder(submitted,consoleContext());
  if(!order.ok){consoleFeedback(order.message,true);return;} // rejected syntax never changes selection or resources
  const unit=order.unitId?g.units.find(u=>u.id===order.unitId&&u.team==='friendly'&&E.alive(u)):null;
  const enemy=order.targetId?playerView().units.find(u=>u.id===order.targetId&&u.team==='enemy'&&E.alive(u)):null;
@@ -1188,23 +1243,26 @@ $('commandForm').onsubmit=async event=>{
  if(unit&&unit.id!==unitId){
   friendlyCycle=null;commandUnit(unit.id);cursor={x:unit.x,y:unit.y};render();revealCursor();
  } // explicit named order selects its friendly mech
- const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y} /* existing dispatcher argument shape */;
- const prior=actionSerial,mission=g;
+ const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic} /* existing dispatcher argument shape */;
+ const prior=actionSerial,priorLog=$('log').childElementCount,mission=g;
  consoleBusy=true;
  try{
   if(order.id==='endRound'){
    // Resolution is synchronous; narration must not lock future commands.
    void dispatchCommand(order.id,context);
-   consoleFeedback($('announcement').textContent);
+   consoleFeedback($('announcement').textContent,false,false);
+   completeConsoleOrder(submitted);
    return;
   } // end round
   if(order.id==='skip'&&!phasePlaying){consoleFeedback('No enemy presentation is playing.',true);return;} // no-op
   const result=await dispatchCommand(order.id,context);
   if(mission!==g||$('game').hidden)return;
-  if(typeof result==='string')consoleFeedback(result);
-  else if(actionSerial!==prior)consoleFeedback(lastAction);
-  else if(result===false)consoleFeedback('Order canceled or unavailable.',true);
-  else consoleFeedback('Order accepted.',true);
+  const alreadyLogged=$('log').childElementCount!==priorLog;
+  if(typeof result==='string')consoleFeedback(result,false,!alreadyLogged);
+  else if(actionSerial!==prior)consoleFeedback(lastAction,false,!alreadyLogged);
+  else if(result===false)consoleFeedback('Order canceled or unavailable.',true,!alreadyLogged);
+  else consoleFeedback('Order accepted.',true,!alreadyLogged);
+  if(result!==false)completeConsoleOrder(submitted); // failed or canceled orders remain editable
  } // command execution
  finally{consoleBusy=false;} // release after any native confirmation
 }; // typed order submission

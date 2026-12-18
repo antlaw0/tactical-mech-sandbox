@@ -23,3 +23,7 @@ test('movement, intel, tactics, warnings and mission reports have explicit label
   ['Victory! All enemies destroyed.','mission'],['Round 2. Friendly turn.','system']
  ])assert.equal(classifyLog(message,{names} /* public names */).category,category,message);
 }); // categories
+
+test('command feedback has a neutral explicit category even when it contains combat keywords',()=>{
+ assert.equal(classifyLog('Help: Atlas fires at Raider. Critical hit.',{type:'console',names}).label,'COMMAND');
+}); // console output does not impersonate a combat event

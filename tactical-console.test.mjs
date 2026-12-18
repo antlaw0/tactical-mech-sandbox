@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOrder} from './tactical-console.js';
+import {parseOrder,orderHelp,createOrderHistory} from './tactical-console.js';
 import {commands} from './tactical-commands.js';
 const atlas={id:'f1',name:'Atlas (Friendly 1)',aliases:['Friendly 1'],weapons:[{id:'a',name:'Autocannon (Right arm)'}]}; // public friendly
 atlas.attacks=[...atlas.weapons,{id:'slam',name:'Body slam'}]; // intrinsic action
@@ -46,3 +46,32 @@ test('missing and ambiguous names fail closed using only supplied public descrip
  assert.match(parse('Atlas attack Enemy 1 with autocannon').message,/Radar contact 1/);
  assert.equal(parse('Atlas attack Enemy 1 with autocannon',{...view,targets:[]}).message.includes('None available'),true);
 }); // ambiguity and fog
+
+test('console discovery commands are deterministic and do not require a live unit',()=>{
+ for(const [text,id] of [['help','consoleHelp'],['help move','consoleHelp'],['help end turn','consoleHelp'],['squad','consoleSquad'],['weapons','consoleWeapons']]){
+  const order=parse(text,{...view,units:[]});
+  assert.equal(order.id,id);
+  assert.ok(commands.some(command=>command.id===id));
+ } // public command IDs
+ assert.equal(parse('help move').topic,'move');
+ assert.match(orderHelp('move'),/Atlas move to G3/);
+ assert.match(orderHelp(),/weapons/);
+ assert.equal(parse('help unknown').ok,false);
+ assert.equal(parse('help constructor').ok,false);
+ assert.equal(orderHelp('constructor'),null);
+}); // help safety
+test('history is bounded, deduplicated, restores drafts and remains mission local',()=>{
+ const history=createOrderHistory(2);
+ history.record('move A1');history.record('squad');history.record('weapons');history.record('weapons');
+ assert.equal(history.navigate(-1,'draft'),'weapons');
+ assert.equal(history.navigate(-1,'weapons'),'squad');
+ assert.equal(history.navigate(-1,'squad'),'squad');
+ assert.equal(history.navigate(1,'squad'),'weapons');
+ assert.equal(history.navigate(1,'weapons'),'draft');
+ assert.equal(history.navigate(1,'new draft'),'new draft');
+ history.resetNavigation();
+ assert.equal(history.navigate(-1,''),'weapons');
+ assert.equal(history.navigate(1,'weapons'),'');
+ history.clear();
+ assert.equal(history.navigate(-1,'draft'),'draft');
+}); // history

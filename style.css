@@ -141,10 +141,11 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 #log [data-category="warning"],#log .telemetry-warning .telemetry-tag{color:#ffda79} /* warnings */
 #log [data-category="intel"],#log [data-category="mission"]{color:#78e5df} /* mission and intelligence */
 #log [data-category="tactics"]{color:#c7bbff} /* tactical actions */
+#log [data-category="console"]{color:#f2e6c9} /* neutral command responses */
 .telemetry-tag{font-weight:700} /* text labels remain meaningful without color */
 @media(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine){
  #commandRegion{grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)} /* independently scrolling command and history panes */
- #combatTerminal{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;margin:0;padding:0;border:0;border-top:1px solid white;border-radius:0;background:#090d10} /* persistent terminal */
+ #combatTerminal{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;min-width:0;margin:0;padding:0;border:0;border-top:1px solid white;border-radius:0;background:#090d10} /* persistent terminal */
  #telemetryHeader{display:flex;align-items:center;justify-content:space-between;gap:.35rem;padding:0 .5rem;border-bottom:1px solid #78838a;background:#151e24} /* terminal controls */
  #telemetryTitle{font-size:1rem;margin:0} /* heading */
  #telemetryLatest{font-size:.8rem;min-height:36px;padding:.25rem .5rem} /* latest control */
@@ -164,3 +165,12 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 
 #commandInput{display:block;width:100%;min-height:48px;border-radius:.35rem;padding:.6rem} /* native typed or dictated order */
 #consoleResult{overflow-wrap:anywhere} /* long public reports stay inside dock */
+
+#commandForm{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem} /* native entry and submit */
+#commandForm label{flex:1 0 100%} /* clear mobile label */
+#commandInput{flex:1 1 8rem;min-width:0;width:auto} /* keep submit next to the input where space permits */
+#sendOrder{flex:none;margin:0;min-height:48px} /* explicit submit target */
+#desktopConsoleHost{min-width:0;padding:.35rem .5rem;border-top:1px solid #78838a;background:#151e24} /* fixed terminal footer */
+#desktopConsoleHost #commandForm label,#desktopConsoleHost #commandHint{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0} /* accessible name and description without shrinking history */
+#desktopConsoleHost #consoleResult{display:none} /* full results are already in public telemetry and announcements */
+#desktopConsoleHost #commandInput{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:1rem} /* tactical command line */
