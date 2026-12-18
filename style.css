@@ -128,3 +128,28 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 #menuFeedback{max-height:15%;overflow:auto;margin:0} /* bounded feedback */
 #cancelSquareMenu{flex:none;text-align:center;min-height:44px} /* persistent cancel */
 #stanceDialog,#friendlyFireDialog{max-width:92vw;max-height:calc(100dvh - 2rem);overflow:auto} /* explicit confirmations */
+
+
+/* Public combat telemetry: the mobile Log panel keeps its existing newest-first list. */
+#log{padding-inline-start:1.8rem;overflow-wrap:anywhere} /* native list semantics */
+#log li{line-height:1.45} /* wrapped messages */
+#log [data-category="system"]{color:#e0e0e0} /* neutral */
+#log [data-category="movement"]{color:#8ebfff} /* movement */
+#log [data-category="friendly"]{color:#98efad} /* ally attack */
+#log [data-category="hostile"]{color:#ff9999} /* hostile attack */
+#log [data-category="attack"]{color:#e0e0e0} /* unidentified attack */
+#log [data-category="warning"],#log .telemetry-warning .telemetry-tag{color:#ffda79} /* warnings */
+#log [data-category="intel"],#log [data-category="mission"]{color:#78e5df} /* mission and intelligence */
+#log [data-category="tactics"]{color:#c7bbff} /* tactical actions */
+.telemetry-tag{font-weight:700} /* text labels remain meaningful without color */
+@media(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine){
+ #commandRegion{grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)} /* independently scrolling command and history panes */
+ #combatTerminal{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;margin:0;padding:0;border:0;border-top:1px solid white;border-radius:0;background:#090d10} /* persistent terminal */
+ #telemetryHeader{display:flex;align-items:center;justify-content:space-between;gap:.35rem;padding:0 .5rem;border-bottom:1px solid #78838a;background:#151e24} /* terminal controls */
+ #telemetryTitle{font-size:1rem;margin:0} /* heading */
+ #telemetryLatest{font-size:.8rem;min-height:36px;padding:.25rem .5rem} /* latest control */
+ #telemetryViewport{overflow:auto;overscroll-behavior:contain;min-height:0;padding:.35rem .65rem;scrollbar-width:thin;overflow-anchor:auto} /* independent text scroll */
+ #telemetryViewport:focus-visible{outline-offset:-3px} /* visible focus within clipped dock */
+ #telemetryViewport #log{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:.9rem;margin:0;padding:0;list-style:none} /* terminal typography */
+ #telemetryViewport #log li{margin:0 0 .45rem;padding-bottom:.3rem;border-bottom:1px solid #233038} /* distinct wrapped lines */
+} /* desktop terminal only */

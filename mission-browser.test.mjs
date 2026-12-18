@@ -54,6 +54,35 @@ for(const [name,browserType,viewport,mobile] of [
    const map=await rect(page,'battlefield'),dock=await rect(page,'commandRegion');
    assert.ok(map.width>0&&map.height>0&&dock.width>0&&dock.height>0);
    assert.ok(inside(await rect(page,'board'),map),'fit board within viewport');
+   const terminal=page.locator('#combatTerminal');
+   assert.equal(await terminal.isVisible(),!mobile);
+   assert.equal(await page.locator('#log li').count(),1);
+   assert.match(await page.locator('#log li').first().textContent(),/^\[SYSTEM\]/);
+   assert.equal(await page.locator('#log').evaluate(el=>!!el.closest('[aria-live], [role="alert"], [role="log"]')),false);
+   if(!mobile){
+    assert.ok(inside(await rect(page,'combatTerminal'),dock));
+    assert.ok((await rect(page,'missionControls')).y+(await rect(page,'missionControls')).height<=(await rect(page,'combatTerminal')).y+1);
+    await page.locator('[data-panel="intel"]').click();
+    for(let i=0;i<20;i++)await page.locator('#terrain').click();
+    const feed=page.locator('#telemetryViewport');
+    assert.ok(await feed.evaluate(el=>el.scrollHeight>el.clientHeight));
+    assert.ok(await feed.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=4));
+    await feed.evaluate(el=>el.scrollTop=0);
+    await page.locator('#terrain').click();
+    assert.equal(await feed.evaluate(el=>el.scrollTop),0);
+    await page.locator('#telemetryLatest').click();
+    assert.ok(await feed.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<=4));
+    await page.setViewportSize({width:390,height:844} /* narrow desktop */);
+    await page.locator('[data-panel="log"]').click();
+    assert.equal(await terminal.isVisible(),false);
+    assert.equal(await page.locator('#mobileLogHost #log').count(),1);
+    assert.match(await page.locator('#log li').first().textContent(),/^\[INTEL\]/);
+    await page.setViewportSize(viewport);
+    await terminal.waitFor();
+    assert.equal(await page.locator('#telemetryViewport #log').count(),1);
+    assert.match(await page.locator('#log li').first().textContent(),/^\[SYSTEM\]/);
+    await page.waitForFunction(()=>document.getElementById('battlefield').clientWidth>700);
+   } // desktop scroll, resize and single public list
    for(const panel of ['weapons','movement','tactics','intel','view','log','mission','unit']){
     await page.locator('[data-panel="'+panel+'"]').click();
     assert.equal(await page.locator('.commandPanel:visible').count(),1);
@@ -94,3 +123,4 @@ for(const [name,browserType,viewport,mobile] of [
   } // release browser
  }); // browser layout scenario
 } // viewport matrix
+

@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.36.4 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
+Quick routing index for prototype 0.36.5 (source audited December 17, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -15,6 +15,7 @@ Quick routing index for prototype 0.36.4 (source audited December 17, 2026). Sta
 | Sound effects, movement, explosion | `presentation.js`: attackSounds, cueGain, compactEvents, sequentialEvents; `audio.js`: play, cueSeconds, duckEffects; `sound-samples.js` | presentation.test.mjs, sound-samples.test.mjs |
 | Music and audio settings | `music.js`: createMusic, tracks; `audio-preferences.js`: bindAudioPreferences; `main.js`: syncMusicScreen, activateAudio, applyAudioPreferences; `index.html`: audioSettings | music.test.mjs, mission-browser.test.mjs; actual iOS/desktop audio |
 | Pilot radio/dialogue | `pilot-radio.js`: assignPilots, callout, createRadio (submit/select/settle/stop); `main.js`: beginReport, transmit; `presentation.js`: createPresenter | pilot-radio.test.mjs, presentation.test.mjs |
+| Combat telemetry | `combat-log.js`: classifyLog, createCombatLog; `main.js`: report, reportObservations; `style.css`, `index.html` | combat-log.test.mjs, mission-browser.test.mjs |
 | Narration/phase pacing | `main.js`: stopPhase, skipPhase, announceAction, report; `presentation.js`: createPresenter, sequentialEvents, compactEvents, phaseSummary; `audio.js`: speak, cancelVoice | presentation.test.mjs, pilot-radio.test.mjs; actual speech listening |
 | Battle diagnostic export | `main.js`: beginReport, snapshotUnit, exportReport; `engine.js`: resolveAction/onAction; `pilot-radio.js`: record | engine.test.mjs, fog.test.mjs, pilot-radio.test.mjs |
 | Balance and simulation | `simulation.js`: assertState, simulate, batch; `simulate.mjs`, `preset-matrix.mjs` | repeat identical seeds; preset-matrix.test.mjs |
@@ -23,7 +24,7 @@ Quick routing index for prototype 0.36.4 (source audited December 17, 2026). Sta
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=364`; version also appears in the visible header and battle report (0.36.4). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=365`; version also appears in the visible header and battle report (0.36.5). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands
@@ -34,3 +35,4 @@ node --experimental-default-type=module simulate.mjs 20 first-contact 1
 node --experimental-default-type=module --check main.js
 ```
 For a fast targeted check, pass only the affected test file(s). CI includes geometry/panel contract tests and a separate Playwright WebKit/Chromium smoke job on PRs and main. To run locally: `npm install --no-save --no-package-lock playwright@1.62.1`, `npx playwright install chromium webkit`, `node --test mission-browser.test.mjs`. CI currently omits pilot-radio.test.mjs; run it explicitly for radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
+

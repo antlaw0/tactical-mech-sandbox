@@ -3,6 +3,7 @@
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)
+- 0.36.5: Persistent desktop combat telemetry terminal, explicit color-coded message categories, independent scroll and Jump to latest; same public log remains newest-first in mobile Log panel. Combat and audio timing unchanged.
 - 0.36.4: Screen-aware looping menu and combat music; separate persisted audio controls and optional music ducking during pilot/assistant dialogue, with native Settings disclosure on menu, garage and Mission.
 - 0.36.3: Persistent battlefield and eight mutually exclusive command panels on mobile and desktop; multi-level zoom, non-gesture camera panning/centering, cursor-follow and optional expanded map, docked action dialog, scoped focus and viewport regression tests.
 - 0.36.2: Responsive phone battlefield and command strip, enlarged pannable grid, and viewport-bounded action dialogs; desktop state graphics and engine rules retained.
@@ -393,4 +394,5 @@ Assistant speech rate defaults to 1.8 times normal. Choose a rate from 1 to 3 in
 ## 0.33.2 tactical controls
 
 Press S for AP and status. A adds one Aim level. Use the same mount and target for repeated aimed attacks. P and T report estimated or analyzed hit chances and critical chance on hit. Switching between Brace, Evade and Overwatch requires confirmation.
+
 

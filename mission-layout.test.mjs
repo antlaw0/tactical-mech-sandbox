@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import './combat-log.test.mjs'; // telemetry regressions run with the existing layout suite
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js';
@@ -55,3 +56,4 @@ test('Every command panel has one native control and exactly one panel is initia
  } // match navigation to hidden panels
  for(const id of ['mapFit','mapZoomOut','mapZoomIn','mapCenterCursor','mapCommands','mapCenterMech','cursorActivate','mobileEnd','cursorSpeech'])assert.ok(ids.includes(id),id);
 }); // panel markup contract
+

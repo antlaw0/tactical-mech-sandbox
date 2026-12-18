@@ -1,6 +1,6 @@
 # Tactical Mech Sandbox — status and roadmap
 
-Updated December 17, 2026; runtime 0.36.3. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
+Updated December 17, 2026; runtime 0.36.5. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Implemented current state
 - Equipment-derived builds, garage/presets, resources, physical cover, Aim/Brace/Evade/Overwatch, melee/Body Slam, utilities, ongoing resistance shields, critical hits, friendly-fire confirmation, movement planning and conditional undo.
@@ -72,9 +72,14 @@ Compare flight against a ground-only breach mission. Defer or restrict it if it 
 Keep a mechanic when it changes a recurring decision and players can predict the consequence from spoken feedback. Check AI use, accessible inspection, hidden information, undo, and phase duration. Keep advanced systems scenario- or equipment-specific where possible.
 
 
+## Combat telemetry roadmap
+- Phase 1: persistent desktop terminal and categorized public messages implemented in 0.36.5.
+- Phase 2: mobile compact/expandable feed. Phase 3: cue synchronization, optional filters, verbosity and battlefield highlights. These remain proposals, not implemented features.
+
 ## Current verification backlog
 - Manual NVDA/VoiceOver tests: controls/focus restoration, modifier-only keypresses, ordinary navigation during narration, friendly AP/MP/Energy, overlay accessible names, native dialog confirmation and mobile gestures; verify 0.36.3 VoiceOver on real iOS: persistent map through all eight panels, toolbar discoverability, zoom/pan, cursor-follow, Expand/Restore, action dialog bounds and focus return.
 - Audio verification: actual recorded clip playback, effect ducking/restoration, protected message priority, artillery destruction, visibility/mute/skip, browser speech and audio availability. Diagnostics alone don't prove audibility.
 - Automated coverage exists, but latest CI and all live behavior were not independently executed in this audit. Add pilot radio to CI separately if desired; no workflow change made.
 - Threat estimates and AI heuristics are approximate; review guided-blast and reaction edge cases if reproduced. Prior garage refreshDeployment and old shield-point narration concerns are unverified; inspect source before treating as active defects. Retain tests for finite repair/capacitor, shield mitigation/AI and catalog.
 - Prior historical verification notes and experimental data are preserved in CHANGELOG.md and the immutable pre-audit snapshots.
+

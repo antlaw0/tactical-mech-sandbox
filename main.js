@@ -8,7 +8,9 @@ import * as G from './garage.js?v=330';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=330';
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
+import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=365';
 const $=id=>document.getElementById(id);
+const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobileHost:$('mobileLogHost'),viewport:$('telemetryViewport'),jump:$('telemetryLatest'),media:matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)')} /* shared log */);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
 const music=createMusic({media:new Audio()} /* streaming music player */);
@@ -56,7 +58,7 @@ function observe(message,sound,detail){
  observations.push({message,sound,...detail}); // order captured as events resolve
 } // observe
 function reportObservations(){
- for(const {message,sound,attack} of observations)report(message,sound,{attack});
+ for(const {message,sound,attack,actor,type} /* public observation */ of observations)report(message,sound,{attack,actor,type} /* public classification */);
  return observations.map(event=>event.message);
 } // reportObservations
 const squareAt=(x,y)=>$('board').querySelector('[data-square="'+E.key(x,y)+'"]');
@@ -228,7 +230,7 @@ async function reserveWatch(u,w){
  if((u.braced||u.evading)&&E.overwatchPreview(g,u,w).available&&!await confirmStance(u,'Overwatch'))return;
  const result=E.resolveAction(g,u,{type:'overwatch',weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
- render();report(result.message,result.sound);
+ render();report(result.message,result.sound,{type:result.type} /* resolved action type */);
 } // reserveWatch
 function openWatch(event){
  const u=active();if(!u||g.done)return;
@@ -242,7 +244,7 @@ function useUtility(unit,target,ability){
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
  batching=true;
  const updates=reportObservations();
- report(result.message,result.sound);render();batching=false;
+ report(result.message,result.sound,{type:result.type} /* resolved action type */);render();batching=false;
  announceAction([result.message,...updates].join(' '));
 } // useUtility
 function openUtilities(event){
@@ -254,7 +256,7 @@ async function tacticalAction(type){
  if(type!=='aim'&&u&&stanceName(u)!=='Neutral'&&E.tacticalPreview(g,u,type).available&&!await confirmStance(u,type==='brace'?'Brace':'Evade'))return;
  const result=E.resolveAction(g,active(),{type});
  if(!result.ok){report(result.reasons.join('. '));return;} // unavailable
- render();report(result.message,result.sound);
+ render();report(result.message,result.sound,{type:result.type} /* resolved action type */);
 } // tacticalAction
 $('aimAction').onclick=()=>tacticalAction('aim');
 $('braceAction').onclick=()=>tacticalAction('brace');
@@ -262,7 +264,7 @@ $('evadeAction').onclick=()=>tacticalAction('evade');
 function reloadAt(a,w){
  delay=0;const result=E.resolveAction(g,a,{type:'reload',weapon:w});
  if(!result.ok){report(result.reasons.join('. '));return;} // rejected
- render();report(result.message,result.sound);
+ render();report(result.message,result.sound,{type:result.type} /* resolved action type */);
 } // reloadAt
 function buildInfo(u){
  if(!u.build)return '';
@@ -468,7 +470,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.4',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.36.5',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -513,10 +515,13 @@ $('copyBattleReport').onclick=copyBattleReport;
 $('showBattleReport').onclick=()=>{
  const field=$('battleReportText');field.hidden=false;field.value=exportReport();field.focus({preventScroll:true});field.select();
 }; // manual copy
-function report(msg,sound='',{attack,steps=1}={}){
+function report(msg,sound='',{attack,steps=1,actor,type} /* report metadata */={} /* defaults */){
  if(!msg)return;
  battleReport?.log.push({round:g.round,message:msg}); // full chronological log
- const li=document.createElement('li');li.textContent=briefMessage(msg);$('log').prepend(li);
+ // Never classify from diagnostic actions or hidden enemy names. In fog only friendly names
+ // and currently public enemy contacts may be used; unknown or lost contacts remain neutral.
+ const names=(g.fog?playerView().units:g.units).map(unit=>({name:g.fog?unitName(unit):unit.name,team:unit.team} /* public identity */));
+ combatLog.append(briefMessage(msg),{attack,steps,actor,type,sound,names} /* log-only metadata */);
  $('announcement').textContent=msg;
  if(!batching)announceAction(msg);
  if(!phaseCollecting){
@@ -787,7 +792,7 @@ function start(restart=false){
  let next;
  try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
- g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;$('log').replaceChildren();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
+ g=next;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;combatLog.clear();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>start(true);
@@ -885,7 +890,7 @@ $('move').onclick=()=>moveTo(...$('destination').value.split(',').map(Number));
 for(const btn of $('directions').querySelectorAll('button'))btn.onclick=()=>{const [dx,dy]=btn.dataset.dir.split(',').map(Number),a=active();moveTo(a.x+dx,a.y+dy);}; // direction handler
 $('scan').onclick=()=>{
  const a=active();const msg='Round '+g.round+'. '+playerView().units.filter(E.alive).map(u=>a?describe(a,u):u.name+' at '+E.coord(u.x,u.y)).join('. ')+'.'+(g.fog?' '+(playerView().units.some(unit=>unit.team==='enemy'&&E.alive(unit))?'Current enemy contacts included.':'No current enemy contacts.')+' '+E.lastKnown(g,'friendly').map(contact=>'Last known: '+contact.name+' at '+E.coord(contact.x,contact.y)+', round '+contact.round+'.').join(' '):'');
- $('scanResult').textContent=msg;report(msg);
+ $('scanResult').textContent=msg;report(msg,'',{type:'intel'} /* scan report */);
 }; // scan
 function scanTerrain(){
  const a=active();if(!a)return;
@@ -896,7 +901,7 @@ function scanTerrain(){
  }).filter(square=>E.distance(a,square)<=4).sort((left,right)=>E.distance(a,left)-E.distance(a,right));
  const nearby=obstacles.map(square=>square.type+', '+E.coverType(square.x,square.y,view)+' cover at '+E.coord(square.x,square.y)+', '+relative(a,square));
  const msg='Terrain near '+a.name+'. '+(nearby.length?nearby.join('. ')+'.':'No obstacles within four squares.')+' '+E.reachable(view,a).length+' reachable destinations.';
- $('scanResult').textContent=msg;report(msg);
+ $('scanResult').textContent=msg;report(msg,'',{type:'intel'} /* terrain report */);
 } // scanTerrain
 $('terrain').onclick=scanTerrain;
 $('end').onclick=async()=>{
@@ -1098,5 +1103,6 @@ document.addEventListener('keydown',event=>{
 $('repeatAction').onclick=()=>announceAction(lastAction||'No action result yet.'); // repeat result
 
 $('showKeyboardHelp').onclick=()=>{$('cursorSpeech').textContent=$('keyboardHelp').textContent;}; // on-demand instructions
+
 
 
