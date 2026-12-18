@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.5**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.6**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=365)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=366)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -21,7 +21,9 @@ Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode 
 | G / F1 | Toggle interior coordinates / keyboard help |
 | Escape / Tab or Shift+Tab | Skip current enemy presentation or stay on board / leave keyboard mode |
 
-During combat the battlefield stays visible; choose Unit, Weapons, Move, Tactics, Intel, View, Log or Mission to replace the command panel. The map toolbar is before the square grid: Fit entire battlefield, Zoom out, Zoom in, Center view on cursor, Commands (skip to panel navigation), Expand battlefield / Restore command panels. View offers explicit pan directions, centering on the active mech, cursor exploration and coordinate settings. The viewport follows the cursor, but camera controls never move mechs. On iPhone, explore squares by touch and double-tap to act, or use View’s direction and Activate cursor square controls. The native action dialog occupies the dock with a persistent Cancel. End round is always available when the dock is open.
+During combat the battlefield stays visible. Unit, Weapons, Move, Tactics, Intel, Commands, Log and Mission switch the command panel. The map toolbar includes Open commands, Fit, Zoom, Center and Expand/Restore. Open commands restores the dock if expanded. Commands has keyboard mode, Settings, Help, and collapsed Cursor and unit commands / Camera controls. Use the native controls for touch, voice-control or switch access; they do not require keyboard shortcuts. On iPhone, explore squares by touch and double-tap to act, or use the cursor controls. End round remains available in the dock.
+
+Settings → Accessibility and display settings holds square announcement detail, single-key gameplay shortcuts, grid labels and cursor pulse; preferences persist locally. Turning off single-key shortcuts leaves arrows, Enter, Home, modified E/F shortcuts and native buttons working. Help includes generated keyboard instructions and touch guidance. Alt+Shift+G enters keyboard mode; Tab/Shift+Tab exits. No microphone access or typed command parser is implemented yet.
 
 On desktop (wide, tall viewport with a fine pointer), Combat telemetry stays beneath the active command panel. Read color-coded and explicitly labeled messages in chronological order; scroll back to pause automatic following, or choose Jump to latest. Mobile and smaller viewports retain the existing Log panel, newest-first. The diagnostic report remains separate.
 

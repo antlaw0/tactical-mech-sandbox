@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import './tactical-commands.test.mjs'; // command registry regressions
 import './combat-log.test.mjs'; // telemetry regressions run with the existing layout suite
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
