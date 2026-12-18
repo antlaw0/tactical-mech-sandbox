@@ -3,6 +3,7 @@
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)
+- 0.37.0: Optional native browser voice commands: active hold or toggle F8, passive “Tactical command” wake prefix, native Voice toggle, explicit session opt-in, speech/modal pause, lifecycle shutdown and shared validated typed/voice dispatch. Browser provider may process speech remotely. No combat rules changed.
 - 0.36.9: Persistent desktop command line below telemetry, shared mobile Commands/Log input, successful-order clearing, bounded per-mission history, Escape to battlefield, help/squad/weapons orders and neutral command receipts. Combat behavior unchanged.
 - 0.36.8: Console opens with F2 or Alt+Shift+C, including from form fields; key/code fallback, modal safety and browser shortcut coverage. Fixed browser test request URL invocation.
 - 0.36.7: Tactical Command Interface phase 2; native command console, Alt+Shift+C, typed or OS-dictated orders, explicit submission, exact public callsign/weapon/contact resolution, row-letter coordinates and shared validated combat dispatch. No game microphone access or balance changes.

@@ -1,12 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=369"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.36.9 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=370"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.0 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
 <p>When disabled, unmodified letter shortcuts are ignored; arrows, Enter, Home, modified shortcuts and native controls remain available.</p>
 <button type="button" id="gridLabels" aria-pressed="true" aria-keyshortcuts="G">Square coordinates</button>
 <button type="button" id="cursorPulse" aria-pressed="true">Blinking cursor</button>
+<fieldset id="voiceSettings"><legend>Voice commands</legend>
+<p id="voicePrivacy">Optional browser speech recognition uses your microphone while listening. Your browser may send audio to its speech recognition provider. The game does not store audio. Enabling this setting does not start listening; headphones are recommended to avoid recognizing game audio or screen-reader speech.</p>
+<label><input type="checkbox" id="voiceEnabled" aria-describedby="voicePrivacy"> Enable voice commands for this page session</label>
+<label for="voiceMode">Voice command mode</label><select id="voiceMode"><option value="hold">Active — hold F8</option><option value="toggle">Active — toggle F8</option><option value="passive">Passive — wake phrase</option></select>
+<p id="voiceInstructions">In a battle, hold F8 and speak one order, then release; or choose toggle mode and press F8 to start or stop. The Voice button toggles listening in any mode for touch access. Passive mode requires “Tactical command” followed by the order in one utterance. For example: Tactical command, Atlas move to Golf three. Recognition stops when leaving a battle or hiding the tab. Typed orders remain available.</p>
+<p id="voiceSupport"></p></fieldset>
 </details>
 <details id="commandHelp"><summary id="helpSummary">Help and controls</summary>
 <button id="showKeyboardHelp">Read keyboard controls</button><p id="keyboardHelp"></p>
@@ -58,7 +64,7 @@
 <div id="commandRegion">
 <div id="commandHeader">
 <h2 id="round" class="sr-only" tabindex="-1">Round 1</h2>
-<div id="commandStatus"><p id="mobileStatus"></p><button id="mobileEnd" type="button">End round</button></div>
+<div id="commandStatus"><p id="mobileStatus"></p><button id="voiceToggle" type="button" aria-keyshortcuts="F8" aria-pressed="false" aria-describedby="voiceState">Voice off</button><span id="voiceState" class="sr-only" role="status" aria-atomic="true">Voice listening off.</span><button id="mobileEnd" type="button">End round</button></div>
 <nav id="commandTabs" aria-label="Command panels"><button type="button" data-panel="unit" aria-controls="panel-unit" aria-pressed="true">Unit</button><button type="button" data-panel="weapons" aria-controls="panel-weapons" aria-pressed="false">Weapons</button><button type="button" data-panel="movement" aria-controls="panel-movement" aria-pressed="false">Move</button><button type="button" data-panel="tactics" aria-controls="panel-tactics" aria-pressed="false">Tactics</button><button type="button" data-panel="intel" aria-controls="panel-intel" aria-pressed="false">Intel</button><button type="button" data-panel="view" aria-controls="panel-view" aria-pressed="false">Commands</button><button type="button" data-panel="log" aria-controls="panel-log" aria-pressed="false">Log</button><button type="button" data-panel="mission" aria-controls="panel-mission" aria-pressed="false">Mission</button></nav>
 <div id="commandFeedback"><p id="announcement"></p><button id="skipPhase" disabled>Skip enemy presentation (Escape in battlefield mode)</button></div>
 </div>
@@ -106,7 +112,7 @@
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<script type="module" src="main.js?v=369"></script></body></html>
+<script type="module" src="main.js?v=370"></script></body></html>
 
 
 

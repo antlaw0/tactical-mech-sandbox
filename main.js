@@ -9,8 +9,9 @@ import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from '.
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
 import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=369';
-import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=369';
+import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=370';
 import {parseOrder,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=369';
+import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
 const $=id=>document.getElementById(id);
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
 const consoleHistory=createOrderHistory();
@@ -18,22 +19,23 @@ const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobi
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
 const music=createMusic({media:new Audio()} /* streaming music player */);
+let voiceControl=null,radioSpeaking=false,assistantSpeaking=false; // recognition pauses during known spoken output
 const radio=createRadio(A.radioContext,pilotControls,active=>{
- A.duckEffects(active);music.duck('radio',active);
+ A.duckEffects(active);music.duck('radio',active);radioSpeaking=active;voiceControl?.refresh();
 }); // independent radio and music gains
 let narrationToken=0;
 function speakWithMusic(msg,key){
  const token=++narrationToken;
- music.duck('assistant',true);
+ music.duck('assistant',true);assistantSpeaking=true;voiceControl?.refresh();
  return A.speak(msg,key).finally(()=>{
-  if(token===narrationToken)music.duck('assistant',false);
+  if(token===narrationToken){music.duck('assistant',false);assistantSpeaking=false;voiceControl?.refresh();} // resume after latest speech
  }); // restore after latest narration
 } // speakWithMusic
 function syncMusicScreen(){
  music.setScreen(!$('game').hidden?'combat':!$('garage').hidden?'garage':'menu');
 } // track follows actual screen, not victory flag or command panel
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden)radio.stop('Tab hidden');
+ if(document.hidden){voiceControl?.stop();radio.stop('Tab hidden');} // never keep microphone armed in hidden tabs
  music.setHidden(document.hidden);
 }); // silence background tabs
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -501,7 +503,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.36.9',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.37.0',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -675,7 +677,7 @@ function render(){
  options($('unit'),friends.map(u=>[u.id,u.name]),unitId);unitId=$('unit').value;
  options($('target'),enemies.map(u=>[u.id,unitName(u)]),targetId);targetId=$('target').value;
  const a=active(),b=target(),end=E.outcome(g);
- g.done=!!end;$('round').textContent=end||g.scenarioName+'. Round '+g.round;
+ g.done=!!end;if(g.done&&voiceControl?.isArmed())voiceControl.stop('Mission complete. Voice listening off.');$('round').textContent=end||g.scenarioName+'. Round '+g.round;
  $('mobileStatus').textContent=(end||'Round '+g.round)+(a?' · '+a.name+' '+E.coord(a.x,a.y)+' · AP '+a.ap+' · MP '+a.mp+' · Armor '+a.hp+'/'+a.max+' · Energy '+a.energy:' · No surviving friendly units');
  $('mobileActions').disabled=g.done||!a;
  $('targetingMode').disabled=g.done||!a;
@@ -774,7 +776,7 @@ function render(){
  refreshCursor();
 } // render
 function finish(){
- const end=E.outcome(g);if(end&&!g.done){g.done=true;report(end,end.startsWith('Victory')?'victory':'defeat');} // end
+ const end=E.outcome(g);if(end&&!g.done){g.done=true;voiceControl?.stop('Mission complete. Voice listening off.');report(end,end.startsWith('Victory')?'victory':'defeat');} // end
 } // finish
 function planShot(){
  const msg=E.firingPlan(g,active(),target(),cursor.x,cursor.y);
@@ -816,7 +818,7 @@ function moveTo(x,y){
 } // moveTo
 let lastEncounter=null;
 function start(restart=false){
- friendlyCycle=null;
+ voiceControl?.stop();friendlyCycle=null;
  stopPhase();lastPhaseSummary='';
  let next;
  try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
@@ -827,7 +829,7 @@ $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>start(true);
 function exitMission(toGarage){
  if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
- radio.stop('Mission closed');
+ voiceControl?.stop();radio.stop('Mission closed');
  stopPhase();
  if($('squareMenu').open)closeActions(false);
  keyboardLocked=false;$('cursorPad').hidden=true;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
@@ -1226,12 +1228,15 @@ function completeConsoleOrder(submitted){
  if(!g.done&&document.activeElement===$('sendOrder'))commandInput.focus({preventScroll:true});
 } // clear successful orders without discarding edits or stealing unrelated focus
 let consoleBusy=false;
-$('commandForm').onsubmit=async event=>{
+$('commandForm').onsubmit=event=>{
  event.preventDefault();
- if(consoleBusy||!g||$('game').hidden)return;
+ void submitConsoleOrder(commandInput.value);
+}; // typed order entry
+async function submitConsoleOrder(submitted,source='typed'){
+ if(consoleBusy||!g||$('game').hidden||document.querySelector('dialog[open]'))return;
  if(g.done){consoleFeedback('Mission complete. Restart or return to the menu.',true);return;} // no post-mission orders
- const submitted=commandInput.value;
  consoleHistory.record(submitted);
+ if(source==='voice')combatLog.append('Voice order: '+submitted,{type:'console'} /* recognized speech, never an engine observation */);
  const order=parseOrder(submitted,consoleContext());
  if(!order.ok){consoleFeedback(order.message,true);return;} // rejected syntax never changes selection or resources
  const unit=order.unitId?g.units.find(u=>u.id===order.unitId&&u.team==='friendly'&&E.alive(u)):null;
@@ -1245,13 +1250,13 @@ $('commandForm').onsubmit=async event=>{
  } // explicit named order selects its friendly mech
  const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic} /* existing dispatcher argument shape */;
  const prior=actionSerial,priorLog=$('log').childElementCount,mission=g;
- consoleBusy=true;
+ consoleBusy=true;voiceControl?.refresh();
  try{
   if(order.id==='endRound'){
    // Resolution is synchronous; narration must not lock future commands.
    void dispatchCommand(order.id,context);
    consoleFeedback($('announcement').textContent,false,false);
-   completeConsoleOrder(submitted);
+   if(source==='typed')completeConsoleOrder(submitted);
    return;
   } // end round
   if(order.id==='skip'&&!phasePlaying){consoleFeedback('No enemy presentation is playing.',true);return;} // no-op
@@ -1262,7 +1267,66 @@ $('commandForm').onsubmit=async event=>{
   else if(actionSerial!==prior)consoleFeedback(lastAction,false,!alreadyLogged);
   else if(result===false)consoleFeedback('Order canceled or unavailable.',true,!alreadyLogged);
   else consoleFeedback('Order accepted.',true,!alreadyLogged);
-  if(result!==false)completeConsoleOrder(submitted); // failed or canceled orders remain editable
+  if(result!==false&&source==='typed')completeConsoleOrder(submitted); // failed or canceled orders remain editable
  } // command execution
- finally{consoleBusy=false;} // release after any native confirmation
-}; // typed order submission
+ finally{consoleBusy=false;voiceControl?.refresh();} // release after any native confirmation
+} // shared typed and recognized order submission
+
+// Voice input is opt-in and shares the typed parser without changing the current text draft.
+function voicePermitted(){
+ return !!g&&!g.done&&!$('game').hidden&&!document.hidden&&$('voiceEnabled').checked;
+} // voicePermitted
+function voiceBlocked(){
+ return consoleBusy||radioSpeaking||assistantSpeaking||!!document.querySelector('dialog[open]');
+} // avoid recognition of known game dialogue and never bypass modal confirmation
+function showVoiceState({supported,armed,listening,status} /* recognition state */){
+ const button=$('voiceToggle');
+ button.disabled=!supported;
+ button.setAttribute('aria-pressed',String(armed));
+ button.textContent=!supported?'Voice unavailable':listening?'Voice listening':armed?'Voice armed':'Voice off';
+ if(!/^Voice armed; (waiting|reconnecting)/.test(status)&&$('voiceState').textContent!==status)$('voiceState').textContent=status; // reduce repeated reconnect announcements
+} // showVoiceState
+voiceControl=createVoiceController({
+ Recognition:window.SpeechRecognition??window.webkitSpeechRecognition,
+ permitted:voicePermitted,blocked:voiceBlocked,onState:showVoiceState,
+ onOrder:order=>submitConsoleOrder(order,'voice')
+} /* browser speech adapter */);
+$('voiceSupport').textContent=voiceControl.supported?'Voice recognition is available when the browser grants permission.':'This browser does not provide speech recognition. Use the typed console or system dictation.';
+$('voiceEnabled').disabled=!voiceControl.supported;$('voiceMode').disabled=!voiceControl.supported;
+try{
+ const mode=localStorage.getItem('tactical-mech.voiceMode');
+ if(['hold','toggle','passive'].includes(mode))$('voiceMode').value=mode;
+}catch{/* session defaults */} // only mode preference persists
+$('voiceMode').onchange=()=>{
+ voiceControl.stop('Voice mode changed. Start listening again.');
+ try{localStorage.setItem('tactical-mech.voiceMode',$('voiceMode').value);}catch{/* session only */} // remember preference, not microphone state
+}; // voice mode
+$('voiceEnabled').onchange=()=>{if(!$('voiceEnabled').checked)voiceControl.stop();}; // explicit opt-out
+function openVoiceSettings(){
+ $('accessibilitySettings').open=true;focusControl('voiceEnabled');
+} // disclose browser microphone handling before enabling
+function toggleVoice(){
+ if(voiceControl.isArmed()){voiceControl.stop();return;}
+ if(!g||g.done||$('game').hidden||document.querySelector('dialog[open]'))return;
+ if(!$('voiceEnabled').checked){openVoiceSettings();return;}
+ voiceControl.start($('voiceMode').value==='passive'?'passive':'toggle'); // accessible button works without a held key
+} // toggleVoice
+$('voiceToggle').onclick=toggleVoice;
+let heldVoiceKey=false;
+document.addEventListener('keydown',event=>{
+ if(event.isComposing||(event.key!=='F8'&&event.code!=='F8')||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!g||$('game').hidden||!voiceControl.supported)return;
+ event.preventDefault();
+ if(event.repeat)return;
+ if(voiceControl.isArmed()){voiceControl.stop();heldVoiceKey=false;return;}
+ if(g.done||document.querySelector('dialog[open]'))return;
+ if(!$('voiceEnabled').checked){openVoiceSettings();return;}
+ if($('voiceMode').value==='hold'){heldVoiceKey=true;voiceControl.start('hold');}
+ else toggleVoice();
+},true); // explicit function key, independent of single-letter shortcuts and text focus
+document.addEventListener('keyup',event=>{
+ if((event.key==='F8'||event.code==='F8')&&heldVoiceKey){heldVoiceKey=false;voiceControl.release();}
+},true); // finalize only the held-key session
+window.addEventListener('blur',()=>{if(heldVoiceKey){heldVoiceKey=false;voiceControl.stop();}}); // lost keyup cannot leave hold mode armed
+window.addEventListener('pagehide',()=>voiceControl.stop()); // do not keep listening on navigation
+const voiceDialogObserver=new MutationObserver(()=>voiceControl.refresh());
+for(const dialog of document.querySelectorAll('dialog'))voiceDialogObserver.observe(dialog,{attributes:true,attributeFilter:['open']} /* native confirmation state */);

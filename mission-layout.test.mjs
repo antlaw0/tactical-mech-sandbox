@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import './tactical-commands.test.mjs'; // command registry regressions
+import './voice-commands.test.mjs'; // optional recognition lifecycle regressions
 import './tactical-console.test.mjs'; // typed order regressions
 import './combat-log.test.mjs'; // telemetry regressions run with the existing layout suite
 import assert from 'node:assert/strict';

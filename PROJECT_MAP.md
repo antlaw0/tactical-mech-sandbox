@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.36.9 (command interface updated December 18, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
+Quick routing index for prototype 0.37.0 (command interface updated December 18, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -12,6 +12,7 @@ Quick routing index for prototype 0.36.9 (command interface updated December 18,
 | Maps, squads and setup | `scenarios.js`: scenarios, combatants, composeEncounter, validateScenario; `main.js`: encounterConfig, createRoster, start | engine.test.mjs, fog.test.mjs |
 | Tactical command registry | tactical-commands.js: commands, resolveShortcut, createCommandDispatcher, keyboardHelpText; main.js: dispatchCommand | tactical-commands.test.mjs, mission-browser.test.mjs |
 | Typed command console | tactical-console.js: parseOrder, orderHelp, createOrderHistory; main.js: syncConsoleLayout, openCommandConsole, consoleContext, commandForm submit | tactical-console.test.mjs (via mission-layout), mission-browser.test.mjs |
+| Native voice commands | voice-commands.js: createVoiceController, extractVoiceOrder; main.js: submitConsoleOrder, voicePermitted, voiceBlocked, F8 and Voice toggle | voice-commands.test.mjs, mission-browser.test.mjs (mock recognition), real microphone/AT testing |
 | Combat UI and keyboard/accessibility | `main.js`: render, refreshCursor, openActions, activateSquare, cycleCombatant, enterKeyboardMode, fireAt, showPanel, focusControl, revealCursor, setExpanded; `index.html`, `style.css` | browser/NVDA/VoiceOver; engine tests if rules affected |
 | Visual overlays and responsive map | `main.js`: render, coveredBy, boardPreference, overwatchWarning; `mission-layout.js`: gridSize, revealOffset, panOffset; `style.css`, `index.html` | mission-layout.test.mjs, mission-browser.test.mjs, fog privacy |
 | Sound effects, movement, explosion | `presentation.js`: attackSounds, cueGain, compactEvents, sequentialEvents; `audio.js`: play, cueSeconds, duckEffects; `sound-samples.js` | presentation.test.mjs, sound-samples.test.mjs |
@@ -26,7 +27,7 @@ Quick routing index for prototype 0.36.9 (command interface updated December 18,
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=369`; version also appears in the visible header and battle report (0.36.9). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=370`; version also appears in the visible header and battle report (0.37.0). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands

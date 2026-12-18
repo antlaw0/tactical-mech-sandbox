@@ -21,6 +21,15 @@ for(const [name,browserType,viewport,mobile] of [
    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
    const errors=[];
    await page.addInitScript(()=>{
+    // Inject a recognition double; no microphone or remote speech provider is used by tests.
+    window.voiceTestSessions=[];
+    Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
+     constructor(){window.voiceTestSessions.push(this);} // track generations
+     start(){this.onstart?.();}
+     stop(){this.stopped=true;}
+     abort(){this.aborted=true;}
+     emit(text,final=true){const result=[{transcript:text} /* fake speech */];result.isFinal=final;this.onresult?.({resultIndex:0,results:[result]} /* final or interim */);}
+    } /* mock recognizer */});
     const NativeAudio=window.Audio;
     window.Audio=function(...args){const element=new NativeAudio(...args);window.musicTestElement=element;return element;}; // observe the real music element without claiming audibility
    }); // test-only observer
@@ -226,10 +235,44 @@ for(const [name,browserType,viewport,mobile] of [
    await page.waitForFunction(old=>document.getElementById('mobileStatus').textContent!==old,beforeConsole);
    assert.ok((await page.locator('#mobileStatus').textContent()).includes(coordinate));
    assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   // Voice remains opt-in; both active and passive recognized orders use the same console.
+   assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0);
+   await page.locator('#voiceToggle').click(); // first activation exposes privacy settings
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'voiceEnabled');
+   await page.locator('#voiceEnabled').check();
+   await page.locator('#voiceMode').selectOption('hold');
+   await page.keyboard.down('F8');
+   await page.keyboard.up('F8');
+   assert.equal(await page.evaluate(()=>window.voiceTestSessions.at(-1).stopped),true);
+   await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('squad'));
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Friendly squad:'));
+   assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
+   await page.locator('#voiceMode').selectOption('passive');
+   await page.keyboard.press('F2');
+   await input.fill('preserve this draft');
+   await page.locator('#voiceToggle').click();
+   const beforeVoice=await page.locator('#log li').count();
+   await page.evaluate(()=>{const session=window.voiceTestSessions.at(-1);session.emit('end turn');session.emit('Tactical command end turn',false);});
+   assert.equal(await page.locator('#log li').count(),beforeVoice,'ambient and interim speech do not execute');
+   await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('Tactical command weapons'));
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('equipped weapons:'));
+   assert.equal(await input.inputValue(),'preserve this draft');
+   assert.ok((await page.locator('#log').textContent()).includes('Voice order: weapons'));
+   const apBefore=Number((await page.locator('#mobileStatus').textContent()).match(/AP (\d+)/)[1]);
+   await page.waitForFunction(()=>document.getElementById('voiceToggle').textContent==='Voice listening');
+   await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('Tactical command aim'));
+   await page.waitForFunction(ap=>Number(document.getElementById('mobileStatus').textContent.match(/AP (\d+)/)[1])===ap-1,apBefore);
+   assert.equal(await input.inputValue(),'preserve this draft','spoken combat action preserves manual draft');
+   await page.locator('#voiceToggle').click(); // stop passive mode, including a pending restart
+   assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
    await page.locator('[data-panel="mission"]').click();
+   await page.locator('#voiceMode').selectOption('toggle');
+   await page.locator('#voiceToggle').click();
+   assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'true');
    page.once('dialog',dialog=>dialog.accept()); // confirm leaving combat
    await page.locator('#missionMenu').click();
    assert.equal(await page.locator('#setup').isVisible(),true);
+   assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
    await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
    assert.deepEqual(errors,[]);
   }finally{

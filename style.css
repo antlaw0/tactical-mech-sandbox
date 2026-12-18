@@ -174,3 +174,6 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 #desktopConsoleHost #commandForm label,#desktopConsoleHost #commandHint{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0} /* accessible name and description without shrinking history */
 #desktopConsoleHost #consoleResult{display:none} /* full results are already in public telemetry and announcements */
 #desktopConsoleHost #commandInput{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:1rem} /* tactical command line */
+
+#voiceToggle{flex:none;min-height:44px;padding:.3rem;margin:0;font-size:.85rem;max-width:32%;overflow-wrap:anywhere} /* compact microphone state */
+#voiceToggle[aria-pressed=true]{background:#006046;color:white;border-color:#b5ffdc} /* armed microphone, with text state as well */
