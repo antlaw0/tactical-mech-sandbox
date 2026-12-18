@@ -7,13 +7,13 @@ Updated December 18, 2026; runtime 0.37.0. Current rules and implementation: [GA
 - 19 configurable maps, up to 5 combatants per team; First Contact has fog, contacts, scan/masking/jam. Seeded AI, configurable enemy tactical intelligence and role-aware known-overwatch route scoring.
 - Accessible controls, full-window high-contrast battlefield, optional grid labels/blinking cursor, reachable/overwatch overlays, separate assistant narration and local sound effects. Per-step chassis audio, distance-scaled blast impact and separate destruction cue.
 - 816 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
-- Headless simulation, regression suites and CI exist; latest CI/test outcomes were not re-run in this documentation audit. CI does not currently invoke pilot-radio.test.mjs.
+- Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI does not currently invoke pilot-radio.test.mjs.
 
 ## Next priorities
-1. Validate 0.37.0 in live playtests, particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
+1. Continue 0.37.0 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
 2. Further balance testing using identical seeds and builds; compare AI routing, roles and overwatch exposure, mixed squads, melee approach, energy, repair and utility choices. Repair reduction to 15 remains unapproved; current 20 Armor, two uses, 3 AP/15 Energy.
 3. Improve AI-assisted development efficiency: targeted context via AGENTS.md and PROJECT_MAP.md, keep docs current, prefer targeted tests before broader regression. Consider adding radio tests to CI and categorized diagnostic export (not yet implemented).
-4. Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
+4. Next Tactical Command Interface feature: Phase 4A vocabulary expansion, before equipment schema or dialogue changes (see below). Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
 
 ## Future, not committed to implementation
 
@@ -75,8 +75,15 @@ Keep a mechanic when it changes a recurring decision and players can predict the
 ## Tactical Command Interface roadmap
 - Phase 1 implemented in 0.36.6: registry, shared dispatch, collapsed native command controls, accessible Settings and Help, persistent single-key and square detail preferences.
 - Phase 2 implemented in 0.36.7: native typed/dictated console, deterministic exact name and coordinate resolution, shared dispatch and confirmation paths. In 0.36.9 the command line is pinned beneath desktop telemetry, shared with mobile Commands/Log, with command history and contextual help. Advanced contextual utilities and square-target attacks still use native menus.
-- Phase 3 implemented in 0.37.0: optional active hold/toggle recognition and passive wake phrase, shared validated dispatch, browser support/permission fallback, opt-in, lifecycle and speech/modal guards. Later: contextual pilot acknowledgments, clarification, configurable wake phrase/aliases, and real microphone playtests.
-- Verify real NVDA, VoiceOver and external speech-input navigation before claiming accessibility conformance.
+- Phase 3 implemented in 0.37.0: optional active hold/toggle recognition and passive wake phrase, shared validated dispatch, browser support/permission fallback, opt-in, lifecycle and speech/modal guards. Anthony reported a successful native voice playtest on December 18, 2026; exact browser, modes and AT coverage were not specified.
+- Phase 4 (proposed, December 18): contextual tactical communications, in this order:
+  1. 4A — Expand deterministic command vocabulary and phrasing for shared typed, OS-dictated and native voice input. Next recommended implementation; no equipment schema or clip production required.
+  2. 4B — Plan database-driven weapon categories, subtypes, damage types, models, mount/slot and unique instances; allow many model variants and eventual randomized loot without hardcoded aliases. Design migration before changing saves or engine data.
+  3. 4C — Clarify ambiguous or incomplete orders through bounded follow-up interaction and explicit accessible choices, preserving fog and validation.
+  4. 4D — Reusable generic pilot acknowledgments for success, failure and clarification; precise weapon/coordinate details remain in telemetry, not an exhaustive TTS/recording matrix.
+  5. 4E — Compound orders with individual validation and defined stop/confirmation behavior.
+- Configurable wake phrase, push-to-talk binding, callsign aliases and acknowledgment settings are further proposals. Detailed contracts, examples and open decisions: [ARCHITECTURE.md, Phase 4](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented).
+- Verify real NVDA, VoiceOver and external speech-input navigation before claiming accessibility conformance; test active hold, active toggle and passive recognition individually on supported devices.
 
 ## Combat telemetry roadmap
 - Phase 1: persistent desktop terminal and categorized public messages implemented in 0.36.5.
@@ -85,7 +92,7 @@ Keep a mechanic when it changes a recurring decision and players can predict the
 ## Current verification backlog
 - Manual NVDA/VoiceOver tests: controls/focus restoration, modifier-only keypresses, ordinary navigation during narration, friendly AP/MP/Energy, overlay accessible names, native dialog confirmation and mobile gestures; verify 0.36.3 VoiceOver on real iOS: persistent map through all eight panels, toolbar discoverability, zoom/pan, cursor-follow, Expand/Restore, action dialog bounds and focus return.
 - Audio verification: actual recorded clip playback, effect ducking/restoration, protected message priority, artillery destruction, visibility/mute/skip, browser speech and audio availability. Diagnostics alone don't prove audibility.
-- Automated coverage exists, but latest CI and all live behavior were not independently executed in this audit. Add pilot radio to CI separately if desired; no workflow change made.
+- 0.37.0 engine and browser-layout CI jobs passed; mocked recognition is not proof of real mic behavior. Anthony reported a successful live voice test; the remaining device, browser and AT matrix is unverified. Add pilot radio to CI separately if desired; no workflow change made.
 - Threat estimates and AI heuristics are approximate; review guided-blast and reaction edge cases if reproduced. Prior garage refreshDeployment and old shield-point narration concerns are unverified; inspect source before treating as active defects. Retain tests for finite repair/capacitor, shield mitigation/AI and catalog.
 - Prior historical verification notes and experimental data are preserved in CHANGELOG.md and the immutable pre-audit snapshots.
 
