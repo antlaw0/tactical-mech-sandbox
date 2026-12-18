@@ -3,6 +3,7 @@
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)
+- 0.36.7: Tactical Command Interface phase 2; native command console, Alt+Shift+C, typed or OS-dictated orders, explicit submission, exact public callsign/weapon/contact resolution, row-letter coordinates and shared validated combat dispatch. No game microphone access or balance changes.
 - 0.36.6: Tactical Command Interface phase 1; shared command registry, dispatch and generated shortcut help, compact Commands panel, separate Settings and Help disclosures, persisted single-key and square-detail preferences. Core combat and audio unchanged.
 - 0.36.5: Persistent desktop combat telemetry terminal, explicit color-coded message categories, independent scroll and Jump to latest; same public log remains newest-first in mobile Log panel. Combat and audio timing unchanged.
 - 0.36.4: Screen-aware looping menu and combat music; separate persisted audio controls and optional music ducking during pilot/assistant dialogue, with native Settings disclosure on menu, garage and Mission.

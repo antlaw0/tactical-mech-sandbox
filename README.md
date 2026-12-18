@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.6**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.36.7**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=366)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=367)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -23,7 +23,9 @@ Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode 
 
 During combat the battlefield stays visible. Unit, Weapons, Move, Tactics, Intel, Commands, Log and Mission switch the command panel. The map toolbar includes Open commands, Fit, Zoom, Center and Expand/Restore. Open commands restores the dock if expanded. Commands has keyboard mode, Settings, Help, and collapsed Cursor and unit commands / Camera controls. Use the native controls for touch, voice-control or switch access; they do not require keyboard shortcuts. On iPhone, explore squares by touch and double-tap to act, or use the cursor controls. End round remains available in the dock.
 
-Settings → Accessibility and display settings holds square announcement detail, single-key gameplay shortcuts, grid labels and cursor pulse; preferences persist locally. Turning off single-key shortcuts leaves arrows, Enter, Home, modified E/F shortcuts and native buttons working. Help includes generated keyboard instructions and touch guidance. Alt+Shift+G enters keyboard mode; Tab/Shift+Tab exits. No microphone access or typed command parser is implemented yet.
+Settings → Accessibility and display settings holds square announcement detail, single-key gameplay shortcuts, grid labels and cursor pulse; preferences persist locally. Turning off single-key shortcuts leaves arrows, Enter, Home, modified E/F shortcuts and native buttons working. Help includes generated keyboard instructions and touch guidance. Alt+Shift+G enters keyboard mode; Tab/Shift+Tab exits. The Command console is available from Commands → Open command console or Alt+Shift+C. Type or use your operating system’s dictation, then press Enter or Issue order. No microphone access is requested by the game.
+
+**Typed tactical orders:** Try `Atlas move to G3` (or `Golf three`), `Viper overwatch with sniper rifle`, `Atlas report status`, `Atlas attack Enemy 1 with autocannon`, `Viper fire sniper rifle at Enemy 1`, `Viper reload sniper rifle`, `Atlas aim`, `Atlas brace`, `Atlas evade`, `select Viper`, `read square G3`, `scan battlefield`, `undo`, `repeat`, `skip presentation`, or `end turn`. Use one order at a time; omitted friendly callsigns use the active mech. Named orders select that friendly mech. Coordinates use row letters and column numbers; use exact public contact and weapon names (include mount names or squad numbers if ambiguous). Existing availability, resource costs and confirmation dialogs still apply. Use native menus for advanced actions not yet supported by the parser.
 
 On desktop (wide, tall viewport with a fine pointer), Combat telemetry stays beneath the active command panel. Read color-coded and explicitly labeled messages in chronological order; scroll back to pause automatic following, or choose Jump to latest. Mobile and smaller viewports retain the existing Log panel, newest-first. The diagnostic report remains separate.
 

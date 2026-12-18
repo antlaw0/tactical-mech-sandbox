@@ -149,6 +149,33 @@ for(const [name,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#squareMenu').isHidden(),true);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileActions');
    assert.equal(await page.evaluate(()=>window.scrollY),0);
+   // Typed console shares native command rules and keeps focus in the input.
+   await page.locator('[data-panel="view"]').click();
+   await page.locator('#openConsole').click();
+   const input=page.locator('#commandInput'),receipt=page.locator('#consoleResult');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   const beforeConsole=await page.locator('#mobileStatus').textContent();
+   await input.fill('Atlas attack Hidden enemy with autocannon');
+   await input.press('Enter');
+   assert.match(await receipt.textContent(),/Unknown current enemy contact/);
+   assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole);
+   await input.fill('read square A1');
+   await input.press('Enter');
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('A1'));
+   assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole);
+   await input.fill('report status');
+   await input.press('Enter');
+   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes(' AP.'));
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
+   await input.fill('aim'); // typing letters alone must not activate shortcuts
+   assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole);
+   const destination=await page.locator('#destination option').first().textContent();
+   const coordinate=destination.split(',')[0];
+   await input.fill('move to '+coordinate);
+   await input.press('Enter');
+   await page.waitForFunction(old=>document.getElementById('mobileStatus').textContent!==old,beforeConsole);
+   assert.ok((await page.locator('#mobileStatus').textContent()).includes(coordinate));
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'commandInput');
    await page.locator('[data-panel="mission"]').click();
    page.once('dialog',dialog=>dialog.accept()); // confirm leaving combat
    await page.locator('#missionMenu').click();

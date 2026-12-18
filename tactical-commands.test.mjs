@@ -13,6 +13,7 @@ test('existing keyboard shortcuts, scopes and reverse cycling are preserved',()=
  assert.equal(resolveShortcut(event('g'),{scope:'square'} /* map square */).id,'coordinates');
  assert.equal(resolveShortcut(event('a'),{scope:'square'} /* map square */),null);
  assert.equal(resolveShortcut(event('G',{code:'KeyG',altKey:true,shiftKey:true} /* chord */),{scope:'global'} /* global */).id,'keyboard');
+ assert.equal(resolveShortcut(event('C',{code:'KeyC',altKey:true,shiftKey:true} /* chord */),{scope:'global'} /* global */).id,'console');
  assert.equal(resolveShortcut(event('g'),{scope:'global'} /* global */),null);
  assert.equal(resolveShortcut(event('a',{isComposing:true} /* IME */)),null);
 }); // shortcut coverage
@@ -42,6 +43,6 @@ test('registry controls are unique and have native markup; optional panels start
  assert.equal(new Set(ids).size,ids.length);
  assert.equal(new Set(commands.map(command=>command.id)).size,commands.length);
  for(const id of ids)assert.match(html,new RegExp('<button[^>]*id="'+id+'"[^>]*>'),id);
- for(const id of ['cursorCommands','cameraCommands','accessibilitySettings','commandHelp'])assert.match(html,new RegExp('<details id="'+id+'">'),id);
+ for(const id of ['typedConsole','cursorCommands','cameraCommands','accessibilitySettings','commandHelp'])assert.match(html,new RegExp('<details id="'+id+'">'),id);
  assert.match(html,/<div id="cursorPad" hidden role="application" tabindex="-1"/);
 }); // markup contract

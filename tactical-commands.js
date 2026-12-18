@@ -2,6 +2,9 @@
 // The engine remains authoritative; no parsing or combat rules live here.
 export const commands=Object.freeze([
  ['keyboard','Enter keyboard battlefield mode','Alt+Shift+G','keyboardMode'],
+ ['console','Open command console','Alt+Shift+C','openConsole'],
+ ['commandMech','Command named mech','',''],
+ ['inspectSquare','Inspect named square','',''],
  ['returnSquare','Return to last square','','returnSquare'],
  ['north','Explore north','ArrowUp','cursorNorth'],
  ['south','Explore south','ArrowDown','cursorSouth'],
@@ -48,7 +51,7 @@ export const commands=Object.freeze([
 export function resolveShortcut(event,{singleKeys=true,scope='pad'} /* keyboard scope */={} /* default */){
  if(event.isComposing||event.metaKey)return null;
  const key=event.key.toLowerCase(),alt=!!event.altKey,ctrl=!!event.ctrlKey,shift=!!event.shiftKey;
- if(scope==='global')return alt&&shift&&!ctrl&&event.code==='KeyG'?{id:'keyboard'} /* global entry */:null;
+ if(scope==='global')return alt&&shift&&!ctrl?event.code==='KeyG'?{id:'keyboard'} /* battlefield */:event.code==='KeyC'?{id:'console'} /* console */:null:null;
  if((scope==='square'||scope==='pad')&&key==='g'&&!alt&&!ctrl&&!shift)return singleKeys?{id:'coordinates'} /* grid toggle */:null;
  if(scope!=='pad')return null;
  if(!alt&&!ctrl&&key.length===1&&!singleKeys)return null; // native commands remain operable
