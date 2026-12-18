@@ -2,6 +2,16 @@
 
 GitHub `main` is canonical. Anthony wants ChatGPT to implement directly in the repository, not Copilot. Preserve the audio-first, keyboard- and screen-reader-accessible design.
 
+## Prime directive — ship a working game
+
+Deliver a stable, accessible, enjoyable playable release before pursuing the complete long-term vision. A feature is not a release requirement merely because it appears in the roadmap. Prioritize recurring meaningful player decisions, actual playtest evidence and the smallest end-to-end gameplay loop over simulation breadth or speculative infrastructure.
+
+- Before any new feature, classify it as release blocker, high-value next slice, post-release improvement, or optional experiment. Compare gameplay value/necessity against implementation, content, accessibility, balancing, state migration, regression and ongoing maintenance costs.
+- Explicitly warn Anthony when a proposal threatens release scope, duplicates existing capabilities, or adds complexity disproportionate to its player benefit. Recommend a smaller alternative and defer nonessential work by default. Ask before expanding the agreed release boundary; do not quietly convert brainstorming into implementation.
+- Favor existing mechanics/content, small independently testable slices and versioned tactical/strategic handoff. Ship the closed tactical beta independently; do not require the completed strategic layer, advanced voice features or new tactical mechanics before playtesting.
+- Treat the first campaign as a thin working contract-to-combat-to-reward-to-upgrade loop, not the full strategic simulation. Build deeper systems only if the basic loop is fun and there is a demonstrated need.
+- Preserve accessibility, save integrity, engine authority, regression coverage and clear documentation; these are not optional scope cuts. Do not promise usage savings without evidence. See ROADMAP.md for release gates and relative feature ranking.
+
 ## Load context selectively
 1. Read [PROJECT_MAP.md](PROJECT_MAP.md) first; check current HEAD and version in `main.js` / `index.html`. Do not assume old chat context is current.
 2. Open only the relevant sections of [GAME_DESIGN.md](GAME_DESIGN.md) (rules), [ARCHITECTURE.md](ARCHITECTURE.md) (contracts), and [ROADMAP.md](ROADMAP.md) (status/proposals). Read [CHANGELOG.md](CHANGELOG.md) only for historical investigation. README is player-facing.

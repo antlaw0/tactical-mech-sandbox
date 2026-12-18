@@ -64,6 +64,8 @@ Treat both layers as separately testable systems connected by a versioned, data-
 
 ## 8. Recommended development sequence (proposed)
 
+Release-first override: see the [ROADMAP.md release gates and ranked backlog](ROADMAP.md#release-first-priority-policy-december-18-2026). The closed tactical beta must not wait for any strategic feature. For the first campaign, complete the contract → existing battle → validated reward → shop/equipment → save/resume loop before adding research/personnel depth. Keep S0/S1 minimal and perform the S3 connection before S2 expansion. Curated maps and accessible text briefings suffice initially; the wider sequence below describes future milestones, not launch requirements.
+
 1. S0: Agree on the smallest campaign loop, stable identifiers, data contract and isolated strategic prototype. Build a straightforward accessible menu/text UI with a mock mission result; no tactical refactor.
 2. S1: Contracts, one credit balance, inventory, shops and repeatable rewards. Add a few data-defined placeholder factions and use configurable standing changes/access/discounts.
 3. S2: Personnel roster, R&D/engineering assignment, a small technology tree and manufacturing. Test project progression and resource expenditure with explicit fixtures. Decide time model before implementation.
@@ -71,7 +73,7 @@ Treat both layers as separately testable systems connected by a versioned, data-
 5. S4: Expand objective rules and deterministic map generation one mission type at a time; authored story maps, voiced briefings and post-mission reports.
 6. S5: Special rival pilot encounters and additional campaign content. Expand economic and research balance, faction-specific mission chains and accessibility/device playtesting.
 
-Steps can overlap where the interface is stable. The tactical command interface roadmap continues separately. No commitment to exact order beyond prioritizing the independent prototype and explicit handoff; adjust after playtesting.
+Steps can overlap where the interface is stable; the release-first override above takes precedence over the listing order. The tactical command interface roadmap continues separately. No commitment to exact order beyond prioritizing the independent prototype and explicit handoff; adjust after playtesting.
 
 ## 9. Accessibility and verification
 

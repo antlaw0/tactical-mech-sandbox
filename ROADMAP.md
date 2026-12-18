@@ -9,6 +9,40 @@ Updated December 18, 2026; runtime 0.37.0. Current rules and implementation: [GA
 - 816 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
 - Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI does not currently invoke pilot-radio.test.mjs.
 
+## Release-first priority policy (December 18, 2026)
+
+Anthony's prime directive: ship a working, accessible and enjoyable game; avoid scope creep. Long-term design is a backlog, not a checklist for release. The following is a recommended relative ranking, not approved numerical requirements or a promise of release dates. Reassess after playtests.
+
+### Release gates and ranked backlog
+
+**Closed tactical beta (first playable release):** existing combat, garage/presets, curated scenario selection, keyboard/touch/AT-compatible gameplay, audio/telemetry, reliable mission completion/restart, feedback/reporting and documented controls. Test real desktop/mobile accessibility and fix blocking defects, state corruption and major balance problems. Existing typed and voice commands are valuable; continue testing them, but do not demand compound speech, expanded weapon schemas, procedural maps or campaign features before beta. No new content quota implied.
+
+**First campaign milestone (next independent vertical slice):** accept contract → launch an existing battle → return authoritative result → apply reward once → purchase/equip part → save/resume → repeat. No completed research tree, recruitment simulator or procedural generator prerequisite. Use a few curated missions, existing catalog and placeholders/fixture outcomes while developing. Integrate a single real battle before adding deeper strategic systems (move S3 handoff ahead of S2 depth).
+
+Relative priority (value/complexity/scope risk are qualitative; implementation dependencies still apply):
+
+| Rank | Addition or work | Gameplay value / necessity | Complexity / scope risk | Release recommendation |
+|---|---|---|---|---|
+| 1 | Stabilize existing combat, access, audio, saves/restart and balance | Very high / essential | Medium / low if focused | Closed beta gate |
+| 2 | Minimal strategic shell, mission handoff, result settlement and save/load | Very high / essential for campaign | Medium-high / medium | First campaign slice, not tactical beta |
+| 3 | Contract rewards, credits, simple shop and owned equipment | Very high / core progression | Medium / medium | First campaign slice |
+| 4 | Curated contract rotation, text briefing and debriefing | High / core context | Low-medium / low | Reuse existing maps and elimination |
+| 5 | TCI 4A common command aliases | High convenience / not blocking | Low-medium / low | Small follow-up when useful; no broad grammar rewrite |
+| 6 | Simple faction standings, unlocks and discounts | High / distinctive strategic choices | Medium / medium | After core loop; start with small configurable deltas |
+| 7 | A few additional objective types with authored maps | High / replay variety | Medium-high / medium-high | One proven objective at a time after loop |
+| 8 | Stock voiced briefings and generic positive/negative pilot acknowledgments | Medium-high / immersion | Low-medium for limited clips / medium | Reuse audio; no coordinate/model-specific recording |
+| 9 | Minimal research unlocks and manufacturing | High / useful progression depth | Medium-high / high if broad | Post-core loop; one project/blueprint path first |
+| 10 | Special authored boss/rival-pilot encounters | Medium-high / memorable content | Medium / medium | One encounter using existing rules/audio |
+| 11 | TCI 4B category/instance resolution and 4C clarification | Medium-high as equipment diversity grows / conditional | Medium-high / high | Implement only minimal identity needed by owned inventory first; broaden when ambiguity is frequent |
+| 12 | Seeded procedural map generation | High long-term replay / not essential | High / high | Defer; curated/generated-by-hand maps until variety is bottleneck |
+| 13 | Personnel recruitment, ratings, assignments and department throughput | Medium-high / adds strategic depth | High / high | Defer; validate simple R&D before personnel simulation |
+| 14 | Randomized loot affixes, large tech trees, deep faction economy/diplomacy | Potentially high / not required | High / very high | Post-release; prove demand and balance first |
+| 15 | Configurable wake phrase, aliases and compound spoken orders | Medium / convenience | Medium-high / high | Defer until single-order workflow reveals concrete need |
+| 16 | Major tactical rules: deployables, flight, forced movement, terrain destruction, hazard spread, new initiative | Variable / not required | High / very high | One isolated experiment only after beta; no package deal |
+| 17 | Persistent multiplayer and expansive branching narrative/campaign simulation | Long-term potential / not required | Very high / very high | Separate later roadmap |
+
+Scope guard: no AI-assisted development task should automatically include every dependent future feature. If a feature requires touching several systems (engine, UI, audio, equipment, saves, missions), reduce it to a useful slice; if there is no useful smaller slice, defer. Add a mechanic only when it changes a meaningful repeated decision or fixes a real barrier. Avoid building content pipelines or refactoring because future features might need them. Preserve standalone tactical mode and the existing successful voice experience.
+
 ## Next priorities
 1. Continue 0.37.0 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
 2. Further balance testing using identical seeds and builds; compare AI routing, roles and overwatch exposure, mixed squads, melee approach, energy, repair and utility choices. Repair reduction to 15 remains unapproved; current 20 Armor, two uses, 3 AP/15 Energy.
