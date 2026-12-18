@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.37.0 (command interface updated December 18, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For proposed command vocabulary, equipment identity, clarification and reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage.
+Quick routing index for prototype 0.37.0 (command interface updated December 18, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For proposed command vocabulary, equipment identity, clarification and reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. No strategic runtime exists yet.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|

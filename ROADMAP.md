@@ -15,6 +15,10 @@ Updated December 18, 2026; runtime 0.37.0. Current rules and implementation: [GA
 3. Improve AI-assisted development efficiency: targeted context via AGENTS.md and PROJECT_MAP.md, keep docs current, prefer targeted tests before broader regression. Consider adding radio tests to CI and categorized diagnostic export (not yet implemented).
 4. Next Tactical Command Interface feature: Phase 4A vocabulary expansion, before equipment schema or dialogue changes (see below). Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
 
+## Parallel strategic layer — planned, not implemented
+
+See [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for campaign management, scientists/engineers and personnel ratings, research and manufacturing, credits/shops/inventory, faction standing and contracts, procedural versus authored missions, briefing audio, autonomous enemies and special voiced rivals. Develop independently with simulated mission outcomes and a versioned mission launch/result handoff before integrating; the tactical sandbox and TCI Phase 4 remain separate workstreams. The recommended first strategic milestone is S0 (minimal campaign loop and interface design), not an overhaul of combat.
+
 ## Future, not committed to implementation
 
 - Forced movement and collision rules. Consider mass, stability equipment and Brace for knockback resistance or immunity. Explore pushing a hostile into allied overwatch, hazards or traps. No displacement mechanic currently documented.
@@ -22,7 +26,7 @@ Updated December 18, 2026; runtime 0.37.0. Current rules and implementation: [GA
 - Expand prerecorded pilot dialogue and effects when needed; use existing active manifest and protected cue/priority contracts. Additional stock critical/victory lines are planned, not assumed integrated. Preserve optional fallback and sequential pacing.
 - Alternative initiative: CTB or alternating activations may reduce focus fire but fundamentally affects AP/Energy/overwatch/status durations and multiplayer. Not selected. Preserve team phases until deliberate design decision.
 - End-turn and phase-summary keyboard shortcuts (suggested, not assigned); N already scans nearby terrain, additional accessibility refinements.
-- Destructible fortifications, objectives beyond elimination, advanced mobility, sensors/EW, squad building, persistent campaign/economy and asynchronous multiplayer. No backend yet.
+- Destructible fortifications, objectives beyond elimination, advanced mobility, sensors/EW, squad building and asynchronous multiplayer. Persistent campaign/economy is tracked in STRATEGIC_DESIGN.md. No backend yet.
 
 ### Tactical expansion proposals, December 13, 2026
 

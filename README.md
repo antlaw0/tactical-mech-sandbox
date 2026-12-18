@@ -40,6 +40,7 @@ Open **Settings – audio** on the menu/garage or in the combat Mission panel. M
 - [GAME_DESIGN.md](GAME_DESIGN.md): current mechanics and constraints.
 - [ARCHITECTURE.md](ARCHITECTURE.md): implementation and interface contracts.
 - [ROADMAP.md](ROADMAP.md): current status, proposals and verification backlog.
+- [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md): proposed campaign layer and tactical integration boundary (not implemented).
 - [CHANGELOG.md](CHANGELOG.md): historical releases and balance experiments.
 
 Static native ES modules; no build step. Node 22+ for automated tests. Use the test commands in PROJECT_MAP.md; actual browser/audio and assistive-technology testing remains necessary.
