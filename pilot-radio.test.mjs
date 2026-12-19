@@ -141,6 +141,12 @@ assert.equal(logs.at(-1).reason,'Muted');
 assert.equal(logs.at(-1).trigger,'confirmed kill');
 assert.equal(logs.at(-1).probability,1);
 assert.equal(logs.at(-1).pilot,'atlas');
+await channel.submit(fogGame,[observed],5000);
+assert.equal(logs.at(-1).reason,'Muted','muted delayed result never reserves radio');
+await channel.submit(fogGame,[{actor:'viper',type:'command-feedback',feedback:'canceled'}]);
+assert.equal(logs.at(-1).trigger,'command-canceled');
+assert.equal(logs.at(-1).reason,'Muted');
+
 
 // First Contact round two. Contacts are removed immediately after lethal damage.
 import {composeEncounter} /* roster */ from './scenarios.js';

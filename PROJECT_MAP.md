@@ -27,7 +27,7 @@ Quick routing index for prototype 0.37.2 (command radio updated December 19, 202
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index372.json`: **active** manifest, 1,056 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=372`; version also appears in the visible header and battle report (0.37.2). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=372a`; version also appears in the visible header and battle report (0.37.2). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands

@@ -289,6 +289,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
    else if(e.type!=='command-feedback'&&!e.result?.ok)skip(row,'Action rejected');
    else if(!c)skip(row,g.fog&&e.type==='attack'&&!e.result.confirmedHits?.length?'No confirmed damage':'No matching callout');
    else if(!c.lastTransmission&&!g.units.some(u=>u.id===c.speaker&&u.hp>0))skip(row,'Pilot unavailable');
+   else if(!controls.enabled.checked||!Number(controls.volume.value))skip(row,'Muted'); // muted clips must not reserve delayed radio priority
    else choices.push([c,row]);
   } // candidates
   if(suppressed)return;

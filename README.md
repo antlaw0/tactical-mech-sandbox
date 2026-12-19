@@ -2,7 +2,7 @@
 
 Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.2**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=372)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=372a)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 

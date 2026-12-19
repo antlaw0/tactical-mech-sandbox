@@ -368,7 +368,7 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   await page.locator('#showBattleReport').click();
   const report=JSON.parse(await page.locator('#battleReportText').inputValue());
   for(const [pilot,trigger] of [['viper','clarification'],['viper','command-canceled'],['viper','command-rejected'],['atlas','command-confirmation']]){
-   assert.ok(report.radio.some(row=>row.pilot===pilot&&row.trigger===trigger&&row.reason==='Muted'),pilot+': '+trigger);
+   assert.ok(report.radio.some(row=>row.pilot===pilot&&row.trigger===trigger&&row.reason==='Muted'),pilot+': '+trigger+'; '+JSON.stringify(report.radio.map(row=>[row.pilot,row.trigger,row.feedback,row.reason])));
   } // same pipeline for typed and voice, even with audio disabled
   assert.ok(report.actions.some(action=>action.actor==='atlas'&&action.type==='aim'&&action.result.ok));
   assert.deepEqual(errors,[]);

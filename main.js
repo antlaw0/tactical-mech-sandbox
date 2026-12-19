@@ -1,4 +1,4 @@
-import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=372';
+import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=372a';
 import * as E from './engine.js?v=361';
 import * as A from './audio.js?v=364';
 import {createMusic} /* music factory */ from './music.js?v=364';
