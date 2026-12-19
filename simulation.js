@@ -1,6 +1,10 @@
 import * as E from './engine.js';
 export function assertState(g){
  const occupied=new Set();
+ for(const object of g.objects??[]){
+  if(!Number.isFinite(object.hp)||object.hp<0||object.hp>object.max)throw Error(object.id+' invalid armor');
+  if(E.alive(object))occupied.add(E.key(object.x,object.y));
+ } // living objects reserve their cells but never take an activation
  for(const u of g.units){
   for(const [name,value,max] of [['armor',u.hp,u.max],['AP',u.ap,u.maxAP],['MP',u.mp,u.maxMP],['Energy',u.energy,u.maxEnergy],['RP',u.rp,u.maxRP]]){
    if(!Number.isFinite(value)||value<0||value>max)throw new Error(u.id+' invalid '+name+': '+value);
@@ -93,7 +97,7 @@ export function simulate(seed=1,{maxRounds=30,loadouts={},scenario='scrap-yard',
  } // phase
  let rounds=0;
  while(rounds<maxRounds&&!E.outcome(g)){
-  rounds++;g.round=rounds;phase('friendly',rounds>1);E.endRadarJam(g,'friendly');if(!E.outcome(g))phase('enemy',true);E.endRadarJam(g,'enemy');
+  rounds++;g.round=rounds;phase('friendly',rounds>1);E.endRadarJam(g,'friendly');if(!E.outcome(g))phase('enemy',true);E.endRadarJam(g,'enemy');if(g.objective&&!E.outcome(g))g.completedRounds++;
  } // battle
  const totalLost=g.units.reduce((sum,u)=>sum+u.max-u.hp,0);
  if(totalLost+stats.repairs!==stats.damage.friendly+stats.damage.enemy+stats.friendlyFire)throw Error('Damage accounting mismatch at seed '+seed);

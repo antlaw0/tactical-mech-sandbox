@@ -46,6 +46,19 @@ export function validateScenario(s){
  const check=(x,y)=>{if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=s.width||y<0||y>=s.height)throw new Error('Out of bounds: '+x+','+y);const k=x+','+y;if(occupied.has(k))throw new Error('Overlapping scenario cells: '+k);occupied.add(k);}; // cell validation
  for(const [x,y] of s.terrain)check(x,y);
  for(const u of s.units){check(u.x,u.y);if(ids.has(u.id))throw new Error('Duplicate unit '+u.id);ids.add(u.id);} // units
+ for(const object of s.objects??[]){
+  check(object.x,object.y);
+  if(typeof object.id!=='string'||ids.has(object.id)||typeof object.name!=='string'||!Number.isSafeInteger(object.hp)||object.hp<=0)throw Error('Invalid mission object');
+  ids.add(object.id);
+ } // validate public stationary objectives independently of combatant count
+ const o=s.objective;
+ if(o){
+  if(!['elimination','assassination','survival','demolition'].includes(o.type))throw Error('Invalid objective type');
+  if(o.type==='assassination'&&!s.units.some(u=>u.team==='enemy'&&u.id===o.targetId))throw Error('Invalid designated target');
+  if(o.type==='survival'&&(!Number.isSafeInteger(o.rounds)||o.rounds<1))throw Error('Invalid survival duration');
+  if(o.type==='demolition'&&(!Number.isSafeInteger(o.count)||o.count<1||o.count>(s.objects??[]).length))throw Error('Invalid demolition count');
+ } // objective validation
+ if(s.fog&&(s.objects?.length||o?.type==='assassination'))throw Error('Public objects and designated targets require a non-fog scenario');
  if(!s.units.some(u=>u.team==='friendly')||!s.units.some(u=>u.team==='enemy'))throw new Error('Both teams required');
  return s;
 } // validateScenario
@@ -59,10 +72,10 @@ export const combatants=Object.freeze([
  {id:'wraith',name:'Wraith',build:'wraith',profile:'sniper',description:'Long-range sniper with light rocket launcher.'}
 ]); // combatant roster
 export const maxSquadSize=5;
-export function composeEncounter(mapId,friendly,enemy){
+export function composeEncounter(mapId,friendly,enemy,mission={}){
  const base=scenarioById(mapId);
  const lists=[['friendly',friendly],['enemy',enemy]];
- const used=new Set(base.terrain.map(([x,y])=>x+','+y)),units=[];
+ const used=new Set([...base.terrain.map(([x,y])=>x+','+y),...(mission.objects??[]).map(o=>o.x+','+o.y)]),units=[];
  for(const [team,roster] of lists){
   if(!Array.isArray(roster)||roster.length<1||roster.length>maxSquadSize)throw Error('Select one to five combatants per side');
   const anchors=base.units.filter(u=>u.team===team);
@@ -81,5 +94,5 @@ export function composeEncounter(mapId,friendly,enemy){
    units.push(unit(team+'-'+(i+1),c.name+' ('+(team==='friendly'?'Friendly':'Enemy')+' '+(i+1)+')',team,c.build,pos.x,pos.y,c.profile));
   } // roster slots
  } // teams
- return validateScenario({...base,units}); // custom encounter
+ return validateScenario({...base,units,...mission}); // custom encounter
 } // composeEncounter

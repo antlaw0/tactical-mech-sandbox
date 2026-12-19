@@ -1,13 +1,13 @@
 # Tactical Mech Sandbox — status and roadmap
 
-Updated December 19, 2026; runtime 0.37.4. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
+Updated December 19, 2026; runtime 0.38.0. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Implemented current state
 - Equipment-derived builds, garage/presets, resources, physical cover, Aim/Brace/Evade/Overwatch, melee/Body Slam, utilities, ongoing resistance shields, critical hits, friendly-fire confirmation, movement planning and conditional undo.
 - 19 configurable maps, up to 5 combatants per team; First Contact has fog, contacts, scan/masking/jam. Seeded AI, configurable enemy tactical intelligence and role-aware known-overwatch route scoring.
 - Accessible controls, full-window high-contrast battlefield, optional grid labels/blinking cursor, reachable/overwatch overlays, separate assistant narration and local sound effects. Per-step chassis audio, distance-scaled blast impact and separate destruction cue.
 - 1,056 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
-- First strategic campaign slice: local company save, seeded three-tier job board, controlled time and payroll, existing tactical handoff, idempotent mission accounting, persistent armor and shop/spares. Mission tables and accessible detail dialogs (0.37.6) and the tabbed strategic workspace (0.37.7) are implemented; authored main/special missions and briefing imagery remain future content. See STRATEGIC_DESIGN.md section 11.
+- First strategic campaign slice: local company save, seeded three-tier job board, controlled time and payroll, existing tactical handoff, idempotent mission accounting, persistent armor and shop/spares. Mission tables and accessible detail dialogs (0.37.6) and the tabbed strategic workspace (0.37.7) are implemented; 0.38.0 adds three linked main missions, one optional demolition mission, placeholder factions and strategic-first launch. Briefing imagery remains future content. See STRATEGIC_DESIGN.md section 11.
 - Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI now includes pilot-radio.test.mjs (0.37.1); 0.37.1 engine and browser jobs passed; 0.37.2 engine and browser CI passed; verify 0.37.3 CI and live audio.
 
 ## Release-first priority policy (December 18, 2026)
@@ -52,7 +52,7 @@ Scope guard: no AI-assisted development task should automatically include every 
 
 ## Parallel strategic layer — first slice implemented
 
-See [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for campaign management, scientists/engineers and personnel ratings, research and manufacturing, credits/shops/inventory, faction standing and contracts, procedural versus authored missions, briefing audio, autonomous enemies and special voiced rivals. Develop independently with simulated mission outcomes and a versioned mission launch/result handoff before integrating; the tactical sandbox and TCI Phase 4 remain separate workstreams. S0/S1 and the narrow S3 integration are implemented in 0.37.4; validate the loop before expanding. Next candidates are story/special contracts and optional personnel/research, not an overhaul of combat.
+See [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for campaign management, scientists/engineers and personnel ratings, research and manufacturing, credits/shops/inventory, faction standing and contracts, procedural versus authored missions, briefing audio, autonomous enemies and special voiced rivals. Develop independently with simulated mission outcomes and a versioned mission launch/result handoff before integrating; the tactical sandbox and TCI Phase 4 remain separate workstreams. S0/S1 and the narrow S3 integration are implemented in 0.37.4; validate the loop before expanding. Authored main/special contracts are implemented in 0.38.0; verify their balance and actual accessibility, then add minimal research/engineering without making deeper strategic systems mandatory.
 
 ## Future, not committed to implementation
 

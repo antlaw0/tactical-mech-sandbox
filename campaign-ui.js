@@ -1,8 +1,8 @@
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=379';
+import * as C from './campaign.js?v=380';
 import {partById,slotNames} from './equipment.js?v=330';
-import {scenarioById} from './scenarios.js?v=330';
-import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=378';
+import {scenarioById} from './scenarios.js?v=380';
+import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=380';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
@@ -11,7 +11,7 @@ export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
 } // one cash cue per committed transaction batch, even if its net is zero
-export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /* injected effects adapter */){
+export function initCampaign($,{storage,launch,returnToSetup,developerMode=false,playCues=()=>{}} /* injected effects adapter */){
  let state=null,raw=null,usable=false,choices=[];
  const section=$('campaign');
  const status=message=>{$('campaignStatus').textContent=message;}; // one live status for strategic actions
@@ -40,7 +40,8 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   $('campaignDebrief').hidden=!report;
   $('campaignNoReport').hidden=!!report;
   if(!report)return;
-  $('campaignDebriefSummary').textContent=report.id+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
+  $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
+  $('campaignDebriefObjective').textContent=report.objective??'';
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>pilotName(m.id)+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
@@ -87,16 +88,19 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
  } // current squad selection
  function updateMissionActions(){
   const disabled=!selectedPilots().length;
-  for(const button of section.querySelectorAll('[data-accept-mission]'))button.disabled=disabled;
+  for(const button of section.querySelectorAll('[data-accept-mission]'))button.disabled=disabled||button.dataset.status!=='Available';
   $('campaignSquadHint').textContent=disabled?'No operational mechs selected. Select or repair a mech before accepting a mission.':'Selected squad will deploy immediately when you accept a mission.';
  } // keep row actions in sync
  function showMissionDetails(c,invoker){
   const map=scenarioById(c.map),title=C.contractTitle(c);
   missionInvoker=invoker;
   $('campaignMissionTitle').textContent=title;
-  $('campaignMissionFlavor').textContent=c.sponsor+' is contracting an armed clearance operation at '+map.name+'. Your company has been called in to neutralize the hostile mech force and secure the area.';
+  $('campaignMissionFlavor').textContent=c.briefing??c.sponsor+' is contracting an armed clearance operation at '+map.name+'. Your company has been called in to neutralize the hostile mech force and secure the area.';
   lines($('campaignMissionParameters'),[
-   'Primary objective: eliminate all hostile mechs.',
+   'Primary objective: '+C.objectiveDescription(c),
+   'Status: '+C.missionStatus(state,c),
+   ...(c.opposition?['Opposition: '+c.opposition]:[]),
+   ...(c.objects?c.objects.map(o=>o.name+': '+String.fromCharCode(65+o.y)+(o.x+1)+', '+o.hp+' armor.'):[]),
    'Sponsor: '+c.sponsor,
    'Battlefield: '+map.name+', '+map.width+' columns by '+map.height+' rows.',
    'Operational duration: '+c.hours+' strategic hours.',
@@ -110,7 +114,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
    'Scheduled daily payroll and upkeep: '+number(C.dailyCosts.reduce((n,row)=>n+row[1],0))+', if due during the operation.',
    'Armor damage persists. Repairs and recovery are paid separately if authorized.'
   ]);
-  $('campaignMissionBonus').textContent='No bonus objectives or bonus payments are assigned to this contract.';
+  $('campaignMissionBonus').textContent=c.bonuses?'All deployed mechs survive: '+number(c.bonuses.survivors)+'. Complete within '+c.bonuses.roundLimit+' rounds: '+number(c.bonuses.early)+'. Bonus payments require victory.':'No bonus objectives or bonus payments are assigned to this contract.';
   missionDialog.showModal();
   $('campaignMissionTitle').focus();
  } // public briefing only; no hidden spawn or equipment information
@@ -126,13 +130,14 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   event.preventDefault();close.focus();
  }); // explicit keyboard containment; native modal makes background inert
  function renderMissions(){
-  // Generated contracts are all jobs. Main and special mission content is not implemented yet.
-  const boardKey=JSON.stringify(state.board);
+  const boardKey=JSON.stringify([state.board,state.completedMissions??[]]);
   if(renderedBoard!==boardKey){
-   const rows=$('missionRowsJobs');rows.replaceChildren();
-   for(const c of state.board){
+   for(const id of ['missionRowsMain','missionRowsSpecial','missionRowsJobs'])$(id).replaceChildren();
+   for(const c of C.allContracts(state)){
+    const rows=$(c.category==='main'?'missionRowsMain':c.category==='special'?'missionRowsSpecial':'missionRowsJobs');
+    const status=C.missionStatus(state,c);
     const row=document.createElement('tr'),title=C.contractTitle(c);
-    const name=document.createElement('th');name.scope='row';name.textContent=title;row.append(name);
+    const name=document.createElement('th');name.scope='row';name.textContent=title+(c.category?' — '+status:'');row.append(name);
     for(const value of [c.sponsor,number(c.reward),c.hours+' h']){
      const cell=document.createElement('td');cell.textContent=value;row.append(cell);
     } // public columns
@@ -141,7 +146,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
     info.setAttribute('aria-label','More info: '+title);info.setAttribute('aria-haspopup','dialog');
     info.onclick=()=>showMissionDetails(c,info);
     const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
-    accept.setAttribute('aria-label','Accept: '+title);accept.dataset.acceptMission=c.id;
+    accept.setAttribute('aria-label','Accept: '+title);accept.dataset.acceptMission=c.id;accept.dataset.status=status;
     accept.onclick=()=>{
      if(act(s=>C.acceptContract(s,c.id,selectedPilots()),'Deployment saved.')){
       $('campaignResume').focus();deploy();
@@ -228,6 +233,8 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   $('campaignNew').hidden=!!state||!usable;
   $('campaignCreate').hidden=!!state||!usable;
   $('campaignCompany').hidden=!state||!usable;
+  $('campaignInitial').hidden=!!state&&usable;
+  moveSettings(state&&usable?$('campaignSettingsHost'):$('campaignInitialSettings')); // preferences remain available before company creation
   if(!state||!usable)return;
   $('campaignCompanyName').textContent=state.name;
   $('campaignBalance').textContent=number(state.credits);
@@ -240,7 +247,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   $('campaignClockControls').hidden=!!state.active;
   $('campaignClockLocked').hidden=!state.active;
   if(state.active){
-   const mission=state.board.find(c=>c.id===state.active.id);
+   const mission=C.contractById(state,state.active.id);
    $('campaignPendingText').textContent=C.contractTitle(mission)+'. Assigned: '+state.active.pilots.map(pilotName).join(', ')+'. This prototype saves the accepted contract, not individual combat turns. Resume restarts this deployment from its saved starting conditions.';
   }else{
    for(const id of C.pilotIds){
@@ -271,7 +278,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
    const loaded=C.readCampaign(storage);
    state=loaded.state;raw=loaded.raw;usable=true;status('Campaign saved on this device. Only use one campaign tab at a time.');
   }catch(error){state=null;usable=false;status('Campaign could not be opened: '+error.message+'. Existing save has not been changed.');} // no destructive reset
-  selectMissionTab($('missionTabJobs'));
+  selectMissionTab($('missionTabMain'));
   selectGarageTab($('campaignMaintenanceTab'));
   selectCompanyTab($('campaignClockTab'));
   selectPrimaryTab($(debrief&&state?.lastReport&&!state.active?'campaignReportsTab':'campaignMissionsTab'));
@@ -280,7 +287,8 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   (debrief&&state?.lastReport&&!state.active?$('campaignDebriefHeading'):$('campaignHeading')).focus();
  } // open
  $('openCampaign').onclick=()=>open();
- $('campaignBack').onclick=()=>{section.hidden=true;restoreSettings();returnToSetup();$('openCampaign').focus();}; // return to independent sandbox
+ $('campaignBack').hidden=!developerMode;
+ $('campaignBack').onclick=()=>{if(!developerMode)return;section.hidden=true;restoreSettings();returnToSetup();$('openCampaign').focus();}; // return to independent sandbox
  $('campaignNew').onsubmit=event=>{
   event.preventDefault();
   if(!usable||state)return;

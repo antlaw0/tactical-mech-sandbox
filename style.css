@@ -267,3 +267,9 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
  .mechStatList div{padding:.08rem 0;line-height:1.2} /* compact but readable full-line desktop stats */
  .partComparison th,.partComparison td{padding:.2rem .35rem;line-height:1.25} /* compact comparison */
 } /* desktop engineering layout */
+
+/* Mission objects: diamond marker and contrasting outline; accessible names include condition. */
+#board .mission-object{background:#342477;border:2px solid #e5b9ff;color:#fff}
+#board .mission-object .tile-mark{font-size:1.1em}
+
+#campaignInitial{min-height:0;overflow:auto;overscroll-behavior:contain}

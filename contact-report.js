@@ -1,5 +1,5 @@
 // Informational reports: read only the squad's public view, never hidden units or private equipment.
-import * as E from './engine.js?v=375';
+import * as E from './engine.js?v=380';
 export function relativePosition(a,b){
  const dx=b.x-a.x,dy=b.y-a.y;
  return [dy?Math.abs(dy)+' '+(dy<0?'north':'south'):'',dx?Math.abs(dx)+' '+(dx<0?'west':'east'):''].filter(Boolean).join(', ')||'same square';

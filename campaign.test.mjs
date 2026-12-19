@@ -259,3 +259,98 @@ test('developer simulation continues live battle state, deterministically settle
   assert.equal(C.settleContract(s,result).active,null);
  } // forced outcomes use ordinary campaign settlement
 }); // in-place engine resolution
+
+test('authored missions are ordered, never reroll jobs, and old v1 saves remain readable',()=>{
+ const old=fresh();delete old.completedMissions;
+ const disk=storage();C.writeCampaign(disk,old,null);
+ let s=C.readCampaign(disk).state;
+ const main=C.allContracts(s).filter(c=>c.category==='main'),special=C.allContracts(s).find(c=>c.category==='special');
+ assert.equal(main.length,3);assert.equal(C.factions.length,3);
+ assert.ok(C.availableContracts(s).includes(special));
+ assert.throws(()=>C.acceptContract(s,main[1].id,['atlas']),/no longer available/);
+ const board=structuredClone(s.board);
+ for(const m of main){
+  s=C.acceptContract(s,m.id,['atlas','viper']);
+  const g=C.createBattle(s);assert.ok(E.forceBattleOutcome(g,'win'));
+  s=C.settleContract(s,C.battleResult(s,g));
+  assert.equal(C.missionStatus(s,m),'Completed');
+  assert.deepEqual(s.board,board);
+  assert.throws(()=>C.acceptContract(s,m.id,['atlas']),/no longer available/);
+ } // complete story exactly once
+ assert.deepEqual(s.completedMissions,main.map(m=>m.id));
+}); // story progression and compatibility
+
+test('authored failure retries use distinct deployment attempts and charge real damage',()=>{
+ const id='main-first-contract',s=C.acceptContract(fresh(),id,['atlas','viper']),g=C.createBattle(s);
+ g.units[0].hp-=12;
+ const result=C.battleResult(s,g,true),after=C.settleContract(s,result);
+ assert.equal(after.lastReport.outcome,'abandoned');
+ assert.equal(after.mechs.atlas.hp,s.mechs.atlas.hp-12);
+ assert.equal(after.hour,s.hour+3);
+ const retry=C.acceptContract(after,id,['atlas','viper']);
+ assert.notEqual(retry.active.attempt,s.active.attempt);
+ assert.throws(()=>C.settleContract(retry,result),/matching active contract/);
+ assert.throws(()=>C.battleResult(retry,g,true),/does not match/);
+}); // prevent stale result settlement
+
+test('assassination ends with surviving enemies, survival ends only after a completed hostile phase',()=>{
+ const s=fresh();s.completedMissions=['main-first-contract'];
+ const g=C.createBattle(C.acceptContract(s,'main-broken-signal',['atlas','viper']));
+ g.units.find(u=>u.id==='enemy-2').hp=0;
+ assert.equal(E.outcome(g),''); // escort is not the designated target
+ g.units.find(u=>u.id==='enemy-2').hp=10;
+ g.units.find(u=>u.id==='enemy-1').hp=0;
+ assert.match(E.outcome(g),/^Victory/);
+ s.completedMissions.push('main-broken-signal');
+ const h=C.createBattle(C.acceptContract(s,'main-hold-the-line',['atlas','viper']));
+ // Disable all hostile attacks in a fixture; the real enemyRound still advances each full phase.
+ for(const enemy of h.units.filter(u=>u.team==='enemy')){
+  enemy.maxAP=0;enemy.ap=0;enemy.maxMP=0;enemy.mp=0;
+ } // no hostile action during this boundary check
+ E.enemyRound(h,()=>{});E.enemyRound(h,()=>{});
+ assert.equal(h.completedRounds,2);assert.equal(E.outcome(h),'');
+ E.enemyRound(h,()=>{});
+ assert.equal(h.completedRounds,3);assert.match(E.outcome(h),/^Victory/);
+}); // distinct objective completion conditions
+
+test('Blackout mission objects are separate, targetable, blocking and damaged by direct and splash attacks',()=>{
+ const s=C.acceptContract(fresh(),'special-blackout',['atlas','viper']),g=C.createBattle(s);
+ assert.equal(g.units.filter(u=>u.team==='enemy').length,5);
+ assert.equal(g.objects.length,3);
+ assert.ok(g.objects.every(o=>E.blocked(g,o.x,o.y)&&E.squareTarget(g,o.x,o.y)===o));
+ // Move fixture combatants out of the firing lanes; retain actual attack resolution and ammunition.
+ g.terrain.clear();g.walls.clear();
+ for(const u of g.units.filter(u=>u.team==='enemy'))u.hp=0;
+ assert.equal(E.outcome(g),'','demolition cannot be won by elimination');
+ const atlas=g.units[0],laser=E.weaponsFor(atlas).find(w=>w.energyCost&&w.max>=2);
+ assert.ok(laser);
+ const first=g.objects[0];atlas.x=first.x-1;atlas.y=first.y;
+ atlas.ap=atlas.maxAP;atlas.energy=atlas.maxEnergy;
+ let result=E.resolveAction(g,atlas,{type:'attack',weapon:laser,target:first},()=>0);
+ assert.ok(result.ok,result.reasons?.join('; '));assert.ok(first.hp<first.max);
+ while(first.hp>0){
+  atlas.ap=atlas.maxAP;atlas.energy=atlas.maxEnergy;
+  result=E.resolveAction(g,atlas,{type:'attack',weapon:laser,target:first},()=>0);
+  assert.ok(result.ok);
+ } // fire until actual destruction
+ assert.equal(E.objectAt(g,first.x,first.y),undefined);
+ assert.equal(E.blocked(g,first.x,first.y),false);
+ assert.equal(E.outcome(g),'');
+ const second=g.objects[1],missile=E.weaponsFor(atlas).find(w=>w.blastRadius>0);
+ atlas.x=second.x-missile.min;atlas.y=second.y;atlas.ap=atlas.maxAP;atlas.energy=atlas.maxEnergy;
+ const splash=E.resolveAction(g,atlas,{type:'attack',weapon:missile,target:second},()=>0);
+ assert.ok(splash.ok,splash.reasons?.join('; '));assert.ok(second.hp<second.max);
+ for(const o of g.objects.filter(E.alive)){
+  atlas.x=o.x-1;atlas.y=o.y;
+  while(o.hp>0){
+   atlas.ap=atlas.maxAP;atlas.energy=atlas.maxEnergy;
+   assert.ok(E.resolveAction(g,atlas,{type:'attack',weapon:laser,target:o},()=>0).ok);
+  } // remaining actual object attacks
+ } // mission goals
+ assert.match(E.outcome(g),/^Victory/);
+ assert.match(E.objectiveStatus(g),/3 of 3 destroyed/);
+ const next=C.settleContract(s,C.battleResult(s,g));
+ assert.ok(next.completedMissions.includes('special-blackout'));
+ assert.equal(next.lastReport.rows.filter(r=>r.label.startsWith('Bonus:')).length,2);
+ assert.throws(()=>C.acceptContract(next,'special-blackout',['atlas']),/no longer available/);
+}); // demolition and bonuses

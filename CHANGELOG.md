@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.0 — December 19, 2026
+
+Strategic-first launch; developer-only sandbox entry. Three ordered authored main contracts, three provisional factions, one optional demolition contract, and engine-owned designated-target, survival and object-destruction objectives. Public mission object labels, attack menus, typed/voice targeting, progress and bonuses; authored retry IDs and additive v1 save compatibility. R&D and engineering deferred.
+
 ## 0.37.9 — December 19, 2026
 
 Remove the full-repair prerequisite for campaign part browsing and refits. Preserve absolute armor damage on direct and spare installations; prevent wreck revival or zero-armor swaps. Add purchase-to-spare-inventory as a separate transaction, with matching preview and state-validation checks.

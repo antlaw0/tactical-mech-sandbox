@@ -68,6 +68,9 @@ function combatCallout(g,event){
   if(r.critical&&r.hit&&confirmed.some(u=>u.id===event.target?.id))return say(id,5,1,'Critical_hit|Hit_em_hard');
   if(confirmed.some(u=>u.id!==event.target?.id))return say(id,4,.5,'Splash_damage_confirmed|Caught_em_in_the_blast');
   if(r.hit&&confirmed.length)return say(id,4,.5,'Hit_confirmed|Solid_hit|On_target');
+  const damagedObjects=(event.afterObjects??[]).filter(o=>o.hp<(event.beforeObjects??[]).find(b=>b.id===o.id)?.hp);
+  if(damagedObjects.some(o=>o.hp<=0))return say(id,6,1,'Target_destroyed'); // confirmed public stationary object
+  if(damagedObjects.length)return say(id,4,.5,'Hit_confirmed|Solid_hit|On_target'); // confirmed object damage
   if(!r.hit&&(g.fog?r.confirmedMiss:!hurt.length))return say(id,4,.6,'Missed|Off_target|No_joy');
   const old=before(id),now=after(id),w=event.weapon;
   if(old?.magazines?.[w]>0&&now?.magazines?.[w]===0)return say(id,3,.68,'Mag_empty|That_one_s_dry');

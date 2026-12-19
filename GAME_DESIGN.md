@@ -1,7 +1,7 @@
 # Tactical Mech Sandbox — game design
 Current rules for prototype 0.37.4, reviewed December 19, 2026. Exact runtime behavior and numeric catalog values are governed by current source. Approved future decisions are tracked separately in ROADMAP.md; historical releases are in CHANGELOG.md.
 
-For implemented strategic campaign rules and provisional financial values, see [STRATEGIC_DESIGN.md section 11](STRATEGIC_DESIGN.md#11-first-playable-campaign-slice-0374). Tactical rules are unchanged.
+For implemented strategic campaign rules and provisional financial values, see [STRATEGIC_DESIGN.md section 11](STRATEGIC_DESIGN.md#11-first-playable-campaign-slice-0374). Authored tactical objectives are described below; ordinary elimination rules are unchanged.
 
 ## Vision
 Audio-first, screen-reader-accessible, turn-based tactical mech RPG inspired by XCOM-style positional combat and modular Armored Core-style construction. Meaningful equipment tradeoffs, not a universally superior build. Hear the battle; inspect exact statistics when needed. The player is a remote commander directing a squad of human operators who each control a remote mech, not a first-person mech pilot. The battlefield should feel like a tactical simulation and command station. Favor persistent, high-contrast spatial state and a precise communications terminal over projectile animation or floating damage numbers; audio and textual equivalents remain essential. Keep world and narrative canon in separate private franchise documentation. Longer-term ambition is persistent asynchronous multiplayer; current game is a local single-player sandbox. A separately developed mercenary campaign/management layer is planned; see [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for proposed strategic gameplay and integration boundaries.
@@ -103,3 +103,8 @@ P and target actions give estimated hit chances until level 3 intelligence. Esti
 Do not reintroduce shield points or arbitrary named-mech resistance bonuses. Alternate initiative is pending. Avoid silently changing approved rules. Numeric values remain provisional balance parameters. See ROADMAP.md for proposals and AGENTS.md for update policy.
 
 
+
+
+## Authored objectives (0.38.0)
+
+Besides default elimination, main contracts may require a designated hostile mech destroyed or surviving a specified number of complete hostile phases (early elimination also wins). Demolition counts destroyed stationary mission objects instead of mechs, with immediate victory once the required count is reached, even if enemies remain. At least one friendly must survive; simultaneous completion and total friendly loss is a draw. Operation Blackout uses three public arrays, each with 35 armor; five defenders. Objects block movement and intervening fire/blast lines until destroyed; normal damage, cover, ammo, Energy, AP, accuracy and blast scatter apply. They do not act or react and have no resistance, evasion or stance. Inspect or attack by named square actions and existing typed/voice weapon commands. No general destructible terrain, objective fog, extraction, escort or capture rules yet.
