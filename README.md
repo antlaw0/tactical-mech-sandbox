@@ -1,14 +1,14 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.6**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.7**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=376)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=377)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
 ## Strategic campaign prototype
 
-Choose **Strategic campaign** from the main menu and create a company. The command center starts with Atlas, Viper, 10,000 CR and three replenishing seeded contracts (routine, moderate, high risk). Select a deployment squad, then use the Mission / job board table to review and accept a contract. Main missions and Special missions have separate tabs and are empty until authored content is implemented. Use Left/Right or Home/End to move among tabs, and More info to open a modal briefing with rewards, known threats, parameters and bonus objectives. Escape or Close mission details returns focus to the triggering button. Accept saves the contract and immediately deploys into the existing tactical combat interface. On victory, open Mission → Return to command center and review debrief. An unfinished deployment can be abandoned from Mission; payment is forfeited and time, ammo and armor consequences are recorded.
+Choose **Strategic campaign** from the main menu and create a company. The command center starts with Atlas, Viper, 10,000 CR and three replenishing seeded contracts (routine, moderate, high risk). The command center is a fixed-viewport workspace with persistent company balance, clock, and primary tabs. Missions opens the mission category sub-tabs; Garage contains Maintenance, Equipment shop (filter by slot), and Spare parts; Company contains Strategic time and Transactions; Debrief opens results and Settings contains the existing device controls. Only the selected page is shown; small screens and long content scroll inside that page. Select a deployment squad, then use the Mission / job board table to review and accept a contract. Main missions and Special missions have separate tabs and are empty until authored content is implemented. Use Left/Right or Home/End to move among tabs, and More info to open a modal briefing with rewards, known threats, parameters and bonus objectives. Escape or Close mission details returns focus to the triggering button. Accept saves the contract and immediately deploys into the existing tactical combat interface. On victory, open Mission → Return to command center and review debrief. An unfinished deployment can be abandoned from Mission; payment is forfeited and time, ammo and armor consequences are recorded.
 
 - Credits, equipment ownership, spare parts, armor, jobs and the simulated clock save automatically in this browser, separately from sandbox garage builds.
 - Ammo consumption is charged on settlement (energy weapons incur no per-shot fee); armor repair/recovery is charged only when purchased. Daily salaries and base upkeep are charged when time advances across payroll.

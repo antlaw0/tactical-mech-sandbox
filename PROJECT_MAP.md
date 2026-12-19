@@ -1,10 +1,10 @@
 # Project map
 
-Quick routing index for prototype 0.37.6 (accessible mission tables and modal briefings, December 19, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For expanded command vocabulary, weapon clarification, and proposed equipment identity/reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. Campaign runtime is isolated from the sandbox.
+Quick routing index for prototype 0.37.7 (viewport command center with primary and secondary navigation, December 19, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For expanded command vocabulary, weapon clarification, and proposed equipment identity/reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. Campaign runtime is isolated from the sandbox.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
-| Strategic campaign | `campaign.js`: newCampaign, validateCampaign, advanceClock, acceptContract, createBattle, battleResult, settleContract, repairMech, shopChoices, equipPart; `campaign-ui.js`: initCampaign (renderMissions, selectMissionTab, showMissionDetails); main.js: start/finish/exitMission; campaign-ui.js: campaignCues | campaign.test.mjs, mission-browser.test.mjs |
+| Strategic campaign | `campaign.js`: newCampaign, validateCampaign, advanceClock, acceptContract, createBattle, battleResult, settleContract, repairMech, shopChoices, equipPart; `campaign-ui.js`: initCampaign (initTabs, renderMissions, showMissionDetails, renderShopChoices); main.js: start/finish/exitMission; campaign-ui.js: campaignCues | campaign.test.mjs, mission-browser.test.mjs |
 | Combat, damage, resources, Aim, stance | `engine.js`: createUnit, buildUnit, attackPreview, resolveAction, blastPreview, scatterOptions, resetUnit | engine.test.mjs |
 | Movement, LOS, overwatch, undo | `engine.js`: reachable, sightDetails, movementThreat, move, undoMovement, firingPlan | engine.test.mjs, fog.test.mjs |
 | Enemy AI and tactical intelligence | `engine.js`: noticesOverwatch, tacticalRoutes, choosePlan, retreatPlan, enemyRound, aimCount, resolveRemainingBattle, forceBattleOutcome; `simulation.js`: simulate/batch | engine.test.mjs, fog.test.mjs, simulate.mjs |
@@ -29,7 +29,7 @@ Quick routing index for prototype 0.37.6 (accessible mission tables and modal br
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index372.json`: **active** manifest, 1,056 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=376`; version also appears in the visible header and battle report (0.37.6). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=377`; version also appears in the visible header and battle report (0.37.7). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands

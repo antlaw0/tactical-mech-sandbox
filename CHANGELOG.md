@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.7 — December 19, 2026
+
+Replace the long strategic page with a fixed-viewport command center and independent primary/sub-tabs for missions, garage, company, debrief and settings. Garage adds a presentation-only equipment slot filter. Preserve existing campaign model, battle handoff and save format.
+
 ## 0.37.6 — December 19, 2026
 
 Replace strategic contract dropdown with accessible tabbed mission tables, per-row acceptance and native modal briefings. Current generated contracts remain jobs; main/special tabs await authored missions. No campaign schema or combat rule changes.

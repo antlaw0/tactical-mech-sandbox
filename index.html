@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=376"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.6 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=377"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.7 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -23,8 +23,8 @@
 <fieldset><legend>Combat assistant and presentation</legend><div><label for="phaseMode">Enemy phase presentation</label><select id="phaseMode"><option value="cinematic">Cinematic montage</option><option value="instant">Instant summary</option><option value="tactical" selected>Sequential Tactical</option><option value="detailed">Detailed narration</option></select></div><div><label><input type="checkbox" id="assistantVoice" checked> Combat assistant voice</label></div><div><label for="voiceVolume">Assistant voice volume</label><input id="voiceVolume" type="range" min="0" max="100" value="70"></div><div><label for="voiceRate">Assistant speech rate</label><select id="voiceRate"><option value="1">1 times normal</option><option value="1.2">1.2 times normal</option><option value="1.4">1.4 times normal</option><option value="1.6">1.6 times normal</option><option value="1.8" selected>1.8 times normal</option><option value="2">2 times normal</option><option value="2.25">2.25 times normal</option><option value="2.5">2.5 times normal</option><option value="3">3 times normal</option></select></div><div><label for="phaseSpeed">Effects presentation speed</label><select id="phaseSpeed"><option value="1" selected>Normal</option><option value="1.5">Fast</option><option value="2">Very fast</option></select></div></fieldset><p id="audioStatus" role="status">Audio not initialized</p></details>
 <section id="setup"><button id="openCampaign" type="button">Strategic campaign</button><h2>Configure playtest encounter</h2><label for="scenario">Battlefield map</label><select id="scenario"></select><p id="scenarioDescription" role="status"></p><p>Choose up to five combatants on each side. Repeated selections deploy independent copies. Atlas and Viper use your current garage loadouts on either side. Changing maps preserves your roster.</p><fieldset><legend>Friendly squad (player controlled)</legend><div id="friendlyRoster"></div></fieldset><fieldset><legend>Enemy squad (AI controlled)</legend><p>Tactical intelligence sets the chance each round of considering known overwatch. Even elite pilots can take calculated risks or trigger hidden ambushes.</p><div id="enemyRoster"></div></fieldset><button id="defaultRoster">Restore selected map default combatants</button><p id="encounterSummary" role="status"></p><p>Destroy all hostile mechs. Each mech has equipment-derived armor, movement and action points. Weapons have different action point costs and lose accuracy at longer distances. Weapons consume loaded ammunition or Energy. Reload using the active mech actions or L in battlefield mode. Energy regenerates each turn. Enemy turns resolve when you end the round. Full cover blocks direct fire. Each intervening low-cover obstacle halves direct-fire accuracy. Indirect weapons arc over obstacles. Explosive attacks damage nearby mechs, including allies.</p><p id="deploymentStatus"></p><button id="enterGarage">Enter garage</button><button id="start">Start playtest</button></section>
 <section id="campaign" hidden aria-labelledby="campaignHeading">
-<h2 id="campaignHeading" tabindex="-1">Strategic command center</h2>
-<button id="campaignBack" type="button">Return to tactical sandbox</button>
+<div class="campaignHeader"><h2 id="campaignHeading" tabindex="-1">Strategic command center</h2>
+<button id="campaignBack" type="button">Return to tactical sandbox</button></div>
 <p id="campaignStatus" tabindex="-1" role="status" aria-atomic="true"></p>
 <form id="campaignNew"><div id="campaignCreate">
 <h3>Found a mercenary company</h3>
@@ -34,34 +34,37 @@
 <button type="submit">Create company</button>
 </div></form>
 <div id="campaignCompany" hidden>
+<div class="campaignCompanyBar">
 <h3 id="campaignCompanyName" tabindex="-1"></h3>
 <p>Balance: <strong id="campaignBalance"></strong></p>
 <p>Strategic time: <strong id="campaignTime"></strong></p>
-<p id="campaignNextEvent"></p>
+</div>
+<div id="campaignPrimaryTabs" class="campaignTabs" role="tablist" aria-label="Command center">
+<button type="button" id="campaignMissionsTab" role="tab" aria-selected="true" aria-controls="campaignMissionsPanel" tabindex="0">Missions</button>
+<button type="button" id="campaignGarageTab" role="tab" aria-selected="false" aria-controls="campaignGaragePanel" tabindex="-1">Garage</button>
+<button type="button" id="campaignAdministrationTab" role="tab" aria-selected="false" aria-controls="campaignAdministrationPanel" tabindex="-1">Company</button>
+<button type="button" id="campaignReportsTab" role="tab" aria-selected="false" aria-controls="campaignReportsPanel" tabindex="-1">Debrief</button>
+<button type="button" id="campaignSettingsTab" role="tab" aria-selected="false" aria-controls="campaignSettingsPanel" tabindex="-1">Settings</button>
+</div>
+<div id="campaignPageViewport" role="region" aria-label="Selected command center page" tabindex="0">
+<div id="campaignMissionsPanel" role="tabpanel" aria-labelledby="campaignMissionsTab" class="campaignPage">
 <section id="campaignPending" hidden aria-labelledby="campaignPendingHeading">
 <h3 id="campaignPendingHeading">Accepted deployment</h3>
 <p id="campaignPendingText"></p>
 <button id="campaignResume" type="button">Resume accepted deployment from start</button>
 <button id="campaignAbandon" type="button">Abandon accepted contract</button>
 </section>
-<section id="campaignDebrief" hidden aria-labelledby="campaignDebriefHeading">
-<h3 id="campaignDebriefHeading" tabindex="-1">Latest mission debrief</h3>
-<p id="campaignDebriefSummary"></p>
-<ul id="campaignDebriefRows"></ul>
-<h4>Mech condition</h4><ul id="campaignDamage"></ul>
-</section>
 <div id="campaignOperations">
-<h3 id="campaignMissionsHeading">Missions</h3>
+<div id="campaignMissionTabs" class="campaignTabs" role="tablist" aria-label="Mission categories">
+<button type="button" id="missionTabMain" role="tab" aria-selected="false" aria-controls="missionPanelMain" tabindex="-1">Main missions</button>
+<button type="button" id="missionTabSpecial" role="tab" aria-selected="false" aria-controls="missionPanelSpecial" tabindex="-1">Special missions</button>
+<button type="button" id="missionTabJobs" role="tab" aria-selected="true" aria-controls="missionPanelJobs" tabindex="0">Mission / job board</button>
+</div>
 <fieldset><legend>Deployment squad</legend>
 <label><input type="checkbox" id="campaign-atlas" checked> <span id="campaign-atlas-label">Atlas</span></label>
 <label><input type="checkbox" id="campaign-viper" checked> <span id="campaign-viper-label">Viper</span></label>
 </fieldset>
 <p id="campaignSquadHint">Select one or more operational mechs before accepting a mission.</p>
-<div id="campaignMissionTabs" role="tablist" aria-labelledby="campaignMissionsHeading">
-<button type="button" id="missionTabMain" role="tab" aria-selected="false" aria-controls="missionPanelMain" tabindex="-1">Main missions</button>
-<button type="button" id="missionTabSpecial" role="tab" aria-selected="false" aria-controls="missionPanelSpecial" tabindex="-1">Special missions</button>
-<button type="button" id="missionTabJobs" role="tab" aria-selected="true" aria-controls="missionPanelJobs" tabindex="0">Mission / job board</button>
-</div>
 <div id="missionPanelMain" role="tabpanel" aria-labelledby="missionTabMain" hidden class="missionPanel">
 <div class="missionTableScroll" role="region" aria-label="Main missions table" tabindex="0">
 <table class="missionTable"><caption class="sr-only">Main missions</caption>
@@ -80,25 +83,72 @@
 <thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
 <tbody id="missionRowsJobs"><tr><td colspan="5">No jobs available.</td></tr></tbody>
 </table></div></div>
-<h3>Strategic time</h3>
-<p>Time stays paused between actions. Advancing time or completing an operation processes daily salary and upkeep charges. No offline progression. If every mech is disabled, one recovery repair may put the balance below zero to prevent a dead end.</p>
-<button id="campaignHour" type="button">Advance 1 hour</button>
-<button id="campaignDay" type="button">Advance 1 day</button>
-<button id="campaignEvent" type="button">Advance to next payroll</button>
-<h3>Mech maintenance and equipment shop</h3>
+</div>
+</div>
+<div id="campaignGaragePanel" role="tabpanel" aria-labelledby="campaignGarageTab" hidden class="campaignPage">
+<p id="campaignGarageLocked" hidden>Garage operations are unavailable while a deployment is accepted. Resume or abandon it from Missions.</p>
+<div id="campaignGarageContent" class="campaignGarageLayout">
+<div class="campaignMechCard"><h3>Selected mech</h3>
 <label for="campaignMech">Mech</label>
 <select id="campaignMech"><option value="atlas">Atlas</option><option value="viper">Viper</option></select>
 <p id="campaignMechSummary"></p>
+</div>
+<div class="campaignGarageWork">
+<div id="campaignGarageTabs" class="campaignTabs" role="tablist" aria-label="Garage sections">
+<button type="button" id="campaignMaintenanceTab" role="tab" aria-selected="true" aria-controls="campaignMaintenancePanel" tabindex="0">Maintenance</button>
+<button type="button" id="campaignShopTab" role="tab" aria-selected="false" aria-controls="campaignShopPanel" tabindex="-1">Equipment shop</button>
+<button type="button" id="campaignInventoryTab" role="tab" aria-selected="false" aria-controls="campaignInventoryPanel" tabindex="-1">Spare parts</button>
+</div>
+<div id="campaignMaintenancePanel" role="tabpanel" aria-labelledby="campaignMaintenanceTab" class="campaignPage">
+<h3>Maintenance</h3>
 <button id="campaignRepair" type="button">Repair mech</button>
-<details><summary>Installed equipment</summary><ul id="campaignEquipment"></ul></details>
+<h4>Installed equipment</h4><ul id="campaignEquipment" class="campaignEquipmentList"></ul>
+<p>If every mech is disabled, one recovery repair may put the balance below zero to prevent a dead end.</p>
+</div>
+<div id="campaignShopPanel" role="tabpanel" aria-labelledby="campaignShopTab" hidden class="campaignPage">
+<h3>Equipment shop</h3>
+<label for="campaignSlot">Equipment slot</label><select id="campaignSlot"></select>
 <label for="campaignPart">Compatible equipment and mount</label><select id="campaignPart"></select>
 <p id="campaignPartSummary"></p>
 <button id="campaignBuy" type="button">Purchase and install selected part</button>
 <button id="campaignFitSpare" type="button">Install owned spare instead</button>
-<details><summary>Spare parts inventory</summary><ul id="campaignSpares"></ul></details>
 </div>
-<details><summary>Recent transactions (latest 20)</summary><ul id="campaignLedger"></ul></details>
+<div id="campaignInventoryPanel" role="tabpanel" aria-labelledby="campaignInventoryTab" hidden class="campaignPage">
+<h3>Owned spare parts</h3><ul id="campaignSpares" class="campaignEquipmentList"></ul>
 </div>
+</div></div>
+</div>
+<div id="campaignAdministrationPanel" role="tabpanel" aria-labelledby="campaignAdministrationTab" hidden class="campaignPage">
+<div id="campaignCompanyTabs" class="campaignTabs" role="tablist" aria-label="Company sections">
+<button type="button" id="campaignClockTab" role="tab" aria-selected="true" aria-controls="campaignClockPanel" tabindex="0">Strategic time</button>
+<button type="button" id="campaignTransactionsTab" role="tab" aria-selected="false" aria-controls="campaignTransactionsPanel" tabindex="-1">Transactions</button>
+</div>
+<div id="campaignClockPanel" role="tabpanel" aria-labelledby="campaignClockTab" class="campaignPage">
+<p id="campaignNextEvent"></p><p id="campaignClockLocked" hidden>Strategic time cannot be advanced while a deployment is accepted.</p><div id="campaignClockControls">
+<h3>Strategic time</h3>
+<p>Time stays paused between actions. Advancing time or completing an operation processes daily salary and upkeep charges. No offline progression.</p>
+<button id="campaignHour" type="button">Advance 1 hour</button>
+<button id="campaignDay" type="button">Advance 1 day</button>
+<button id="campaignEvent" type="button">Advance to next payroll</button>
+</div>
+</div>
+<div id="campaignTransactionsPanel" role="tabpanel" aria-labelledby="campaignTransactionsTab" hidden class="campaignPage">
+<h3>Recent transactions (latest 20)</h3><ul id="campaignLedger"></ul>
+</div>
+</div>
+<div id="campaignReportsPanel" role="tabpanel" aria-labelledby="campaignReportsTab" hidden class="campaignPage">
+<p id="campaignNoReport">No completed missions yet.</p>
+<section id="campaignDebrief" hidden aria-labelledby="campaignDebriefHeading">
+<h3 id="campaignDebriefHeading" tabindex="-1">Latest mission debrief</h3>
+<p id="campaignDebriefSummary"></p>
+<ul id="campaignDebriefRows"></ul>
+<h4>Mech condition</h4><ul id="campaignDamage"></ul>
+</section>
+</div>
+<div id="campaignSettingsPanel" role="tabpanel" aria-labelledby="campaignSettingsTab" hidden class="campaignPage">
+<h3>Settings</h3><div id="campaignSettingsHost"></div>
+</div>
+</div></div>
 </section>
 <section id="garage" hidden aria-labelledby="garageHeading">
 <h2 id="garageHeading" tabindex="-1">Mech garage</h2>
@@ -199,7 +249,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=376"></script></body></html>
+<script type="module" src="main.js?v=377"></script></body></html>
 
 
 
