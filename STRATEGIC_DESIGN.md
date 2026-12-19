@@ -1,6 +1,6 @@
 # Strategic layer — campaign design and development plan
 
-Recorded December 18, 2026 from Anthony's design discussion. This document captures intended feature direction, not implemented mechanics. Numerical costs, time progression, content, personnel formulas, faction relationships and integration schema remain undecided. Tactical prototype 0.37.0 remains independently playable. Narrative canon belongs in the separate private franchise documentation.
+Recorded December 18–19, 2026 from Anthony's design discussions. This document captures intended feature direction, not implemented mechanics. Section 10 records the latest confirmed decisions and supersedes earlier conflicting proposals. Numerical balance, content, personnel formulas, faction relationships and integration schema remain undecided. The tactical prototype remains independently playable. Narrative canon belongs in the separate private franchise documentation.
 
 ## 1. Vision and development boundaries
 
@@ -68,7 +68,7 @@ Release-first override: see the [ROADMAP.md release gates and ranked backlog](RO
 
 1. S0: Agree on the smallest campaign loop, stable identifiers, data contract and isolated strategic prototype. Build a straightforward accessible menu/text UI with a mock mission result; no tactical refactor.
 2. S1: Contracts, one credit balance, inventory, shops and repeatable rewards. Add a few data-defined placeholder factions and use configurable standing changes/access/discounts.
-3. S2: Personnel roster, R&D/engineering assignment, a small technology tree and manufacturing. Test project progression and resource expenditure with explicit fixtures. Decide time model before implementation.
+3. S2: Personnel roster, R&D/engineering assignment, a small technology tree and manufacturing. Test project progression and resource expenditure with explicit fixtures. Use the confirmed time model in section 10.
 4. S3: Connect one accepted contract to the existing elimination sandbox and return one validated result. Preserve separate playtest mode and verify idempotent settlement.
 5. S4: Expand objective rules and deterministic map generation one mission type at a time; authored story maps, voiced briefings and post-mission reports.
 6. S5: Special rival pilot encounters and additional campaign content. Expand economic and research balance, faction-specific mission chains and accessibility/device playtesting.
@@ -78,3 +78,56 @@ Steps can overlap where the interface is stable; the release-first override abov
 ## 9. Accessibility and verification
 
 Use keyboard-first native controls, logical headings, focus management and labeled tables/lists for personnel, projects, shops, factions and contracts. Offer text tree/list navigation for prerequisites and tech paths rather than relying on a visual graph. Explicitly identify affordability, blocked prerequisites, consequences, selected personnel, project progress and outcomes; avoid color-only status. Preserve OS dictation/voice control and explore native voice shortcuts for strategic actions only after the core management UX is established. Keep strategy and combat tests focused; use seeded reproducibility, state validation, save/load checks, and manual AT tests before accessibility claims.
+
+
+## 10. December 19 decisions and implementation guardrails
+
+### Confirmed vision and identity
+
+- Tactical combat is the primary source of fun. Strategic management enhances it, supplies worldbuilding and offers independent goals for interested players. Skilled tactical players must succeed without deep strategic optimization. No mandatory strategic grind or waiting.
+- The player is the company owner in strategy and commander in tactical mode, not a salaried executive. Executives are appointable personnel; the owner retains authority.
+- Inspirations: modern XCOM for controlled strategic time, Armored Core for contracts and mission profitability, MGSV for rated personnel and departmental development. Do not copy their content or reproduce scientists/engineers as XCOM-style collectible resources.
+- Independent strategic goals may include intelligence networks, commercial activity, infrastructure, geographic base placement and regional influence. Defer extensive base building, geographic logistics and multiplayer until justified by playtesting.
+
+### Time
+
+Confirmed: start with XCOM-style player-controlled simulated time; eventual goal is a persistent real-time world without mandatory waiting or login obligations. Proposed implementation: separate clock, event scheduler and campaign state; inject a manual/test clock, simulated clock and eventually authoritative server clock. Store timestamps and resolve due events in deterministic order; elapsed-time processing can avoid constant server ticking. Local persistence is suitable for prototyping, not authoritative competitive play. Proposed controls: pause, resume, acceleration, advance to next event, auto-pause for important events. Initially no offline progression; pause during tactical combat and garage by default, with a configurable operational duration charged for missions rather than mapping combat turns directly to strategic minutes. Exact rates, durations and event policies remain open. Persistent mode must address offline costs, missed opportunities, concurrency and server authority before release.
+
+### Mission categories and progression
+
+- Job board: always replenished, randomly generated contracts of varying difficulties. Players can repeatedly undertake routine work independently of story progression. Begin with supported elimination objectives and curated maps/seeded encounter variation as an incremental step toward procedural maps.
+- Story: authored narrative missions, generally available when unlocked; conditional availability, occasional appearances and time windows where appropriate. Completion can unlock multiple competing faction branches, regions, employers, technology and new contract types.
+- Special: occasional unusually lucrative opportunities with special circumstances, potentially time-sensitive, offering credits, rare equipment, personnel or intelligence. May be authored or generated.
+- Example loop: routine contracts → special opportunity → upgrade squad → story mission → competing faction missions unlock → more routine work and intelligence investment → informed faction choice. Intelligence can reveal narrative facts as well as enemy composition and terrain; it should not prescribe a morally correct choice. Routine work remains available throughout.
+- Proposed fixed threat tiers rather than automatic scaling to player power; exact scale and rewards open. Use one mission data model and engine handoff for all categories. Preserve existing fog and accessible briefing rules.
+- Save policy remains open: user favors consequences for routine/special missions and story retries, or a campaign-start choice. Candidate modes: Standard (reload any), Mercenary (story retries only), Ironman (no rewind). Suspend/resume is distinct from rewinding and should be available in all modes. Design recovery from losses without making every failure terminal; exact salvage, reserve equipment, loans and emergency contracts are proposals.
+
+### Economics
+
+Confirmed: Armored Core-style itemized after-action income and expenses, including ammunition consumption, with careful balance so costs are meaningful but not excessively punitive. Reward tactical efficiency, not just victory. Balance energy weapons against ammunition weapons using existing tactical performance, energy/heat requirements and acquisition costs; do not impose arbitrary equivalent fees. Exact energy costs, repairs, deployment charges, salvage and bonuses need balancing. Avoid detailed wear simulation initially.
+- Recurring expenses include base upkeep and salaries, especially individual pilots and specialists; specialists should be the highest-paid personnel. General staff also cost money. Capital expenses include equipment, facilities and R&D; passive commercial income is a future opportunity.
+- Proposed ledger records itemized credits/debits and unique settlement IDs. Track actual consumption and damage in tactical results where supported, calculate financial consequences in strategy, apply once. Do not double-charge repair costs if repairs are purchased separately.
+- Keep small companies sustainable; avoid mandatory grinding or a bankruptcy spiral. Proposed safeguards: outsourcing, downsizing, reliable routine work, recovery options, optional executives and later automation. Exact starting assets, salaries, expense cadence, debt and recovery rules are open.
+
+### Personnel, roles and departments
+
+Confirmed: named individually rated specialists and pilots; ordinary departmental staff represented by headcounts rather than individually simulated characters. Specialists are expensive, assignable leaders whose competencies multiply workforce effectiveness. Departments should support scientific research, engineering/manufacturing and eventually other strategic capabilities. A strong specialist with fewer staff can match a weaker specialist with more staff (e.g. A-grade with 24 versus S-grade with 16). Workforce, specialist and facility investments should provide alternative paths to output.
+
+Candidate roles (not all required): CEO (overall management), CFO (finance/procurement), COO (operations/logistics), CTO (technology integration), Chief Science Officer (research), Chief Engineer (manufacturing/repairs), CHRO/CHO (personnel), Chief Intelligence Officer, Chief Security Officer, Chief Commercial Officer and Chief Medical Officer. Use unambiguous role IDs; avoid acronym collisions. Proposed: one active assignment per specialist; CEO may later automate routine management within owner policies/budgets. Start with few or no executives; ordinary services remain accessible without them. Exact role weights, eligibility, salary and staffing rules are open.
+
+Confirmed direction: universal 1–100 numerical competencies across disciplines, displayed as report-card letter grades. Avoid overly broad science as a single competency. Candidate grade bands: F 1–19, E 20–34, D 35–49, C 50–64, B 65–79, A 80–94, S 95–100. S should be rare. Numerical scores, not rounded grades, drive effectiveness. Candidate discipline catalog (26; not final):
+- Science: Physics, Chemistry, Materials Science, Biology, Medicine.
+- Engineering/technology: Mechanical Engineering, Electrical Engineering, Computer Science, Robotics, Systems Engineering, Industrial Engineering.
+- Business: Finance, Commerce, Logistics, Management, Leadership, Human Resources.
+- Intelligence/security: Intelligence Analysis, Espionage, Counterintelligence, Security, Diplomacy.
+- Military: Tactics, Strategy, Weapons Systems, Reconnaissance.
+
+Proposed: use stable data-driven competency IDs, generate coherent professional backgrounds rather than independent random scores, and derive role/project effectiveness from weighted relevant disciplines. Generic Technology may be replaced by more specific disciplines; final catalog open. Examples: reactor research uses Physics/Electrical Engineering; composite armor uses Materials Science/Chemistry; targeting AI uses Computer Science/Robotics; neural interfaces use Medicine/Electrical Engineering. Executive suitability can differ from project expertise (e.g. a brilliant physicist versus a stronger research administrator).
+
+Proposed output = workforce × specialist effectiveness × facility efficiency. Illustrative multipliers A 1.5 and S 2.25 yield 36 units for either 24 or 16 employees respectively; this is not a locked formula. Candidate continuous interpolation anchors: score 1=0.5, 25=0.75, 50=1, 75=1.5, 90=1.8, 100=2.25. These anchors do not guarantee the illustrative grade equivalence for every individual; tune later. Avoid morale, aging, retention, poaching, detailed management tiers and individual general staff simulation initially.
+
+### Release-first implementation sequence and acceptance
+
+The closed tactical beta remains independent. First strategic vertical slice: accessible isolated command center, campaign save/resume, simulated clock/event queue, credits/ledger, replenishing routine contracts, briefing, deployment to existing combat, validated debrief/settlement, equipment purchase and repeat. Use existing catalog and scenario capabilities; preserve sandbox. Include a mock-result path for isolated strategic tests. Add recurring costs and simple repairs with balance fixtures; do not require a complete personnel system for this slice. Next add simple conditional story and scheduled special contracts, then rated specialists, staffing, research/manufacturing and intelligence as justified. Later expand factions/world events, facilities/geography and persistent multiplayer.
+
+Proposed engineering acceptance: deterministic seeded contracts and clock tests, no duplicate settlement or expenses after reload, validated versioned mission handoff, accessible keyboard/screen-reader navigation and text-equivalent reports, no hidden-intel leakage, existing tactical regression suite intact. Keep campaign saves separate from device preferences and sandbox data. Do not change combat rules merely to enable strategic UI. No implementation or numerical balance is approved by this documentation update alone.
