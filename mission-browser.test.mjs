@@ -465,6 +465,21 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#campaignShopPanel').isVisible(),true);
    await page.locator('#campaignSlot').selectOption('head');
    assert.ok((await page.locator('#campaignPart option').allTextContents()).every(text=>text.includes('Head')));
+   const currentWeight=page.locator('#campaignMechStats div').filter({has:page.locator('dt').getByText('Loaded weight',{exact:true})});
+   assert.match(await currentWeight.locator('dd').textContent(),/^[\d.]+ of \d+$/);
+   assert.equal(await page.locator('#campaignMechStats dt').count()>=20,true,'full statistics are separate labelled lines');
+   assert.match(await page.locator('#campaignMechStats').textContent(),/Reserve storage/);
+   const compareWeight=page.locator('#campaignPartComparisonRows tr').filter({has:page.getByRole('rowheader',{name:'Loaded weight',exact:true})});
+   assert.equal(await compareWeight.locator('td').first().textContent(),await currentWeight.locator('dd').textContent());
+   assert.match(await compareWeight.locator('td').last().textContent(),/^[\d.]+ of \d+$/);
+   const beforePreview=await page.evaluate(()=>localStorage.getItem('tactical-mech.campaign.v1'));
+   await page.locator('#campaignPart').selectOption('head-tactical:0');
+   assert.match(await page.locator('#campaignPartReplaces').textContent(),/Standard head/i);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('tactical-mech.campaign.v1')),beforePreview,'part preview does not modify the company save');
+   await page.locator('#campaignPartPreview summary').click();
+   assert.match(await page.locator('#campaignPartSpecs').textContent(),/weight/i);
+   await page.locator('#campaignPartPreview summary').click();
+
    await page.locator('#campaignSlot').selectOption('all');
    await page.keyboard.press('Escape'); // native select dismissal if needed
    await page.locator('#campaignInventoryTab').click();
@@ -564,7 +579,9 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#campaignShopTab').click();
    await page.locator('#campaignSlot').selectOption('head');
    await page.locator('#campaignPart').selectOption('head-tactical:0');
+   const projectedWeight=await compareWeight.locator('td').last().textContent();
    await page.locator('#campaignBuy').click();
+   assert.equal(await currentWeight.locator('dd').textContent(),projectedWeight,'purchased loaded weight matches preview');
    const purchased=await saved();
    assert.ok(purchased.credits<13860&&purchased.spares.includes('head-standard'));
    await page.locator('#campaignInventoryTab').click();

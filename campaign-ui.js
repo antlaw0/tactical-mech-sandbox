@@ -1,7 +1,8 @@
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=375';
-import {deriveBuild,partById,slotNames} from './equipment.js?v=330';
+import * as C from './campaign.js?v=378';
+import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=330';
+import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=378';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
@@ -152,10 +153,37 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   } // preserve controls and focus across unrelated campaign updates
   updateMissionActions();
  } // renderMissions
+ function mechRows(id,mech){
+  const stats=inspectLoadout(id,mech.loadout);
+  return loadoutStatRows(stats,mech.hp+' of '+stats.armor);
+ } // shared full statistics, including persistent armor and loaded ammo
+ function renderMechStats(rows){
+  const holder=$('campaignMechStats');holder.replaceChildren();
+  for(const [label,value] of rows){
+   const row=document.createElement('div'),term=document.createElement('dt'),detail=document.createElement('dd');
+   term.textContent=label;detail.textContent=value;row.append(term,detail);holder.append(row);
+  } // one labelled statistic per line
+ } // renderMechStats
+ function renderComparison(before,after){
+  const table=$('campaignPartComparisonRows');table.replaceChildren();
+  const current=new Map(before),projected=new Map(after);
+  const always=new Set(['Armor','Loaded weight','Weight capacity','Capacity used','MP','Movement penalty','Reserve storage']);
+  for(const label of new Set([...current.keys(),...projected.keys()])){
+   const a=current.get(label)??'Not equipped',b=projected.get(label)??'Not equipped';
+   if(a===b&&!always.has(label))continue;
+   const row=document.createElement('tr'),header=document.createElement('th');
+   header.scope='row';header.textContent=label;row.append(header);
+   for(const value of [a,b]){
+    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+   } // current and post-installation values
+   table.append(row);
+  } // essential build limits and all affected statistics
+ } // renderComparison
  function renderShop(){
   if(!state)return;
-  const id=$('campaignMech').value,mech=state.mechs[id],stats=deriveBuild(mech.loadout.items),cost=C.repairQuote(mech);
-  $('campaignMechSummary').textContent=pilotName(id)+': '+mech.hp+' of '+stats.armor+' armor, '+stats.maxAP+' action points, '+stats.capacity+' capacity. '+(cost?'Repair before changing equipment.':'Operational.');
+  const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech);
+  $('campaignMechSummary').textContent=pilotName(id)+': '+(mech.hp===0?'Recovery required.':cost?'Repair before changing equipment.':'Operational.');
+  renderMechStats(mechRows(id,mech));
   lines($('campaignEquipment'),mech.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
   $('campaignRepair').textContent='Repair / recover '+pilotName(id)+' — '+number(cost);
   $('campaignRepair').disabled=!cost||(state.credits<cost&&!C.pilotIds.every(p=>state.mechs[p].hp===0));
@@ -178,8 +206,15 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
  } // garage-style slot filter only; the model still validates all equipment changes
  function selectedPart(){return choices.find(p=>p.id+':'+p.mount===$('campaignPart').value);} // selection by durable ID
  function renderPart(){
-  const part=selectedPart();
-  $('campaignPartSummary').textContent=part?(partById(part.id).description??part.name)+' Resulting maximum armor: '+part.armor+'. Replaced parts go to spare inventory.':'No compatible changes available.';
+  const part=selectedPart(),id=$('campaignMech').value;
+  $('campaignPartSummary').textContent=part?(partById(part.id).description??part.name):'No compatible changes available.';
+  $('campaignPartPreview').hidden=!part;
+  if(part){
+   const preview=C.previewPart(state,id,part.id,part.mount);
+   $('campaignPartReplaces').textContent=preview.removed.length?'Replaces '+preview.removed.map(key=>partById(key).name).join(', ')+'. Replaced parts go to spare inventory.':'Fills an empty mount; no equipment removed.';
+   renderComparison(mechRows(id,state.mechs[id]),mechRows(id,preview));
+   lines($('campaignPartSpecs'),partText(partById(part.id)));
+  } // exact engine-validated draft, never deduct credits or modify the saved mech during preview
   $('campaignBuy').disabled=!part||state.credits<part.price;
   $('campaignFitSpare').disabled=!part?.spare;
  } // renderPart

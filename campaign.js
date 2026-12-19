@@ -193,6 +193,11 @@ function replacement(s,id,definitionId,mountIndex){
  const unit=E.buildUnit({id,team:'friendly'},items,loadout);
  return {loadout,hp:unit.max,removed,part}; // existing engine validates capacity, mandatory slots, and ammo weight
 } // replacement
+export function previewPart(state,id,definitionId,mountIndex){
+ idle(state);
+ const next=replacement(state,id,definitionId,mountIndex);
+ return {loadout:copy(next.loadout),hp:next.hp,removed:next.removed.map(item=>item.definitionId)}; // pure snapshot of the actual installation result
+} // previewPart
 export function shopChoices(state,id){
  if(!pilotIds.includes(id)||repairQuote(state.mechs[id]))return [];
  const choices=[];

@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=377"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.7 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=378"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.8 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -92,6 +92,7 @@
 <label for="campaignMech">Mech</label>
 <select id="campaignMech"><option value="atlas">Atlas</option><option value="viper">Viper</option></select>
 <p id="campaignMechSummary"></p>
+<h4>Current mech statistics</h4><dl id="campaignMechStats" class="mechStatList"></dl>
 </div>
 <div class="campaignGarageWork">
 <div id="campaignGarageTabs" class="campaignTabs" role="tablist" aria-label="Garage sections">
@@ -107,9 +108,18 @@
 </div>
 <div id="campaignShopPanel" role="tabpanel" aria-labelledby="campaignShopTab" hidden class="campaignPage">
 <h3>Equipment shop</h3>
-<label for="campaignSlot">Equipment slot</label><select id="campaignSlot"></select>
-<label for="campaignPart">Compatible equipment and mount</label><select id="campaignPart"></select>
+<div class="campaignShopFields"><div><label for="campaignSlot">Equipment slot</label><select id="campaignSlot"></select></div>
+<div><label for="campaignPart">Compatible equipment and mount</label><select id="campaignPart"></select></div></div>
 <p id="campaignPartSummary"></p>
+<div id="campaignPartPreview" hidden>
+<p id="campaignPartReplaces"></p>
+<h4>Installation comparison</h4>
+<div class="partComparisonScroll" role="region" aria-label="Installation comparison" tabindex="0">
+<table class="partComparison"><caption class="sr-only">Current and projected statistics after installation</caption>
+<thead><tr><th scope="col">Statistic</th><th scope="col">Current</th><th scope="col">After installation</th></tr></thead>
+<tbody id="campaignPartComparisonRows"></tbody></table></div>
+<details><summary>Selected part specifications</summary><ul id="campaignPartSpecs"></ul></details>
+</div>
 <button id="campaignBuy" type="button">Purchase and install selected part</button>
 <button id="campaignFitSpare" type="button">Install owned spare instead</button>
 </div>
@@ -249,7 +259,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=377"></script></body></html>
+<script type="module" src="main.js?v=378"></script></body></html>
 
 
 

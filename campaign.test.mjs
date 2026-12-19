@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as C from './campaign.js';
 import * as E from './engine.js';
 import {deriveBuild} from './equipment.js';
+import {inspectLoadout,loadoutStatRows} from './loadout-stats.js';
 
 const fresh=()=>C.newCampaign('Test Company',2);
 const accept=(s=fresh(),ids=['atlas','viper'])=>C.acceptContract(s,s.board[0].id,ids);
@@ -118,6 +119,33 @@ test('shop purchases and spare fitting use existing build rules and do not mutat
  assert.deepEqual(s.mechs.atlas.loadout,E.defaultLoadout('atlas'));
  assert.throws(()=>C.equipPart(s,'atlas','invalid',0),/Invalid equipment/);
 }); // inventory
+test('loaded garage readout and installation preview match authoritative campaign builds',()=>{
+ const s=fresh(),original=JSON.stringify(s);
+ for(const id of C.pilotIds){
+  const mech=s.mechs[id],unit=E.buildUnit({id,team:'friendly'},mech.loadout.items,mech.loadout),stats=inspectLoadout(id,mech.loadout);
+  assert.equal(stats.weight,unit.build.weight);
+  assert.equal(stats.maxMP,unit.maxMP);
+  assert.equal(stats.ammoWeight,E.ammoWeight(unit));
+  assert.equal(stats.usedStorage,E.reserveStorage(unit));
+  assert.ok(stats.weight>deriveBuild(mech.loadout.items).weight,'loaded weight includes ammunition');
+  const rows=new Map(loadoutStatRows(stats,mech.hp+' of '+stats.armor));
+  assert.equal(rows.get('Loaded weight'),unit.build.weight+' of '+unit.build.capacity);
+  assert.equal(rows.get('Armor'),mech.hp+' of '+unit.max);
+ } // both current mechs use real engine values
+ const choices=C.shopChoices(s,'atlas');
+ for(const choice of choices){
+  const preview=C.previewPart(s,'atlas',choice.id,choice.mount);
+  const installed=C.equipPart(s,'atlas',choice.id,choice.mount);
+  assert.deepEqual(preview.loadout,installed.mechs.atlas.loadout);
+  assert.equal(preview.hp,installed.mechs.atlas.hp);
+  assert.deepEqual(preview.removed,installed.spares);
+  const projected=inspectLoadout('atlas',preview.loadout),actual=E.buildUnit({id:'atlas',team:'friendly'},installed.mechs.atlas.loadout.items,installed.mechs.atlas.loadout);
+  assert.equal(projected.weight,actual.build.weight);
+  assert.equal(projected.maxMP,actual.maxMP);
+ } // every legal Atlas catalog choice, including multi-slot replacements
+ assert.equal(JSON.stringify(s),original,'preview does not mutate saved state or credits');
+ assert.throws(()=>C.previewPart(accept(s),'atlas','head-tactical',0),/Complete or abandon/);
+}); // exact installation previews
 test('mission injuries persist on launch and cannot be bypassed with free equipment swaps',()=>{
  const s=accept(),g=C.createBattle(s);
  g.units[0].hp-=5;

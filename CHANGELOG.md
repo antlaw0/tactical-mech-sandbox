@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.8 — December 19, 2026
+
+Restore full line-by-line current mech statistics in the strategic garage, share loaded-weight inspection with the sandbox, and show exact current/projected installation values plus replaced parts and detailed specifications without mutating the campaign.
+
 ## 0.37.7 — December 19, 2026
 
 Replace the long strategic page with a fixed-viewport command center and independent primary/sub-tabs for missions, garage, company, debrief and settings. Garage adds a presentation-only equipment slot filter. Preserve existing campaign model, battle handoff and save format.
