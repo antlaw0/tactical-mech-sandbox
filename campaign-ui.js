@@ -1,19 +1,26 @@
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=374';
+import * as C from './campaign.js?v=375';
 import {deriveBuild,partById} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=330';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 const pilotName=id=>id==='atlas'?'Atlas':'Viper';
-export function initCampaign($,{storage,launch,returnToSetup}){
+export function campaignCues(previous,next,extra=[]){
+ const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
+ return [...(exchanged?['cash-register']:[]),...extra];
+} // one cash cue per committed transaction batch, even if its net is zero
+export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /* injected effects adapter */){
  let state=null,raw=null,usable=false,choices=[];
  const section=$('campaign');
  const status=message=>{$('campaignStatus').textContent=message;}; // one live status for strategic actions
- function save(next){
+ function save(next,extra=[]){
+  const cues=campaignCues(state,next,extra);
   const saved=C.writeCampaign(storage,next,raw);
   state=next;raw=saved;
- } // save
+  if(cues.length)playCues(cues);
+ } // save: one cash cue per successful transaction batch, including upkeep and settlement
+
  function selectOptions(select,items,selected=select.value){
   select.replaceChildren();
   for(const [value,label] of items){
@@ -93,9 +100,9 @@ export function initCampaign($,{storage,launch,returnToSetup}){
   renderReport();
   lines($('campaignLedger'),state.ledger.slice(-20).reverse().map(r=>C.clockText(r.hour)+': '+r.label+' '+signed(r.amount)));
  } // render
- function act(operation,message){
+ function act(operation,message,cues=[]){
   try{
-   const focus=document.activeElement;save(operation(state));render();
+   const focus=document.activeElement;save(operation(state),cues);render();
    status(message+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
    if(focus?.disabled&&!section.hidden)$('campaignStatus').focus();
    return true;
@@ -125,9 +132,9 @@ export function initCampaign($,{storage,launch,returnToSetup}){
  $('campaignEvent').onclick=()=>act(s=>C.advanceClock(s,C.nextPayroll(s)),'Advanced to payroll; daily expenses recorded. Campaign saved.');
  $('campaignMech').onchange=renderShop;
  $('campaignPart').onchange=renderPart;
- $('campaignRepair').onclick=()=>act(s=>C.repairMech(s,$('campaignMech').value),'Mech repaired. Campaign saved.');
- $('campaignBuy').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount),'Purchased and installed. Campaign saved.');}; // purchase
- $('campaignFitSpare').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount,true),'Owned part installed. Campaign saved.');}; // use stock
+ $('campaignRepair').onclick=()=>act(s=>C.repairMech(s,$('campaignMech').value),'Mech repaired. Campaign saved.',['repair']);
+ $('campaignBuy').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount),'Purchased and installed. Campaign saved.',['install']);}; // purchase
+ $('campaignFitSpare').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount,true),'Owned part installed. Campaign saved.',['install']);}; // use stock
  function deploy(){
   try{
    const game=C.createBattle(state);

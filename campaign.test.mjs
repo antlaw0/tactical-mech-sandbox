@@ -127,3 +127,55 @@ test('mission injuries persist on launch and cannot be bypassed with free equipm
  const again=C.createBattle(C.acceptContract(next,next.board[0].id,['atlas']));
  assert.equal(again.units[0].hp,g.units[0].hp);
 }); // persistent damage
+
+import {campaignCues} from './campaign-ui.js';
+test('strategic effects distinguish committed charges, payment, repair and installation',()=>{
+ const s=fresh();
+ assert.deepEqual(campaignCues(null,s),['cash-register']);
+ const hour=C.advanceClock(s,1),day=C.advanceClock(hour,24);
+ assert.deepEqual(campaignCues(s,hour),[]);
+ assert.deepEqual(campaignCues(hour,day),['cash-register']);
+ const bought=C.equipPart(s,'atlas','head-tactical',0);
+ assert.deepEqual(campaignCues(s,bought,['install']),['cash-register','install']);
+ const fitted=C.equipPart(bought,'atlas','head-standard',0,true);
+ assert.deepEqual(campaignCues(bought,fitted,['install']),['install']);
+ const active=accept(s),g=C.createBattle(active);
+ g.units[0].hp-=10;
+ E.forceBattleOutcome(g,'win');
+ const settled=C.settleContract(active,C.battleResult(active,g));
+ assert.deepEqual(campaignCues(active,settled),['cash-register']);
+ const repaired=C.repairMech(settled,'atlas');
+ assert.deepEqual(campaignCues(settled,repaired,['repair']),['cash-register','repair']);
+ assert.equal(repaired.mechs.atlas.hp,deriveBuild(repaired.mechs.atlas.loadout.items).armor);
+}); // credit ledger effects
+
+test('developer simulation continues live battle state, deterministically settles campaign and respects forced outcomes',()=>{
+ const s=accept(),simulate=()=>{
+  const game=C.createBattle(s);
+  const u=game.units[0];
+  u.hp-=10;u.ap=0;u.mp=0; // do not reset the partially used current friendly turn
+  const actions=[];
+  game.onAction=event=>actions.push(event);
+  const outcome=E.resolveRemainingBattle(game);
+  assert.match(outcome,/^(Victory|Defeat|Draw)/);
+  assert.ok(actions.length>0);
+  assert.ok(game.round<=31);
+  assert.ok(actions.every(e=>e.result.ok),'AI actions remain legal');
+  assert.ok(!actions.some(e=>e.actor===u.id&&e.round===1&&e.type==='attack'),'spent AP is not reset in current turn');
+  const result=C.battleResult(s,game);
+  const next=C.settleContract(s,result);
+  assert.equal(next.active,null);
+  assert.throws(()=>C.settleContract(next,result),/No matching/);
+  return {outcome,result,next} /* deterministic terminal state */;
+ }; // simulation run
+ assert.deepEqual(simulate(),simulate());
+ for(const [mode,outcome] of [['win','victory'],['lose','defeat']]){
+  const g=C.createBattle(s);
+  assert.equal(E.forceBattleOutcome(g,mode),true);
+  const result=C.battleResult(s,g);
+  assert.equal(result.outcome,outcome);
+  assert.equal(E.forceBattleOutcome(g,mode),false);
+  assert.ok(result.units.every(u=>Object.values(u.ammo).every(n=>n===0)));
+  assert.equal(C.settleContract(s,result).active,null);
+ } // forced outcomes use ordinary campaign settlement
+}); // in-place engine resolution

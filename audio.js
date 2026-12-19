@@ -1,21 +1,24 @@
-import {soundSamples} from './sound-samples.js?v=335';
+import {soundSamples} from './sound-samples.js?v=375';
 
 // Prerecorded cues share the same volume control as synthesized effects.
-const decodedSamples=new Map();
+const decodedSamples=new Map(),sampleLoads=new Map();
+const serviceCues=new Map([['cash-register',3],['repair',1.48],['install',2]]); // full supplied effects
 function preloadSamples(){
  for(const name of new Set(Object.values(soundSamples).flat())){
   const url=new URL('sounds/'+name+'.mp3',import.meta.url);
-  fetch(url).then(response=>{
+  const load=fetch(url).then(response=>{
    if(!response.ok)throw new Error('Sound sample unavailable');
    return response.arrayBuffer();
   }).then(bytes=>ctx.decodeAudioData(bytes))
    .then(buffer=>decodedSamples.set(name,buffer))
    .catch(()=>{}); // Each missing or unsupported clip retains its synthesized cue.
- }
-}
+  sampleLoads.set(name,load);
+ } // samples
+} // preloadSamples
 // The full whistle and the two-second impact excerpt must finish even at accelerated phase speeds.
 const protectedCues=new Map([['artillery-incoming',.85],['artillery-impact',.48],['blast-impact',.48]]);
 export function cueSeconds(kind){
+ if(serviceCues.has(kind))return decodedSamples.get(soundSamples[kind][0])?.duration??serviceCues.get(kind);
  if(kind==='explosion')return 1.15; // allow the wreck sound to finish before radio
  const fallback=protectedCues.get(kind);
  if(!fallback)return 0;
@@ -81,9 +84,24 @@ function noise(duration,vol,freq,delay=0){
 } // noise
 export function play(kind,delay=0,scale=1){
  if(!enabled)return;
- if(!ctx||ctx.state!=='running'){init().then(ok=>{if(ok&&enabled)playNow(kind,delay,scale);});return;} // queue until audio resumes
+ if(!ctx||ctx.state!=='running'){init().then(ok=>{if(ok&&enabled)play(kind,delay,scale);});return;} // queue until audio resumes
+ if(serviceCues.has(kind)&&!decodedSamples.has(soundSamples[kind][0])){
+  Promise.resolve(sampleLoads.get(soundSamples[kind][0])).then(()=>playNow(kind,delay,scale));
+  return;
+ } // wait for the requested clip on the first transaction/repair, rather than truncate it
  playNow(kind,delay,scale);
 } // play
+let serviceNextTime=0;
+export async function playSequence(cues){
+ if(!enabled||!cues.length||!await init())return;
+ await Promise.all(cues.map(cue=>sampleLoads.get(soundSamples[cue]?.[0])));
+ if(!enabled||ctx.state!=='running')return;
+ let offset=Math.max(0,serviceNextTime-ctx.currentTime);
+ for(const cue of cues){
+  playNow(cue,offset);offset+=cueSeconds(cue)||.35;
+ } // sequence cash, then repair/install without overlapping the same transaction
+ serviceNextTime=ctx.currentTime+offset;
+} // playSequence
 function playNow(kind,delay=0,scale=1){
  if(!enabled||!ctx||ctx.state!=='running')return;
  if(kind==='explosion'){
@@ -145,6 +163,9 @@ function playNow(kind,delay=0,scale=1){
  case 'empty-magazine':noise(.06,.20,2400,delay);break;
  case 'reload':noise(.075,.24,2100,delay);noise(.10,.24,1100,delay+.20);break;
  case 'overwatch':tone(650,900,.12,.16,'triangle',delay);tone(900,900,.16,.15,'triangle',delay+.15);break;
+ case 'cash-register':tone(900,1200,.18,.15,'triangle',delay);tone(1500,1500,.25,.15,'sine',delay+.2);break;
+ case 'repair':noise(.45,.18,2500,delay);tone(500,900,.35,.15,'triangle',delay+.2);break;
+ case 'install':noise(.24,.24,800,delay);tone(200,85,.3,.19,'triangle',delay+.2);break;
  case 'utility':tone(360,720,.30,.19,'sine',delay);break;
  case 'hit':noise(.25,.5,2800,delay);tone(170,55,.28,.4,'triangle',delay);tone(850,330,.13,.16,'triangle',delay+.025);break;
  case 'critical':tone(340,920,.18,.22,'triangle',delay);tone(920,620,.21,.2,'sine',delay+.17);break;

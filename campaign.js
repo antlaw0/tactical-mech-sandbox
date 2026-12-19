@@ -1,5 +1,5 @@
 // First campaign slice. Balance values are provisional and separate from combat rules.
-import * as E from './engine.js?v=361';
+import * as E from './engine.js?v=375';
 import {catalog,deriveBuild,makeInstance,slotNames} from './equipment.js?v=330';
 import {composeEncounter,scenarioById} from './scenarios.js?v=330';
 

@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.5 — December 19, 2026
+
+Add supplied cash-register, repair and installation sounds to successful strategic operations, garage installations and tactical repairs; position telemetry and native voice end-turn coverage. Hidden typed-only developer battle simulation and forced test outcomes gated by the release switch.
+
 ## 0.37.4 — December 19, 2026
 
 First strategic vertical slice: create and save a company, seeded job board, simulated time and daily expenses, tactical deployment, itemized credit settlement, persistent condition, repairs and equipment purchase/spares. No combat rules changed. Browser mid-mission reload restarts deployment from saved start; no final Ironman policy. Added model tests and desktop/mobile end-to-end CI coverage; all balance values provisional.

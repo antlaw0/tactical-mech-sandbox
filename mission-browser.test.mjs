@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
-import {existsSync,statSync} from 'node:fs';
+import {existsSync,statSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep} from 'node:path';
 
@@ -498,3 +498,78 @@ for(const [label,browserType,viewport,mobile] of [
   }finally{await browser.close();} // always release browser
  }); // actual campaign round trip
 } // desktop and mobile
+
+test('position and end-turn voice orders, typed developer outcomes, and disabled release gate',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const enabled of [true,false]){
+   const page=await browser.newPage({viewport:{width:1280,height:800}});
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   await page.addInitScript(()=>{
+    window.voiceTestSessions=[];
+    window.spokenTest=[];
+    if(window.speechSynthesis)window.speechSynthesis.speak=utterance=>window.spokenTest.push(utterance.text);
+    Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
+     constructor(){window.voiceTestSessions.push(this);} // mock recognition
+     start(){this.onstart?.();}
+     abort(){}
+     stop(){}
+     emit(text){const result=[{transcript:text} /* speech */];result.isFinal=true;this.onresult?.({resultIndex:0,results:[result]} /* confirmed speech */);}
+    } /* browser double */});
+   }); // no microphone or actual TTS
+   await page.route('https://tactical.test/**',async route=>{
+    const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+    if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+    if(!enabled&&path===resolve(root,'main.js'))return route.fulfill({contentType:'application/javascript',body:readFileSync(path,'utf8').replace('const developerMode=true;','const developerMode=false;')});
+    return route.fulfill({path});
+   }); // exercise an otherwise identical release build
+   await page.goto('https://tactical.test/');
+   await page.locator('#audioSettings summary').click();
+   for(const id of ['musicEnabled','sound','pilotEnabled'])await page.locator('#'+id).uncheck();
+   await page.locator('#assistantVoice').check();
+   await page.locator('#start').click();
+   const input=page.locator('#commandInput'),result=page.locator('#consoleResult'),round=page.locator('#round');
+   const issue=async text=>{await input.fill(text);await input.press('Enter');}; // real typed form
+   if(enabled){
+    const initial=await page.locator('#mobileStatus').textContent();
+    await issue('Viper report position');
+    await page.waitForFunction(()=>/^Viper.*: [A-Z]\d+\.$/.test(document.getElementById('consoleResult').textContent));
+    assert.equal(await page.locator('#mobileStatus').textContent(),initial,'position report never changes selected mech');
+    await page.locator('#voiceToggle').click();
+    await page.locator('#voiceEnabled').check();
+    await page.locator('#voiceMode').selectOption('toggle');
+    await page.locator('#voiceToggle').click();
+    const emit=async text=>{
+     await page.waitForFunction(()=>document.getElementById('voiceToggle').textContent==='Voice listening');
+     await page.evaluate(value=>window.voiceTestSessions.at(-1).emit(value),text);
+    }; // recognition adapter
+    await emit('Atlas position');
+    await page.waitForFunction(()=>/^Atlas.*: [A-Z]\d+\.$/.test(document.getElementById('consoleResult').textContent));
+    assert.deepEqual(await page.evaluate(()=>window.spokenTest),[],'position never calls game TTS');
+    await emit('autowin');
+    await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Unknown order'));
+    assert.match(await round.textContent(),/Round 1/);
+    await emit('end turn');
+    await page.waitForFunction(()=>/Round 2/.test(document.getElementById('round').textContent));
+    await issue('autowin');
+    await page.waitForFunction(()=>document.getElementById('round').textContent.startsWith('Victory'));
+    assert.match(await result.textContent(),/Victory/);
+    await page.locator('#restart').click();
+    await issue('autolose');
+    await page.waitForFunction(()=>document.getElementById('round').textContent.startsWith('Defeat'));
+    await page.locator('#restart').click();
+    await issue('autoresolve');
+    await page.waitForFunction(()=>/^(Victory|Defeat|Draw)/.test(document.getElementById('round').textContent));
+   }else{
+    for(const order of ['autowin','autolose','autoresolve']){
+     await issue(order);
+     await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Unknown order'));
+     assert.match(await round.textContent(),/Round 1/);
+    } // typed release gate for all commands
+   } // enabled versus release build
+   assert.deepEqual(errors,[]);
+   await page.close();
+  } // flag states
+ }finally{await browser.close();} // release browser
+}); // actual typed and native voice flow

@@ -1,4 +1,7 @@
 export const soundSamples = {
+ 'cash-register':['scifiCashRegister'],
+ repair:['repair'],
+ install:['install'],
  'mobility-light': ['footstepSmall'],
  'mobility-standard': ['footstepMedium'],
  'mobility-heavy': ['footstepHeavy'],

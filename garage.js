@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=330';
+import * as E from './engine.js?v=375';
 import * as P from './equipment.js?v=330';
-import {loadoutPresets} from './loadout-presets.js?v=330';
+import {loadoutPresets} from './loadout-presets.js?v=375';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};
@@ -236,7 +236,10 @@ export function showGarage(){
 export function showSetup(){
  $('garage').hidden=true;$('setup').hidden=false;refreshSummary();$('enterGarage').focus();
 } // showSetup
-export function initGarage(start){
+function installsPart(before,after){
+ return after.items.some(item=>!before.items.some(old=>old.definitionId===item.definitionId&&old.slots.length===item.slots.length&&item.slots.every(slot=>old.slots.includes(slot))));
+} // installsPart ignores identical mounts and pure removals
+export function initGarage(start,playInstall=()=>{} /* optional cue */){
  restore();
  $('enterGarage').onclick=showGarage;
  $('garageBack').onclick=showSetup;
@@ -246,7 +249,8 @@ export function initGarage(start){
  $('garagePart').onchange=renderComparison;
  $('garageEquip').onclick=()=>{
   const p=proposed();if(!p)return;
-  state.current[selected]=p.draft;persist();render();
+  const installed=installsPart(current(),p.draft);
+  state.current[selected]=p.draft;persist();render();if(installed)playInstall();
   status(p.unchanged?'Already equipped.':(p.entry?'Equipped '+p.entry.p.name+'.':'Removed equipment.')+(p.removed.length?' Removed '+p.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(', ')+'.':''));
  }; // equip
  $('garageSave').onclick=()=>{
@@ -262,7 +266,8 @@ export function initGarage(start){
  $('garageExport').onclick=exportPresets;
  $('garageLoad').onclick=()=>{
   const entry=chosenPreset();if(!entry)return;
-  state.current[selected]=clone(entry.loadout);persist();render();status('Loaded '+entry.name+' onto '+names[selected]+'.');
+  const installed=installsPart(current(),entry.loadout);
+  state.current[selected]=clone(entry.loadout);persist();render();if(installed)playInstall();status('Loaded '+entry.name+' onto '+names[selected]+'.');
  }; // load
  $('garageDelete').onclick=()=>{
   const [source,key]=$('garageSaved').value.split(':'),i=Number(key),entry=state.saved[i];
@@ -271,7 +276,8 @@ export function initGarage(start){
  }; // delete
  $('garageReset').onclick=()=>{
   if(!confirm('Restore factory equipment for '+names[selected]+'? Named saves will be kept.'))return;
-  state.current[selected]=E.defaultLoadout(selected);persist();render();status('Restored factory loadout for '+names[selected]+'.');
+  const next=E.defaultLoadout(selected),installed=installsPart(current(),next);
+  state.current[selected]=next;persist();render();if(installed)playInstall();status('Restored factory loadout for '+names[selected]+'.');
  }; // reset
  render();status('Garage ready.');
 } // initGarage

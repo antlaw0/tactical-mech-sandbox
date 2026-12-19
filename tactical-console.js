@@ -100,6 +100,7 @@ const helpTopics=Object.freeze({
  reload:'Reload: Viper reload sniper rifle.',
  status:'Status: Atlas status or Atlas report status. AP: Atlas ap or Atlas action points reports current and maximum AP.',
  ap:'AP: Atlas ap, Atlas action points, or ap for the active mech.',
+ position:'Position: Atlas report position or Atlas position. Reports the grid square without pilot or assistant dialogue. Current public enemy contacts are also supported.',
  aim:'Aim: Atlas aim.',brace:'Brace: Atlas brace.',evade:'Evade: Atlas evade.',
  select:'Select: select Viper.',read:'Inspect: read square G3 or go to Golf three.',
  scan:'Scan: scan battlefield.',undo:'Undo: undo last movement, when available.',
@@ -169,7 +170,7 @@ function shortAttack(args,unit,targets,context){
  if(split.target.ok===false)return {...split.target,unitId:unit.id} /* public target rejection */;
  return chooseWeapon(items,split.weaponText,unit,{id:'fireWeapon',...context,targetId:split.target.id} /* shorthand attack */);
 } // shortAttack
-export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* public context */){
+export function parseOrder(input,{units=[],targets=[],activeId,width,height,developerMode=false,source='typed'} /* public context and trusted input route */){
  if(typeof input!=='string'||input.length>240)return fail('Enter one order, up to 240 characters.');
  const text=normalize(input);
  if(!text)return fail('Enter an order. For example: Atlas move to G3. Type help for commands.');
@@ -180,6 +181,16 @@ export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* 
   if(key&&!Object.hasOwn(helpTopics,key))return fail('Unknown help topic. '+orderHelp());
   return success('consoleHelp',{topic:key} /* help only */);
  } // help
+ const developerCommand=({autoresolve:'simulate',autowin:'win',autolose:'lose'})[compact(text)];
+ if(['simulate','win','lose'].includes(developerCommand))return developerMode&&source==='typed'?success('developerBattle',{mode:developerCommand} /* hidden test command */):fail('Unknown order. Type help for commands.');
+ const position=text.match(/^(?:(.+?) )?(?:report position|position)$/);
+ if(position){
+  const name=text==='report position'?null:position[1],identities=[...units,...targets];
+  const matches=name?identities.filter(item=>identityNames(item).some(alias=>compact(alias)===compact(name))):units.filter(item=>item.id===activeId);
+  if(matches.length!==1)return fail(matches.length?'Ambiguous unit. Specify the full public callsign.':'Unknown unit or no current contact.');
+  const item=matches[0];
+  return units.includes(item)?success('consolePosition',{unitId:item.id} /* friendly position */):success('consolePosition',{targetId:item.id} /* current public contact position */);
+ } // read-only position, including public contacts only
  if(text==='squad')return success('consoleSquad');
  if(text==='weapons')return success('consoleWeapons');
  if(/^(scan( battlefield)?|(end|finish) (turn|round)|skip (enemy )?presentation|repeat( last action)?|undo( last movement)?)$/.test(text)){

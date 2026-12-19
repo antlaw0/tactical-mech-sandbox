@@ -96,7 +96,7 @@ export function sequentialEvents(actions,units){
   }else if(event.type==='move'){
    observations.push({actor:name,type:'move',sound:actor?.items?.find(item=>item.slots?.includes('mobility'))?.definitionId??'move',text:'Moves to '+String.fromCharCode(65+step.y)+(step.x+1)+'.'});
   }else{
-   observations.push({actor:name,type:event.type,effect:result.effect,sound:event.type,message:result.message});
+   observations.push({actor:name,type:event.type,effect:result.effect,sound:result.effect==='repair'?'repair':event.type,message:result.message});
   } // action observation
  } // add
  for(const event of actions){

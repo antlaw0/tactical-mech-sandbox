@@ -8,6 +8,7 @@ export const commands=Object.freeze([
  ['consoleWeapons','List active mech weapons','',''],
  ['consoleAP','Read named mech action points','',''],
  ['consoleContacts','Report current contacts relative to named mech','',''],
+ ['consolePosition','Report named unit grid position','',''],
  ['commandMech','Command named mech','',''],
  ['inspectSquare','Inspect named square','',''],
  ['returnSquare','Return to last square','','returnSquare'],

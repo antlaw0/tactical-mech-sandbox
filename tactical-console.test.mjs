@@ -159,3 +159,26 @@ test('contact commands resolve a named or active friendly and an exact report fi
  assert.match(orderHelp('radar'),/radar-only/);
  assert.equal(parse('Atlas targets and fire').ok,false);
 }); // no mutation or compound orders
+
+test('position reports accept both phrases and only current public identities',()=>{
+ for(const text of ['Atlas report position','Atlas position','Atlas, report position.','position','report position']){
+  assert.deepEqual(parse(text),{ok:true,id:'consolePosition',unitId:'f1'} /* public friendly position */,text);
+ } // both typed and spoken forms use the shared grammar
+ assert.deepEqual(parse('Viper position',{...view,source:'voice'} /* speech input */),{ok:true,id:'consolePosition',unitId:'f2'} /* named friendly */);
+ assert.deepEqual(parse('Radar contact 1 position'),{ok:true,id:'consolePosition',targetId:'contact'} /* public radar location */);
+ assert.equal(parse('Ghost report position').ok,false);
+ assert.equal(parse('Radar contact 1 position',{...view,targets:[]} /* lost contact */).ok,false);
+ assert.equal(parse('Atlas position',{...view,units:[atlas,{...atlas,id:'f3'} /* duplicate */]} /* ambiguous names */).ok,false);
+ assert.ok(commands.some(command=>command.id==='consolePosition'));
+}); // position grammar
+
+test('hidden developer orders require both the release flag and typed command entry',()=>{
+ for(const [phrase,mode] of [['autoresolve','simulate'],['autowin','win'],['autolose','lose']]){
+  assert.equal(parse(phrase).ok,false,phrase);
+  assert.equal(parse(phrase,{...view,developerMode:false,source:'typed'} /* release mode */).ok,false);
+  assert.equal(parse(phrase,{...view,developerMode:true,source:'voice'} /* native voice cannot execute */).ok,false);
+  assert.deepEqual(parse(phrase,{...view,developerMode:true,source:'typed'} /* explicit test invocation */),{ok:true,id:'developerBattle',mode} /* hidden order */);
+  assert.ok(!orderHelp().includes(phrase));
+ } // all three commands
+ assert.deepEqual(parse('end turn',{...view,source:'voice'} /* native voice */),{ok:true,id:'endRound'} /* ordinary command */);
+}); // developer gate

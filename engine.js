@@ -501,7 +501,7 @@ function resolveActionCore(g,a,action,random=g?.random??Math.random){
   a.utilityUses[ability.id]--;
   if(ability.effect==='repair')target.hp+=p.amount;
   else if(ability.effect==='recharge')target.energy+=p.amount;
-  return {ok:true,type:'utility',sound:'select',amount:p.amount,effect:ability.effect,message:a.name+' uses '+ability.name+' on '+target.name+'. '+ability.effect+' '+p.amount+'. '+a.ap+' AP remaining. '+a.utilityUses[ability.id]+' uses remaining.'}; // utility result
+  return {ok:true,type:'utility',sound:ability.effect==='repair'?'repair':'select',amount:p.amount,effect:ability.effect,message:a.name+' uses '+ability.name+' on '+target.name+'. '+ability.effect+' '+p.amount+'. '+a.ap+' AP remaining. '+a.utilityUses[ability.id]+' uses remaining.'}; // utility result
  } // utility
  if(action.type==='overwatch'){
   const p=overwatchPreview(g,a,action.weapon);
@@ -649,6 +649,7 @@ export function outcome(g){
  if(!g.units.some(u=>u.team==='enemy'&&alive(u))&&!g.units.some(u=>u.team==='friendly'&&alive(u)))return 'Draw. All mechs destroyed.';
  if(!g.units.some(u=>u.team==='enemy'&&alive(u)))return 'Victory! All hostiles destroyed.';
  if(!g.units.some(u=>u.team==='friendly'&&alive(u)))return 'Defeat. All friendly mechs destroyed.';
+ if(g.simulationDraw)return 'Draw. Developer simulation reached its round limit.';
  return '';
 } // outcome
 // Awareness uses a separate deterministic roll per unit and round. Replanning
@@ -937,16 +938,12 @@ export function overwatchChoice(g,u){
  if(u.braced||u.evading||u.hp<=u.max*.4&&tacticalPreview(g,u,'brace').available&&defensiveStanceChoice(g,u))return null;
  return weaponsFor(u).filter(w=>overwatchPreview(g,u,w).available&&g.units.some(v=>alive(v)&&v.team!==u.team&&distance(v,u)<=w.max+v.maxMP)).sort((a,b)=>b.damage-a.damage)[0]??null;
 } // overwatchChoice
-export function enemyRound(g,report){
- if(g.done||outcome(g))return;
- lockMovement(g);
- endRadarJam(g,'friendly');
- for(const u of g.units.filter(u=>u.team==='friendly'))clearAim(u);
- for(const e of g.units.filter(u=>u.team==='enemy'&&alive(u))){
+function aiPhase(g,team,reset,report){
+ for(const e of g.units.filter(u=>u.team===team&&alive(u))){
   if(!alive(e)||outcome(g))continue;
-  resetUnit(e);
+  if(reset)resetUnit(e);
   const shieldAction=shieldChoice(g,e);if(shieldAction){const result=resolveAction(g,e,shieldAction);if(result.ok)report(result.message,result.sound);} // shield policy
-  while(alive(e)&&e.ap>0&&!outcome(g)){
+  for(let action=0;action<100&&alive(e)&&e.ap>0&&!outcome(g);action++){
    const plan=choosePlan(g,e);
    if(!plan)break;
    if(plan.p.cost){const result=resolveAction(g,e,{type:'move',x:plan.p.x,y:plan.p.y,path:plan.p.path});reportMove(result,report);} // move
@@ -972,7 +969,14 @@ export function enemyRound(g,report){
   const stance=defensiveStanceChoice(g,e);
   if(stance){const result=resolveAction(g,e,stance);if(result.ok)report(result.message,result.sound);} // stance after movement
   clearAim(e);
- } // enemy loop
+ } // AI unit loop
+} // aiPhase
+export function enemyRound(g,report){
+ if(g.done||outcome(g))return;
+ lockMovement(g);
+ endRadarJam(g,'friendly');
+ for(const u of g.units.filter(u=>u.team==='friendly'))clearAim(u);
+ aiPhase(g,'enemy',true,report);
  endRadarJam(g,'enemy');
  if(!outcome(g)){
   g.undoReason='';
@@ -980,6 +984,28 @@ export function enemyRound(g,report){
   for(const u of g.units.filter(u=>u.team==='friendly'&&alive(u)))resetUnit(u);
  } // reset
 } // enemyRound
+
+// Continue the current encounter using live AI rules, existing RNG and remaining resources.
+export function resolveRemainingBattle(g,maxRounds=30){
+ if(g.done||outcome(g))return outcome(g);
+ if(!Number.isInteger(maxRounds)||maxRounds<1||maxRounds>100)throw Error('Invalid simulation round limit.');
+ const ignore=()=>{}; // UI may record structured actions through its existing observer
+ lockMovement(g);
+ for(let n=0;n<maxRounds&&!outcome(g);n++){
+  aiPhase(g,'friendly',false,ignore);
+  if(!outcome(g))enemyRound(g,ignore); // includes normal friendly reset for the next round
+ } // simulated remaining rounds
+ if(!outcome(g))g.simulationDraw=true;
+ return outcome(g);
+} // resolveRemainingBattle
+export function forceBattleOutcome(g,mode){
+ if(g.done||outcome(g)||!['win','lose'].includes(mode))return false;
+ lockMovement(g);
+ const team=mode==='win'?'enemy':'friendly';
+ for(const unit of g.units.filter(u=>u.team===team))unit.hp=0;
+ if(g.fog)updateContacts(g);
+ return true;
+} // forceBattleOutcome, developer adapter only
 
 function lockMovement(g,reason='Another action was committed.'){
  g.movementHistory=[];
