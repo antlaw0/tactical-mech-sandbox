@@ -9,8 +9,9 @@ import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from '.
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
 import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=369';
-import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=372';
-import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=372';
+import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=373';
+import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=373';
+import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=373';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
 const $=id=>document.getElementById(id);
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
@@ -506,7 +507,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.37.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.37.3',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -574,13 +575,9 @@ function options(el,items,selected){
  } // options loop
  if(items.some(i=>i[0]===selected))el.value=selected;
 } // options
-function relative(a,b){
- const dx=b.x-a.x,dy=b.y-a.y;
- return [dy?Math.abs(dy)+' '+(dy<0?'north':'south'):'',dx?Math.abs(dx)+' '+(dx<0?'west':'east'):''].filter(Boolean).join(', ')||'same square';
-} // relative
+const relative=relativePosition; // shared contact geometry
 function losText(a,b,game=playerView()){
- const {blockers,low}=E.sightDetails(a,b,game);
- return blockers.length?'Line of sight blocked by '+blockers.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):low.length?low.length+' low-cover obstruction'+(low.length===1?'':'s')+': '+low.map(p=>p.type+' at '+E.coord(p.x,p.y)).join('; '):'Clear line of sight';
+ return lineOfSightText(a,b,game);
 } // losText
 function describe(a,b){
  const level=intel(b),name=unitName(b);
@@ -1136,6 +1133,7 @@ const dispatchCommand=createCommandDispatcher({
  consoleHelp:context=>consoleInfo(orderHelp(context.topic)),
  consoleSquad:()=>consoleInfo('Friendly squad: '+(consoleContext().units.map(unit=>unit.name+(unit.id===unitId?' (active)':'')).join('; ')||'None remaining')+'.'),
  consoleAP:context=>consoleInfo(context.unit.name+': '+context.unit.ap+' of '+context.unit.maxAP+' AP.'),
+ consoleContacts:context=>consoleInfo(contactReport(g,context.unit,context.filter)),
  consoleWeapons:()=>{
   const u=active();
   if(!u)return consoleInfo('No active friendly mech.');
@@ -1221,7 +1219,7 @@ function consoleFeedback(message,announce=false,log=true){
  $('consoleResult').textContent=message;
  if(log)combatLog.append(message,{type:'console'} /* public command response */);
  if(announce)announceAction(message);
- if(document.activeElement===$('sendOrder'))$('commandInput').focus({preventScroll:true}); // edit the next or rejected order
+ if(document.activeElement===$('sendOrder'))$('commandInput').focus({preventScroll:true}); // enter the next order or recall history
 } // consoleFeedback
 function commandRadio(actor,feedback){
  if(!actor||!g.units.some(u=>u.id===actor&&u.team==='friendly'&&E.alive(u)))return;
@@ -1241,26 +1239,25 @@ commandInput.addEventListener('keydown',event=>{
   event.preventDefault();if(pendingClarification){const actor=pendingClarification.unitId;pendingClarification=null;consoleFeedback('Clarification canceled.',true);commandRadio(actor,'canceled');} /* discard unresolved order */ enterKeyboardMode();
  } // return directly to the battlefield
 }); // command-line keyboard controls
-function completeConsoleOrder(submitted){
- if(commandInput.value===submitted)commandInput.value='';
- if(!g.done&&document.activeElement===$('sendOrder'))commandInput.focus({preventScroll:true});
-} // clear successful orders without discarding edits or stealing unrelated focus
 let consoleBusy=false;
 $('commandForm').onsubmit=event=>{
  event.preventDefault();
- void submitConsoleOrder(commandInput.value);
+ const submitted=commandInput.value;
+ commandInput.value=''; // every typed submission clears immediately (including failures and cancellation)
+ consoleHistory.record(submitted); // retain the original for Up-arrow recall
+ if(document.activeElement===$('sendOrder')&&!g?.done)commandInput.focus({preventScroll:true});
+ void submitConsoleOrder(submitted);
 }; // typed order entry
 async function submitConsoleOrder(submitted,source='typed'){
- if(consoleBusy||!g||$('game').hidden||document.querySelector('dialog[open]'))return;
+ if(!g||$('game').hidden||document.querySelector('dialog[open]'))return;
+ if(consoleBusy){if(source==='typed')consoleFeedback('Another order is still executing. Recall this order with Up to try again.',true);return;} // do not dispatch a concurrent order
  if(g.done){consoleFeedback('Mission complete. Restart or return to the menu.',true);return;} // no post-mission orders
- consoleHistory.record(submitted);
- if(source==='voice')combatLog.append('Voice order: '+submitted,{type:'console'} /* recognized speech, never an engine observation */);
+ if(source==='voice'){consoleHistory.record(submitted);combatLog.append('Voice order: '+submitted,{type:'console'} /* recognized speech, never an engine observation */);} // voice leaves the typed draft intact
  const view=consoleContext(),previous=pendingClarification;
  pendingClarification=null; // a new full order supersedes the pending order
  if(/^(cancel|cancel order|cancel clarification)$/i.test(submitted.trim())){
   consoleFeedback(previous?'Clarification canceled.':'No clarification pending.',true);
   if(previous)commandRadio(previous.unitId,'canceled');
-  if(source==='typed')completeConsoleOrder(submitted);
   return;
  } // explicit cancel
  let order=parseOrder(submitted,view);
@@ -1270,7 +1267,6 @@ async function submitConsoleOrder(submitted,source='typed'){
  if(order.clarification){
   pendingClarification=order.clarification;
   consoleFeedback(order.message,true);
-  if(source==='typed')completeConsoleOrder(submitted); // Up recalls the original complete command
   commandRadio(order.clarification.unitId,order.feedback);
   return;
  } // ask before selecting, spending resources or dispatching
@@ -1281,11 +1277,11 @@ async function submitConsoleOrder(submitted,source='typed'){
  if((order.unitId&&!unit)||(order.targetId&&!enemy)||(order.weaponId&&!weapon)){
   consoleFeedback('Order no longer available. Check current units, contacts and weapons.',true);commandRadio(unit?.id,order.targetId&&!enemy?'target-unavailable':order.weaponId&&!weapon?'weapon-unavailable':'rejected');return;
  } // validate resolved references against current public state
- if(unit&&unit.id!==unitId){
+ if(unit&&unit.id!==unitId&&order.id!=='consoleContacts'){
   friendlyCycle=null;commandUnit(unit.id,false);cursor={x:unit.x,y:unit.y};render();revealCursor();
- } // explicit named order selects its friendly mech
+ } // explicit named action selects its friendly mech; reports leave selection unchanged
  let feedback;
- const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic,reply:reason=>{feedback=reason;} /* validated adapter outcome */} /* existing dispatcher argument shape */;
+ const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic,filter:order.filter,reply:reason=>{feedback=reason;} /* validated adapter outcome */} /* existing dispatcher argument shape */;
  const actionType={moveTo:'move',fireWeapon:'attack',reserveWeapon:'overwatch',reloadWeapon:'reload',aim:'aim',brace:'brace',evade:'evade'}[order.id];
  consoleAction=actionType?{actor:unit.id,type:actionType} /* match only this direct engine action */:null;
  const prior=actionSerial,priorLog=$('log').childElementCount,mission=g;
@@ -1295,7 +1291,6 @@ async function submitConsoleOrder(submitted,source='typed'){
    // Resolution is synchronous; narration must not lock future commands.
    void dispatchCommand(order.id,context);
    consoleFeedback($('announcement').textContent,false,false);
-   if(source==='typed')completeConsoleOrder(submitted);
    return;
   } // end round
   if(order.id==='skip'&&!phasePlaying){consoleFeedback('No enemy presentation is playing.',true);return;} // no-op
@@ -1304,14 +1299,13 @@ async function submitConsoleOrder(submitted,source='typed'){
   const alreadyLogged=$('log').childElementCount!==priorLog;
   if(typeof result==='string'){
    consoleFeedback(result,false,!alreadyLogged);
-   if(['consoleAP','status'].includes(order.id)&&$('assistantVoice').checked&&!phasePlaying&&!radioSpeaking&&!assistantSpeaking&&A.voiceAvailable())void speakWithMusic(result);
-  } // spoken resource/status feedback uses existing optional assistant settings and AT announcement
+   if(['consoleAP','status','consoleContacts'].includes(order.id)&&$('assistantVoice').checked&&!phasePlaying&&!radioSpeaking&&!assistantSpeaking&&A.voiceAvailable())void speakWithMusic(result);
+  } // spoken resource/status/contact feedback uses existing optional assistant settings and AT announcement
   else if(actionSerial!==prior)consoleFeedback(lastAction,false,!alreadyLogged);
   else if(result===false)consoleFeedback(feedback==='canceled'?'Order canceled.':'Order unavailable.',true,!alreadyLogged);
   else consoleFeedback('Order accepted.',true,!alreadyLogged);
   if(result===false&&feedback)commandRadio(unit?.id,feedback);
   else if(order.id==='commandMech'&&result===true)commandRadio(unit?.id,'confirmed');
-  if(result!==false&&source==='typed')completeConsoleOrder(submitted); // failed or canceled orders remain editable
  } // command execution
  finally{consoleAction=null;consoleBusy=false;voiceControl?.refresh();} // release after any native confirmation
 } // shared typed and recognized order submission
@@ -1338,14 +1332,19 @@ voiceControl=createVoiceController({
 $('voiceSupport').textContent=voiceControl.supported?'Voice recognition is available when the browser grants permission.':'This browser does not provide speech recognition. Use the typed console or system dictation.';
 $('voiceEnabled').disabled=!voiceControl.supported;$('voiceMode').disabled=!voiceControl.supported;
 try{
+ const saved=localStorage.getItem('tactical-mech.voiceEnabled');
+ if(saved==='on'||saved==='off')$('voiceEnabled').checked=saved==='on';
  const mode=localStorage.getItem('tactical-mech.voiceMode');
  if(['hold','toggle','passive'].includes(mode))$('voiceMode').value=mode;
-}catch{/* session defaults */} // only mode preference persists
+}catch{/* session defaults */} // device-local enable and mode; never restore armed microphone state
 $('voiceMode').onchange=()=>{
  voiceControl.stop('Voice mode changed. Start listening again.');
  try{localStorage.setItem('tactical-mech.voiceMode',$('voiceMode').value);}catch{/* session only */} // remember preference, not microphone state
 }; // voice mode
-$('voiceEnabled').onchange=()=>{if(!$('voiceEnabled').checked)voiceControl.stop();}; // explicit opt-out
+$('voiceEnabled').onchange=()=>{
+ if(!$('voiceEnabled').checked)voiceControl.stop();
+ try{localStorage.setItem('tactical-mech.voiceEnabled',$('voiceEnabled').checked?'on':'off');}catch{/* session only */} // device preference, not a listening session
+}; // explicit consent or opt-out, persisted locally
 function openVoiceSettings(){
  $('accessibilitySettings').open=true;focusControl('voiceEnabled');
 } // disclose browser microphone handling before enabling

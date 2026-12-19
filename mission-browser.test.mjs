@@ -181,7 +181,20 @@ for(const [name,browserType,viewport,mobile] of [
    await input.press('Enter');
    assert.match(await receipt.textContent(),/Unknown current enemy contact/);
    assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole);
-   assert.equal(await input.inputValue(),'Atlas attack Hidden enemy with autocannon','invalid order retained');
+   assert.equal(await input.inputValue(),'','invalid order clears immediately');
+   await input.press('ArrowUp');
+   assert.equal(await input.inputValue(),'Atlas attack Hidden enemy with autocannon','invalid order remains in history');
+   await input.press('ArrowDown');
+   assert.equal(await input.inputValue(),'');
+   await input.fill('Viper friendlies');
+   await input.press('Enter');
+   await page.waitForFunction(()=>/Viper.*Friendly contact: Atlas/.test(document.getElementById('consoleResult').textContent));
+   assert.equal(await input.inputValue(),'');
+   assert.equal(await page.locator('#mobileStatus').textContent(),beforeConsole,'named contact report does not select or spend resources');
+   await input.fill('Atlas targets');
+   await input.press('Enter');
+   await page.waitForFunction(()=>/Atlas.*(?:[Cc]ontact|No enemy contacts)/.test(document.getElementById('consoleResult').textContent));
+   assert.equal(await input.inputValue(),'');
    await input.fill('help move');
    await input.press('Enter');
    await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.startsWith('Move:'));
@@ -258,6 +271,10 @@ for(const [name,browserType,viewport,mobile] of [
    await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('equipped weapons:'));
    assert.equal(await input.inputValue(),'preserve this draft');
    assert.ok((await page.locator('#log').textContent()).includes('Voice order: weapons'));
+   await page.waitForFunction(()=>document.getElementById('voiceToggle').textContent==='Voice listening');
+   await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('Tactical command Viper report radar contacts'));
+   await page.waitForFunction(()=>/Viper.*(?:Radar contact only|No radar-only enemy contacts)/.test(document.getElementById('consoleResult').textContent));
+   assert.equal(await input.inputValue(),'preserve this draft','spoken contact query preserves manual draft');
    const apBefore=Number((await page.locator('#mobileStatus').textContent()).match(/AP (\d+)/)[1]);
    await page.waitForFunction(()=>document.getElementById('voiceToggle').textContent==='Voice listening');
    await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('Tactical command aim'));
@@ -274,6 +291,13 @@ for(const [name,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#setup').isVisible(),true);
    assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
    await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
+   await page.reload();
+   assert.equal(await page.locator('#voiceEnabled').isChecked(),true,'voice enable preference persists');
+   assert.equal(await page.locator('#voiceMode').inputValue(),'toggle','voice mode persists');
+   assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0,'saved enable is not automatic microphone activation');
+   await page.locator('#start').click();
+   assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
+   assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0,'new battle remains unarmed');
    assert.deepEqual(errors,[]);
   }finally{
    await browser.close();
@@ -362,6 +386,14 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   assert.match(await receipt.textContent(),/square/i);
   await issue('Viper reload nonexistent'); // rejected weapon
   assert.match(await receipt.textContent(),/Unknown weapon/i);
+  assert.equal(await input.inputValue(),'','rejected order clears');
+  await input.press('ArrowUp');
+  assert.equal(await input.inputValue(),'Viper reload nonexistent');
+  await input.press('ArrowDown');
+  assert.equal(await input.inputValue(),'');
+  await issue('Viper move A0');
+  assert.equal(await input.inputValue(),'','invalid coordinates clear');
+  assert.match(await receipt.textContent(),/outside the battlefield/i);
   await issue('Atlas aim'); // validated action, not just parsed
   await page.waitForFunction(()=>/aims/i.test(document.getElementById('consoleResult').textContent));
   await page.locator('[data-panel="log"]').click();
@@ -373,6 +405,14 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   const atlasAck=report.radio.findLast(row=>row.pilot==='atlas'&&row.trigger==='command-confirmation');
   const committed=report.actions[atlasAck.actionNumber-1];
   assert.ok(committed.actor===atlasAck.speaker&&committed.type==='aim'&&committed.result.ok,'acknowledgment links to actual committed Aim, not a guessed unit ID');
+  await page.reload();
+  assert.equal(await page.locator('#voiceEnabled').isChecked(),true);
+  assert.equal(await page.locator('#voiceMode').inputValue(),'toggle');
+  if(!await page.locator('#voiceEnabled').isVisible())await page.locator('#accessibilitySettings summary').click();
+  await page.locator('#voiceEnabled').uncheck();
+  await page.reload();
+  assert.equal(await page.locator('#voiceEnabled').isChecked(),false,'explicit opt-out persists');
+  assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // clarification integration

@@ -144,3 +144,18 @@ test('public feedback specifies the addressed friendly and accurate category',()
  assert.equal(choice.feedback,'mount-choice');
  assert.equal(choice.unitId,'f1');
 }); // public feedback metadata
+
+test('contact commands resolve a named or active friendly and an exact report filter',()=>{
+ for(const [text,unitId,filter] of [
+  ['Atlas targets','f1','all'],['atlas contacts','f1','all'],['show targets for Viper','f2','all'],
+  ['targets','f1','all'],['Atlas show visual targets','f1','visual'],['Viper report radar contacts','f2','radar'],
+  ['Atlas friendlies','f1','friendly'],['list friendly contacts Viper','f2','friendly'],
+  ['Atlas shared contacts','f1','shared'],['Atlas show me enemy contacts','f1','all']
+ ]){
+  assert.deepEqual(parse(text),{ok:true,id:'consoleContacts',unitId,filter},text);
+ } // exact aliases and active-unit syntax
+ assert.ok(commands.some(command=>command.id==='consoleContacts'));
+ assert.match(orderHelp('targets'),/Atlas targets/);
+ assert.match(orderHelp('radar'),/radar-only/);
+ assert.equal(parse('Atlas targets and fire').ok,false);
+}); // no mutation or compound orders

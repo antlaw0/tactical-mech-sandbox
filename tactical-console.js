@@ -74,7 +74,17 @@ export function resolveClarification(input,pending,context){
  if(selected.length>1||number)return clarification(unit,matches,pending);
  return null; // not a clarification reply; treat as a fresh order
 } // resolveClarification
+// Exact reusable phrases for the same read-only report; longest alias wins.
+const contactAliases=Object.fromEntries(Object.entries({
+ contacts:['targets','contacts','available targets','current contacts','enemy targets','enemy contacts','hostile contacts','enemies','hostiles'],
+ visualContacts:['visual targets','visual contacts','visible targets','visible contacts','visual enemy contacts','visual enemies'],
+ radarContacts:['radar targets','radar contacts','radar only contacts','radar only targets','sensor contacts','radar enemy contacts'],
+ sharedContacts:['shared targets','shared contacts','shared visual contacts','squad contacts'],
+ friendlyContacts:['friendlies','friendly targets','friendly contacts','friendly units','friendly mechs','allies','allied contacts']
+} /* contact filters */).flatMap(([verb,aliases])=>aliases.flatMap(alias=>['','show ','show me ','report ','list ','display '].map(prefix=>[prefix+alias,verb])))); // deterministic phrase expansion
+const contactFilters=Object.freeze({contacts:'all',visualContacts:'visual',radarContacts:'radar',sharedContacts:'shared',friendlyContacts:'friendly'}); // report modes
 const verbs=Object.freeze({
+ ...contactAliases,
  'move to':'move','moveto':'move','move':'move','advance to':'move','advance':'move','reposition to':'move','reposition':'move','proceed to':'move','proceed':'move','send':'move',
  'set overwatch':'overwatch','establish overwatch':'overwatch','overwatch':'overwatch',
  'attack':'attack','engage':'attack','fire':'fire','shoot':'fire','reload':'reload',
@@ -96,12 +106,18 @@ const helpTopics=Object.freeze({
  repeat:'Repeat: repeat last action.',skip:'Skip: skip enemy presentation.',
  end:'End: end turn or finish turn.',squad:'Squad: squad lists current friendly callsigns.',
  weapons:'Weapons: Viper weapons lists equipped weapons and intrinsic attacks; weapons alone uses the active mech.',
+ targets:'Targets or contacts: Atlas targets, Atlas contacts, or targets for the active mech. List all current public enemy contacts from the named mech, with coordinates, relative direction, range and firing line of sight.',
+ contacts:'Contacts: Atlas contacts or Atlas show visual targets; Atlas report radar contacts; Atlas shared contacts; Atlas friendlies. Visual means direct observation; radar means radar-only. Unidentified blips retain public contact labels.',
+ friendlies:'Friendlies: Atlas friendlies, Atlas show friendly contacts, or friendlies for the active mech. Lists other living friendly units.',
+ visual:'Visual: Atlas show visual targets or Atlas visual contacts. Lists only enemy contacts directly observed by Atlas.',
+ radar:'Radar: Atlas report radar contacts or Atlas radar targets. Lists current radar-only enemy contacts, not hidden or last-known contacts.',
+ shared:'Shared: Atlas shared contacts lists enemy contacts observed by squadmates but not directly by Atlas.',
  cancel:'Cancel: cancel a pending weapon clarification. Escape also cancels from the input.',
  help:'Help: help lists orders; help move explains a command.'
 } /* supported command help */);
 export function orderHelp(topic=''){
  if(topic)return Object.hasOwn(helpTopics,topic)?helpTopics[topic]:null;
- return 'Orders: '+Object.keys(helpTopics).join(', ')+'. Syntax: unit, action, target. For example Atlas moveto F5, Atlas heavy artillery Reaper, Atlas ap. Omit the mech name for the active mech. Use current contacts and equipped weapon names. Ambiguous weapons prompt for a choice.';
+ return 'Orders: '+Object.keys(helpTopics).join(', ')+'. Syntax: unit, action, target. For example Atlas moveto F5, Atlas heavy artillery Reaper, Atlas ap, Atlas targets. Omit the mech name for the active mech. Use current contacts and equipped weapon names. Ambiguous weapons prompt for a choice.';
 } // contextual help
 
 // Per-mission, bounded shell-style history. A draft is restored when moving past the newest entry.
@@ -179,7 +195,7 @@ export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* 
  const prefix=prefixUnit(text,units);
  let unitText=prefix?.query,parsed=verbAt(prefix?prefix.rest:text),args=parsed?.args??(prefix?prefix.rest:text),verb=parsed?.verb??'shorthand';
  if(!unitText&&parsed&&verb!=='select'){
-  const reverse=prefixUnit(args,units);
+  const reverse=prefixUnit(Object.hasOwn(contactFilters,verb)?args.replace(/^for /,''):args,units);
   if(reverse){unitText=reverse.query;args=reverse.rest;} // move Atlas to F5, fire Atlas autocannon at Reaper
  } // explicit verb-first callsign
  if(verb==='select'&&!unitText){unitText=args;args='';} // select Atlas
@@ -187,6 +203,10 @@ export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* 
  const unit=unitText?resolve(units,unitText,'friendly mech'):units.find(item=>item.id===activeId);
  if(!unit||unit.ok===false)return unit??fail('No active friendly mech.');
  const context={unitId:unit.id} /* public identity */;
+ if(Object.hasOwn(contactFilters,verb)){
+  if(args)return fail('Unexpected text after contact report. Enter one order at a time.','unrecognized',unit.id);
+  return success('consoleContacts',{...context,filter:contactFilters[verb]} /* named public contact report */);
+ } // read-only report
  if(verb==='move'){
   const square=coordinate(args.replace(/^to /,''),width,height);
   return square.ok===false?{...square,feedback:'destination',unitId:unit.id} /* invalid destination */:success('moveTo',{...context,...square} /* destination */);

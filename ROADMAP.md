@@ -1,13 +1,13 @@
 # Tactical Mech Sandbox — status and roadmap
 
-Updated December 19, 2026; runtime 0.37.2. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
+Updated December 19, 2026; runtime 0.37.3. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Implemented current state
 - Equipment-derived builds, garage/presets, resources, physical cover, Aim/Brace/Evade/Overwatch, melee/Body Slam, utilities, ongoing resistance shields, critical hits, friendly-fire confirmation, movement planning and conditional undo.
 - 19 configurable maps, up to 5 combatants per team; First Contact has fog, contacts, scan/masking/jam. Seeded AI, configurable enemy tactical intelligence and role-aware known-overwatch route scoring.
 - Accessible controls, full-window high-contrast battlefield, optional grid labels/blinking cursor, reachable/overwatch overlays, separate assistant narration and local sound effects. Per-step chassis audio, distance-scaled blast impact and separate destruction cue.
-- 816 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
-- Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI now includes pilot-radio.test.mjs (0.37.1); 0.37.1 engine and browser jobs passed; verify 0.37.2 CI and live audio.
+- 1,056 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
+- Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI now includes pilot-radio.test.mjs (0.37.1); 0.37.1 engine and browser jobs passed; 0.37.2 engine and browser CI passed; verify 0.37.3 CI and live audio.
 
 ## Release-first priority policy (December 18, 2026)
 
@@ -44,10 +44,10 @@ Relative priority (value/complexity/scope risk are qualitative; implementation d
 Scope guard: no AI-assisted development task should automatically include every dependent future feature. If a feature requires touching several systems (engine, UI, audio, equipment, saves, missions), reduce it to a useful slice; if there is no useful smaller slice, defer. Add a mechanic only when it changes a meaningful repeated decision or fixes a real barrier. Avoid building content pipelines or refactoring because future features might need them. Preserve standalone tactical mode and the existing successful voice experience.
 
 ## Next priorities
-1. Continue 0.37.2 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
+1. Continue 0.37.3 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
 2. Further balance testing using identical seeds and builds; compare AI routing, roles and overwatch exposure, mixed squads, melee approach, energy, repair and utility choices. Repair reduction to 15 remains unapproved; current 20 Armor, two uses, 3 AP/15 Energy.
 3. Improve AI-assisted development efficiency: targeted context via AGENTS.md and PROJECT_MAP.md, keep docs current, prefer targeted tests before broader regression. Radio tests now included in CI; consider categorized diagnostic export (not yet implemented).
-4. Test Phase 4A, narrow weapon clarification and 4D dedicated command radio live; prioritize broader clarification or equipment identity only after feedback. Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
+4. Test Phase 4A, narrow weapon clarification, 4D dedicated command radio and new contact reports live; prioritize broader clarification or equipment identity only after feedback. Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
 
 ## Parallel strategic layer — planned, not implemented
 
@@ -113,7 +113,7 @@ Keep a mechanic when it changes a recurring decision and players can predict the
 ## Tactical Command Interface roadmap
 - Phase 1 implemented in 0.36.6: registry, shared dispatch, collapsed native command controls, accessible Settings and Help, persistent single-key and square detail preferences.
 - Phase 2 implemented in 0.36.7: native typed/dictated console, deterministic exact name and coordinate resolution, shared dispatch and confirmation paths. In 0.36.9 the command line is pinned beneath desktop telemetry, shared with mobile Commands/Log, with command history and contextual help. Advanced contextual utilities and square-target attacks still use native menus.
-- Phase 3 implemented in 0.37.0: optional active hold/toggle recognition and passive wake phrase, shared validated dispatch, browser support/permission fallback, opt-in, lifecycle and speech/modal guards. Anthony reported a successful native voice playtest on December 18, 2026; exact browser, modes and AT coverage were not specified.
+- Phase 3 implemented in 0.37.0: optional active hold/toggle recognition and passive wake phrase, shared validated dispatch, browser support/permission fallback, device-local enable/mode preferences (0.37.3), explicit activation per battle, lifecycle and speech/modal guards. Anthony reported a successful native voice playtest on December 18, 2026; exact browser, modes and AT coverage were not specified.
 - Phase 4 (proposed, December 18): contextual tactical communications, in this order:
   1. 4A — Implemented in 0.37.1: expanded deterministic command vocabulary, unit–action–target shorthand and current/max AP, shared by typed/dictated/native voice input.
   2. 4B — Plan database-driven weapon categories, subtypes, damage types, models, mount/slot and unique instances; allow many model variants and eventual randomized loot without hardcoded aliases. Design migration before changing saves or engine data.

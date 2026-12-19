@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import './tactical-commands.test.mjs'; // command registry regressions
 import './voice-commands.test.mjs'; // optional recognition lifecycle regressions
 import './tactical-console.test.mjs'; // typed order regressions
+import './contact-report.test.mjs'; // public contact report and fog regressions
 import './combat-log.test.mjs'; // telemetry regressions run with the existing layout suite
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -67,3 +68,4 @@ test('one native order input is shared by three responsive hosts',()=>{
  for(const host of ['desktopConsoleHost','mobileConsoleHost','mobileLogConsoleHost'])assert.match(html,new RegExp('id="'+host+'"'));
  assert.match(html,/<form id="commandForm"><label for="commandInput">/);
 }); // no duplicate controls or IDs
+
