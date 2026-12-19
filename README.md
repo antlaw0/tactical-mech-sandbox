@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.8**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.9**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=378)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=379)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -12,7 +12,7 @@ Choose **Strategic campaign** from the main menu and create a company. The comma
 
 - Credits, equipment ownership, spare parts, armor, jobs and the simulated clock save automatically in this browser, separately from sandbox garage builds.
 - Ammo consumption is charged on settlement (energy weapons incur no per-shot fee); armor repair/recovery is charged only when purchased. Daily salaries and base upkeep are charged when time advances across payroll.
-- Shop purchases install compatible parts, and removed parts become owned spares. Repair damaged mechs before changing their equipment. A destroyed chassis can be recovered for credits, including an overdraft if no other mech is operational.
+- Shop purchases can add compatible parts to spare inventory or install them immediately; removed parts become owned spares. Damaged mechs can refit without repairs: the same number of missing armor points carries forward, and a refit that would reduce current armor to zero is blocked. Destroyed mechs can browse and buy spares but must recover before fitting equipment. A destroyed chassis can be recovered for credits, including an overdraft if no other mech is operational.
 - Time advances in explicit steps or through operations; no offline progression. Reloading while a mission is in progress lets you resume from the saved deployment start, **not** the last combat turn. Save-policy enforcement is deferred. Use one campaign tab at a time.
 - All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Story and special missions, personnel ratings, research and multiplayer are not implemented.
 

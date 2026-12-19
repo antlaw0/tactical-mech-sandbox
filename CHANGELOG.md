@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.9 — December 19, 2026
+
+Remove the full-repair prerequisite for campaign part browsing and refits. Preserve absolute armor damage on direct and spare installations; prevent wreck revival or zero-armor swaps. Add purchase-to-spare-inventory as a separate transaction, with matching preview and state-validation checks.
+
 ## 0.37.8 — December 19, 2026
 
 Restore full line-by-line current mech statistics in the strategic garage, share loaded-weight inspection with the sandbox, and show exact current/projected installation values plus replaced parts and detailed specifications without mutating the campaign.

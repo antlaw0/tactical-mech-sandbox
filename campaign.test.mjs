@@ -146,15 +146,66 @@ test('loaded garage readout and installation preview match authoritative campaig
  assert.equal(JSON.stringify(s),original,'preview does not mutate saved state or credits');
  assert.throws(()=>C.previewPart(accept(s),'atlas','head-tactical',0),/Complete or abandon/);
 }); // exact installation previews
-test('mission injuries persist on launch and cannot be bypassed with free equipment swaps',()=>{
+test('mission injuries persist on launch and all refits preserve absolute damage',()=>{
  const s=accept(),g=C.createBattle(s);
  g.units[0].hp-=5;
- const next=C.settleContract(s,C.battleResult(s,g,true));
- assert.equal(C.shopChoices(next,'atlas').length,0);
- assert.throws(()=>C.equipPart(next,'atlas','head-tactical',0),/Repair the mech/);
+ g.units[1].hp-=30;
+ const next=C.settleContract(s,C.battleResult(s,g,true)),original=JSON.stringify(next);
+ for(const id of C.pilotIds){
+  const mech=next.mechs[id],damage=deriveBuild(mech.loadout.items).armor-mech.hp,choices=C.shopChoices(next,id);
+  assert.ok(choices.length,'damaged mechs retain compatible equipment choices');
+  for(const choice of choices){
+   const preview=C.previewPart(next,id,choice.id,choice.mount);
+   const projectedMax=deriveBuild(preview.loadout.items).armor;
+   if(preview.blockedReason){
+    assert.ok(projectedMax<=damage);
+    assert.throws(()=>C.equipPart(next,id,choice.id,choice.mount),/zero armor/);
+    continue;
+   } // no refit may create an unrecoverable or damage-erasing hull
+   const bought=C.equipPart(next,id,choice.id,choice.mount),installed=bought.mechs[id];
+   assert.equal(projectedMax-installed.hp,damage);
+   assert.equal(installed.hp,preview.hp);
+   assert.equal(C.repairQuote(installed),C.repairQuote(mech),'installation does not discount repair');
+  } // exhaust all legal choices for both wounded mechs
+ } // damage preservation across armor increases and decreases
+ assert.equal(JSON.stringify(next),original);
  const again=C.createBattle(C.acceptContract(next,next.board[0].id,['atlas']));
  assert.equal(again.units[0].hp,g.units[0].hp);
 }); // persistent damage
+test('purchase-only preserves loadouts, condition and installation IDs; spares can be fitted afterward',()=>{
+ const s=fresh();s.mechs.viper.hp=34;
+ const before=JSON.stringify(s),choice=C.shopChoices(s,'viper').find(p=>p.id==='head-standard');
+ const purchased=C.purchasePart(s,choice.id);
+ assert.deepEqual(purchased.mechs,s.mechs);
+ assert.equal(purchased.nextPart,s.nextPart);
+ assert.equal(purchased.credits,s.credits-choice.price);
+ assert.deepEqual(purchased.spares,[choice.id]);
+ assert.equal(JSON.stringify(s),before);
+ const fitted=C.equipPart(purchased,'viper',choice.id,choice.mount,true);
+ assert.equal(fitted.credits,purchased.credits);
+ assert.equal(fitted.mechs.viper.hp,38,'four additional armor points do not erase damage');
+ assert.ok(fitted.spares.includes('head-tactical'));
+ assert.throws(()=>C.purchasePart(s,'invalid'),/Unknown equipment/);
+ assert.throws(()=>C.purchasePart(accept(s),choice.id),/Complete or abandon/);
+ const poor={...s,credits:0,ledger:[]};
+ assert.throws(()=>C.purchasePart(poor,choice.id),/Insufficient credits/);
+}); // independent purchase and fit
+test('wrecks and critically damaged mechs remain browsable but cannot revive or erase damage by refitting',()=>{
+ const s=fresh();s.mechs.atlas.hp=1;s.mechs.viper.hp=0;
+ assert.ok(C.shopChoices(s,'atlas').some(p=>p.id==='head-tactical'));
+ const reduced=C.previewPart(s,'atlas','head-tactical',0);
+ assert.equal(reduced.hp,0);assert.match(reduced.blockedReason,/zero armor/);
+ assert.throws(()=>C.equipPart(s,'atlas','head-tactical',0),/zero armor/);
+ const choices=C.shopChoices(s,'viper');assert.ok(choices.length);
+ const part=choices.find(p=>p.id==='head-standard'),wreck=C.previewPart(s,'viper',part.id,part.mount);
+ assert.equal(wreck.hp,0);assert.match(wreck.blockedReason,/Recover/);
+ const purchased=C.purchasePart(s,part.id);
+ assert.throws(()=>C.equipPart(purchased,'viper',part.id,part.mount,true),/Recover/);
+ assert.equal(purchased.mechs.viper.hp,0);
+ const recovered=C.repairMech(purchased,'viper');
+ const fitted=C.equipPart(recovered,'viper',part.id,part.mount,true);
+ assert.equal(fitted.mechs.viper.hp,deriveBuild(fitted.mechs.viper.loadout.items).armor);
+}); // zero-armor cases preserve recovery requirement
 
 import {campaignCues} from './campaign-ui.js';
 test('strategic effects distinguish committed charges, payment, repair and installation',()=>{
@@ -165,6 +216,7 @@ test('strategic effects distinguish committed charges, payment, repair and insta
  assert.deepEqual(campaignCues(hour,day),['cash-register']);
  const bought=C.equipPart(s,'atlas','head-tactical',0);
  assert.deepEqual(campaignCues(s,bought,['install']),['cash-register','install']);
+ assert.deepEqual(campaignCues(s,C.purchasePart(s,'head-tactical')),['cash-register']);
  const fitted=C.equipPart(bought,'atlas','head-standard',0,true);
  assert.deepEqual(campaignCues(bought,fitted,['install']),['install']);
  const active=accept(s),g=C.createBattle(active);

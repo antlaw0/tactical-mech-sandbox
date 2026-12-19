@@ -184,36 +184,49 @@ function replacement(s,id,definitionId,mountIndex){
  check(pilotIds.includes(id),'Unknown mech.');
  const mech=s.mechs[id],part=catalog.find(p=>p.id===definitionId),mount=part?.mounts[mountIndex];
  check(part&&mount,'Invalid equipment mounting.');
- check(!repairQuote(mech),'Repair the mech before changing equipment.');
  const removed=mech.loadout.items.filter(item=>item.slots.some(slot=>mount.includes(slot)));
  check(!(removed.length===1&&removed[0].definitionId===definitionId&&removed[0].slots.length===mount.length),'That part is already installed.');
  const items=mech.loadout.items.filter(item=>!removed.includes(item));
  items.push(makeInstance(definitionId,[...mount],'campaign-part-'+s.nextPart));
  const loadout={...mech.loadout,items,magazines:{}}; // replenished magazines; reserve amounts remain unchanged
  const unit=E.buildUnit({id,team:'friendly'},items,loadout);
- return {loadout,hp:unit.max,removed,part}; // existing engine validates capacity, mandatory slots, and ammo weight
+ const damage=deriveBuild(mech.loadout.items).armor-mech.hp;
+ const hp=mech.hp===0?0:Math.max(0,unit.max-damage);
+ const blockedReason=mech.hp===0?'Recover this destroyed mech before installing equipment.':hp===0?'Installation would leave zero armor. Repair the mech before fitting this part.':null;
+ return {loadout,hp,removed,part,maxArmor:unit.max,blockedReason}; // preserve absolute damage; never revive or erase damage by swapping parts
 } // replacement
 export function previewPart(state,id,definitionId,mountIndex){
  idle(state);
  const next=replacement(state,id,definitionId,mountIndex);
- return {loadout:copy(next.loadout),hp:next.hp,removed:next.removed.map(item=>item.definitionId)}; // pure snapshot of the actual installation result
+ return {loadout:copy(next.loadout),hp:next.hp,removed:next.removed.map(item=>item.definitionId),blockedReason:next.blockedReason}; // pure snapshot of the actual installation result
 } // previewPart
 export function shopChoices(state,id){
- if(!pilotIds.includes(id)||repairQuote(state.mechs[id]))return [];
+ if(!pilotIds.includes(id))return [];
  const choices=[];
  for(const part of catalog){
   for(const [i,mount] of part.mounts.entries()){
    try{
     const next=replacement(state,id,part.id,i);
-    choices.push({id:part.id,mount:i,name:part.name+' — '+mount.map(s=>slotNames[s]).join(' + '),price:partPrice(part),armor:next.hp,spare:state.spares.includes(part.id)}); // legal builds only
+    choices.push({id:part.id,mount:i,name:part.name+' — '+mount.map(s=>slotNames[s]).join(' + '),price:partPrice(part),armor:next.maxArmor,spare:state.spares.includes(part.id)}); // legal builds only
    }catch{/* invalid or already fitted */} // omit invalid options
   } // mounts
  } // catalog
  return choices;
 } // shopChoices
+export function purchasePart(state,definitionId){
+ const s=copy(state);idle(s);
+ const part=catalog.find(p=>p.id===definitionId);
+ check(part,'Unknown equipment.');
+ const price=partPrice(part);
+ check(s.credits>=price,'Insufficient credits.');
+ post(s,'Spare purchase: '+part.name,-price,'purchase');
+ s.spares.push(part.id);
+ return validateCampaign(s);
+} // purchase to inventory without changing any mech or consuming an instance ID
 export function equipPart(state,id,definitionId,mountIndex,useSpare=false){
  const s=copy(state);idle(s);
  const next=replacement(s,id,definitionId,mountIndex),price=partPrice(next.part);
+ check(!next.blockedReason,next.blockedReason);
  if(useSpare){
   const index=s.spares.indexOf(definitionId);check(index>=0,'No owned spare available.');s.spares.splice(index,1);
  }else{
@@ -221,6 +234,6 @@ export function equipPart(state,id,definitionId,mountIndex,useSpare=false){
  } // acquisition
  s.nextPart++;
  s.spares.push(...next.removed.map(item=>item.definitionId));
- s.mechs[id]={loadout:next.loadout,hp:next.hp}; // fully repaired hull, no free repair from swapping
+ s.mechs[id]={loadout:next.loadout,hp:next.hp}; // preserve hull damage on every successful installation
  return validateCampaign(s);
 } // equipPart

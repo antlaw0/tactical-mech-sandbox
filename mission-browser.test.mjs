@@ -613,6 +613,30 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#restart').click();
    assert.match(await page.locator('#campaignDebriefSummary').textContent(),/ABANDONED/);
    assert.equal((await saved()).credits,pending.credits,'no payment on abandonment with no shots fired');
+   // Reopen a saved, wounded Viper fixture, then exercise the real shop controls.
+   await page.locator('#campaignBack').click();
+   await page.evaluate(()=>{const key='tactical-mech.campaign.v1',s=JSON.parse(localStorage.getItem(key));s.mechs.viper.hp=34;localStorage.setItem(key,JSON.stringify(s));}); // test-only persistent injury fixture
+   await page.locator('#openCampaign').click();
+   await page.locator('#campaignGarageTab').click();
+   await page.locator('#campaignMech').selectOption('viper');
+   await page.locator('#campaignShopTab').click();
+   await page.locator('#campaignSlot').selectOption('head');
+   await page.locator('#campaignPart').selectOption('head-standard:0');
+   const armorRow=page.locator('#campaignPartComparisonRows tr').filter({has:page.getByRole('rowheader',{name:'Armor',exact:true})});
+   assert.match(await armorRow.locator('td').first().textContent(),/^34 of /);
+   assert.match(await armorRow.locator('td').last().textContent(),/^38 of /);
+   assert.match(await page.locator('#campaignMechSummary').textContent(),/Damaged/);
+   const wounded=await saved();
+   await page.locator('#campaignBuyOnly').click();
+   const stock=await saved();
+   assert.deepEqual(stock.mechs,wounded.mechs);
+   assert.equal(stock.spares.length,wounded.spares.length+1);
+   assert.ok(stock.credits<wounded.credits);
+   await page.locator('#campaignFitSpare').click();
+   const fitted=await saved();
+   assert.equal(fitted.mechs.viper.hp,38);
+   assert.equal(fitted.credits,stock.credits,'owned spare installation has no cash charge');
+   assert.ok(await page.locator('#campaignBuyOnly').isVisible());
    await page.locator('#campaignBack').click();
    assert.equal(await page.locator('main > #audioSettings').count(),1);
    assert.equal(await page.locator('#campaignSettingsHost #audioSettings').count(),0);

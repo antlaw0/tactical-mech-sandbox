@@ -1,5 +1,5 @@
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=378';
+import * as C from './campaign.js?v=379';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=330';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=378';
@@ -155,7 +155,9 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
  } // renderMissions
  function mechRows(id,mech){
   const stats=inspectLoadout(id,mech.loadout);
-  return loadoutStatRows(stats,mech.hp+' of '+stats.armor);
+  const rows=loadoutStatRows(stats,mech.hp+' of '+stats.armor);
+  if(mech.hp===0&&stats.valid)rows.find(([label])=>label==='Loadout')[1]='Valid equipment; zero armor prevents deployment.';
+  return rows;
  } // shared full statistics, including persistent armor and loaded ammo
  function renderMechStats(rows){
   const holder=$('campaignMechStats');holder.replaceChildren();
@@ -182,7 +184,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
  function renderShop(){
   if(!state)return;
   const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech);
-  $('campaignMechSummary').textContent=pilotName(id)+': '+(mech.hp===0?'Recovery required.':cost?'Repair before changing equipment.':'Operational.');
+  $('campaignMechSummary').textContent=pilotName(id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
   renderMechStats(mechRows(id,mech));
   lines($('campaignEquipment'),mech.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
   $('campaignRepair').textContent='Repair / recover '+pilotName(id)+' — '+number(cost);
@@ -209,14 +211,18 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   const part=selectedPart(),id=$('campaignMech').value;
   $('campaignPartSummary').textContent=part?(partById(part.id).description??part.name):'No compatible changes available.';
   $('campaignPartPreview').hidden=!part;
+  let blocked=false;
   if(part){
    const preview=C.previewPart(state,id,part.id,part.mount);
+   blocked=!!preview.blockedReason;
+   $('campaignInstallNotice').textContent=preview.blockedReason??'Installation preserves accumulated armor damage. No repair is included.';
    $('campaignPartReplaces').textContent=preview.removed.length?'Replaces '+preview.removed.map(key=>partById(key).name).join(', ')+'. Replaced parts go to spare inventory.':'Fills an empty mount; no equipment removed.';
    renderComparison(mechRows(id,state.mechs[id]),mechRows(id,preview));
    lines($('campaignPartSpecs'),partText(partById(part.id)));
   } // exact engine-validated draft, never deduct credits or modify the saved mech during preview
-  $('campaignBuy').disabled=!part||state.credits<part.price;
-  $('campaignFitSpare').disabled=!part?.spare;
+  $('campaignBuyOnly').disabled=!part||state.credits<part.price;
+  $('campaignBuy').disabled=!part||blocked||state.credits<part.price;
+  $('campaignFitSpare').disabled=!part?.spare||blocked;
  } // renderPart
  function render(){
   $('campaignNew').hidden=!!state||!usable;
@@ -288,6 +294,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
  $('campaignSlot').onchange=renderShopChoices;
  $('campaignPart').onchange=renderPart;
  $('campaignRepair').onclick=()=>act(s=>C.repairMech(s,$('campaignMech').value),'Mech repaired. Campaign saved.',['repair']);
+ $('campaignBuyOnly').onclick=()=>{const p=selectedPart();if(p)act(s=>C.purchasePart(s,p.id),'Purchased and added to spare inventory. Campaign saved.');}; // purchase only, cash cue but no installation cue
  $('campaignBuy').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount),'Purchased and installed. Campaign saved.',['install']);}; // purchase
  $('campaignFitSpare').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount,true),'Owned part installed. Campaign saved.',['install']);}; // use stock
  function deploy(){
