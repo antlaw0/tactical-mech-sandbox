@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.37.0 (command interface updated December 18, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For proposed command vocabulary, equipment identity, clarification and reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. No strategic runtime exists yet.
+Quick routing index for prototype 0.37.1 (command parser updated December 19, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For expanded command vocabulary, weapon clarification, and proposed equipment identity/reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. No strategic runtime exists yet.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -11,7 +11,7 @@ Quick routing index for prototype 0.37.0 (command interface updated December 18,
 | Parts, weapon stats, loadouts | `equipment.js`: catalog, partById, deriveBuild, presets; `loadout-presets.js`; `garage.js`: inspectLoadout, getLoadouts, refreshDeployment | engine.test.mjs, preset-matrix.test.mjs |
 | Maps, squads and setup | `scenarios.js`: scenarios, combatants, composeEncounter, validateScenario; `main.js`: encounterConfig, createRoster, start | engine.test.mjs, fog.test.mjs |
 | Tactical command registry | tactical-commands.js: commands, resolveShortcut, createCommandDispatcher, keyboardHelpText; main.js: dispatchCommand | tactical-commands.test.mjs, mission-browser.test.mjs |
-| Typed command console | tactical-console.js: parseOrder, orderHelp, createOrderHistory; main.js: syncConsoleLayout, openCommandConsole, consoleContext, commandForm submit | tactical-console.test.mjs (via mission-layout), mission-browser.test.mjs |
+| Typed command console | tactical-console.js: parseOrder, resolveClarification, orderHelp, createOrderHistory; main.js: syncConsoleLayout, openCommandConsole, consoleContext, submitConsoleOrder (pending clarification and validated dispatch) | tactical-console.test.mjs (via mission-layout), mission-browser.test.mjs |
 | Native voice commands | voice-commands.js: createVoiceController, extractVoiceOrder; main.js: submitConsoleOrder, voicePermitted, voiceBlocked, F8 and Voice toggle | voice-commands.test.mjs, mission-browser.test.mjs (mock recognition), real microphone/AT testing |
 | Combat UI and keyboard/accessibility | `main.js`: render, refreshCursor, openActions, activateSquare, cycleCombatant, enterKeyboardMode, fireAt, showPanel, focusControl, revealCursor, setExpanded; `index.html`, `style.css` | browser/NVDA/VoiceOver; engine tests if rules affected |
 | Visual overlays and responsive map | `main.js`: render, coveredBy, boardPreference, overwatchWarning; `mission-layout.js`: gridSize, revealOffset, panOffset; `style.css`, `index.html` | mission-layout.test.mjs, mission-browser.test.mjs, fog privacy |
@@ -27,7 +27,7 @@ Quick routing index for prototype 0.37.0 (command interface updated December 18,
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
 - `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=370`; version also appears in the visible header and battle report (0.37.0). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `index.html` loads `main.js?v=371`; version also appears in the visible header and battle report (0.37.1). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands
@@ -37,5 +37,6 @@ node --experimental-default-type=module --test engine.test.mjs fog.test.mjs pres
 node --experimental-default-type=module simulate.mjs 20 first-contact 1
 node --experimental-default-type=module --check main.js
 ```
-For a fast targeted check, pass only the affected test file(s). CI includes geometry/panel contract tests and a separate Playwright WebKit/Chromium smoke job on PRs and main. To run locally: `npm install --no-save --no-package-lock playwright@1.62.1`, `npx playwright install chromium webkit`, `node --test mission-browser.test.mjs`. CI currently omits pilot-radio.test.mjs; run it explicitly for radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
+For a fast targeted check, pass only the affected test file(s). CI includes geometry/panel contract tests and a separate Playwright WebKit/Chromium smoke job on PRs and main. To run locally: `npm install --no-save --no-package-lock playwright@1.62.1`, `npx playwright install chromium webkit`, `node --test mission-browser.test.mjs`. CI includes pilot-radio.test.mjs; still run it explicitly for targeted radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
+
 

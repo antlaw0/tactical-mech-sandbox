@@ -281,3 +281,83 @@ for(const [name,browserType,viewport,mobile] of [
  }); // browser layout scenario
 } // viewport matrix
 
+
+
+// Real mounted weapons, shared typed/voice dispatch, and a pending order that never commits itself.
+test('weapon clarification and unit-first orders in Chromium',async()=>{
+ const browser=await chromium.launch();
+ try {
+  const page=await browser.newPage({viewport:{width:1280,height:800} /* desktop */});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+   window.voiceTestSessions=[];
+   Object.defineProperty(window,'SpeechRecognition',{configurable:true,value:class{
+    constructor(){window.voiceTestSessions.push(this);} // mock native recognition
+    start(){this.onstart?.();}
+    stop(){this.stopped=true;}
+    abort(){this.aborted=true;}
+    emit(text){const result=[{transcript:text} /* recognized text */];result.isFinal=true;this.onresult?.({resultIndex:0,results:[result]} /* final result */);}
+   } /* recognition double */});
+  }); // no actual microphone
+  await page.route('https://tactical.test/**',async route=>{
+   const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+   if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+   await route.fulfill({path});
+  }); // serve checkout
+  await page.goto('https://tactical.test/');
+  await page.evaluate(async()=>{
+   const {defaultLoadout} /* factory loadout */=await import('/engine.js?v=330');
+   const {loadoutPresets} /* actual dual laser preset */=await import('/loadout-presets.js?v=330');
+   localStorage.setItem('tactical-mech-sandbox.garage.v1',JSON.stringify({version:1,current:{atlas:defaultLoadout('atlas'),viper:loadoutPresets.find(p=>p.id==='viper-hover').makeLoadout()} /* real equipped lasers */,saved:[]} /* fixture */));
+  }); // seed existing garage save, no catalog changes
+  await page.reload();
+  await page.locator('#audioSettings summary').click();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])if(await page.locator('#'+id).isChecked())await page.locator('#'+id).uncheck();
+  await page.locator('#scenario').selectOption('ambush');
+  await page.locator('#defaultRoster').click();
+  await page.locator('#start').click();
+  await page.keyboard.press('F2');
+  const input=page.locator('#commandInput'),receipt=page.locator('#consoleResult'),stats=page.locator('#mobileStatus');
+  const issue=async text=>{await input.fill(text);await input.press('Enter');}; // native submission
+  const initial=await stats.textContent();
+  await issue('Viper laser Wraith');
+  assert.match(await receipt.textContent(),/Ambiguous weapon.*Laser.*Pulse laser/i);
+  assert.equal(await stats.textContent(),initial,'clarification does not select Viper or spend AP');
+  assert.equal(await input.inputValue(),'');
+  await input.press('ArrowUp');
+  assert.equal(await input.inputValue(),'Viper laser Wraith');
+  await issue('Viper laser right hand Wraith');
+  await page.waitForFunction(()=>document.getElementById('mobileStatus').textContent.includes('Viper'));
+  assert.doesNotMatch(await receipt.textContent(),/Ambiguous weapon/);
+  await issue('Viper ap');
+  await page.waitForFunction(()=>/\d+ of \d+ AP\./.test(document.getElementById('consoleResult').textContent));
+  const beforeWatch=await stats.textContent();
+  await issue('Viper overwatch laser');
+  assert.match(await receipt.textContent(),/Ambiguous weapon/);
+  assert.equal(await stats.textContent(),beforeWatch);
+  await issue('cancel');
+  assert.match(await receipt.textContent(),/Clarification canceled/);
+  await issue('pulselaser');
+  assert.equal(await stats.textContent(),beforeWatch,'cancel clears original intent');
+  await issue('Viper overwatch laser');
+  await issue('pulse laser');
+  await page.waitForFunction(()=>!document.getElementById('consoleResult').textContent.includes('Ambiguous weapon'));
+  assert.match(await receipt.textContent(),/overwatch/i);
+  // Both input sources use the same pending state.
+  await page.locator('#voiceToggle').click();
+  await page.locator('#voiceEnabled').check();
+  await page.locator('#voiceMode').selectOption('toggle');
+  await page.locator('#voiceToggle').click();
+  await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('Viper laser Wraith'));
+  await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('Ambiguous weapon'));
+  await issue('Atlas status'); // a fresh order replaces the pending one
+  await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('Atlas'));
+  await page.waitForFunction(()=>document.getElementById('voiceToggle').textContent==='Voice listening');
+  const fresh=await stats.textContent();
+  await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('pulse laser'));
+  await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('Specify an equipped weapon'));
+  assert.equal(await stats.textContent(),fresh,'stale voice reply cannot execute the earlier weapon order');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();} // release browser
+}); // clarification integration

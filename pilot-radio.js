@@ -20,6 +20,7 @@ export function callout(g,event){
  const after=k=>event.after.find(u=>u.id===k);
  const say=(speaker,priority,chance,lines)=>({speaker,priority,chance,lines:lines.split('|')} /* candidate */);
  if(!r?.ok)return;
+ if(event.type==='clarification'&&friendly(id))return say(id,4,1,'Go_ahead_Commander'); // temporary stock prompt; precise clarification is in telemetry
  if(event.type==='select'&&friendly(id))return say(id,0,.24,'Standing_by|Ready|Awaiting_orders|Go_ahead_Commander|Reading_you|What_s_the_plan');
  if(event.type==='intel'&&friendly(id)){
   if(event.count>1)return say(id,3,.7,'Multiple_contacts');
@@ -156,7 +157,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
   if(!who)return skip(row,'No pilot');
   if(unavailable())return skip(row,unavailable());
   if(source&&(!urgent||current.priority>=c.priority))return skip(row,'Transmission active');
-  if(!urgent&&start-last<(c.priority>=4?900:4000))return skip(row,'Radio cooldown');
+  if(row.trigger!=='clarification'&&!urgent&&start-last<(c.priority>=4?900:4000))return skip(row,'Radio cooldown');
   if(who===pilot&&start-spokenAt<5500&&c.priority<4)return skip(row,'Pilot cooldown');
   row.roll=Math.random();
   if(row.roll>=c.chance)return skip(row,'Probability failed');
@@ -166,6 +167,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
    if(pending!==row)return;
    let available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
    if(urgent&&!available.length)available=c.lines.filter(key=>index[who][key]);
+   if(row.trigger==='clarification'&&!available.length)available=c.lines.filter(key=>index[who][key]);
    if(!available.length)return skip(row,'Repeat or unavailable clip');
    const pick=list=>list[Math.floor(Math.random()*list.length)];
    const key=pick(available),[file,offset,size]=pick(index[who][key]);
@@ -272,3 +274,4 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
  } // settle
  return {stop,reset,volume,submit,select,settle}; // radio interface
 } // createRadio
+

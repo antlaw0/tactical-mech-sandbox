@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=370"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.0 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.1 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -79,7 +79,7 @@
 <div id="cursorPad" hidden role="application" tabindex="-1" aria-label="Battlefield keyboard navigation">Battlefield keyboard navigation</div>
 <details id="typedConsole"><summary>Command console</summary>
 <div id="mobileConsoleHost"><div id="consoleEntry"><form id="commandForm"><label for="commandInput">Tactical order</label><input id="commandInput" type="text" maxlength="240" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="commandHint" placeholder="Type an order or help"><button id="sendOrder" type="submit">Issue order</button></form>
-<p id="commandHint">Type or dictate one order, then press Enter or Issue order. Type help for commands. Up and Down recall orders. Escape returns to battlefield keyboard navigation. Use exact names; omit the mech name to command the active mech.</p>
+<p id="commandHint">Type or dictate one order, then press Enter or Issue order. Type help for commands. Up and Down recall orders. Escape returns to battlefield keyboard navigation. Use unit, action, target (Atlas moveto F5, Viper laser Reaper, Atlas ap). Omit the unit for the active mech. If asked to clarify a weapon, reply with its name or number, or type cancel.</p>
 <p id="consoleResult"></p></div></div>
 <details><summary>Order examples</summary><ul><li>help; help move; squad; weapons</li><li>Atlas move to G3 (or Golf three)</li><li>Viper overwatch with sniper rifle</li><li>Atlas report status</li><li>Atlas attack Enemy 1 with autocannon</li><li>Viper fire sniper rifle at Enemy 1</li><li>Viper reload sniper rifle</li><li>Atlas aim, Atlas brace, Atlas evade (one order at a time)</li><li>Select Viper; read square G3; scan battlefield; undo; repeat; skip presentation; end turn</li></ul><p>Use the full displayed name if more than one mech or mounted weapon has the same name. Only current enemy contacts can be named as targets.</p></details></details>
 <details id="cursorCommands"><summary>Cursor and unit commands</summary>
@@ -112,7 +112,8 @@
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<script type="module" src="main.js?v=370"></script></body></html>
+<script type="module" src="main.js?v=371"></script></body></html>
+
 
 
 

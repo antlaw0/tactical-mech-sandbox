@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseOrder,orderHelp,createOrderHistory} from './tactical-console.js';
+import {parseOrder,resolveClarification,orderHelp,createOrderHistory} from './tactical-console.js';
 import {commands} from './tactical-commands.js';
 const atlas={id:'f1',name:'Atlas (Friendly 1)',aliases:['Friendly 1'],weapons:[{id:'a',name:'Autocannon (Right arm)'}]}; // public friendly
 atlas.attacks=[...atlas.weapons,{id:'slam',name:'Body slam'}]; // intrinsic action
@@ -75,3 +75,49 @@ test('history is bounded, deduplicated, restores drafts and remains mission loca
  history.clear();
  assert.equal(history.navigate(-1,'draft'),'draft');
 }); // history
+
+
+test('consistent shorthand and natural variants use public unit, action and target IDs',()=>{
+ const heavy={id:'ha',name:'Heavy artillery (Left shoulder and Right shoulder)'}; // one multi-mount weapon
+ const armed={...atlas,weapons:[heavy],attacks:[heavy]}; // equipped artillery
+ const context={...view,units:[armed,viper],targets:[{id:'reaper',name:'Reaper Scout (Enemy 1)'}]} /* public identified contact */;
+ for(const text of ['Atlas heavy artillery Reaper','atlas heavyartillery reaper','Atlas engage Reaper with heavy artillery','Atlas fire heavy artillery at Reaper','Atlas shoot heavy artillery Reaper','fire Atlas heavy artillery at Reaper']){
+  assert.deepEqual(parse(text,context),{ok:true,id:'fireWeapon',unitId:'f1',targetId:'reaper',weaponId:'ha'},text);
+ } // same engine dispatch
+ for(const text of ['atlas moveto f5','Atlas advance to Foxtrot five','send Atlas to F5','reposition Atlas to F5']){
+  assert.deepEqual(parse(text,context),{ok:true,id:'moveTo',unitId:'f1',x:4,y:5},text);
+ } // coordinate convention
+ for(const text of ['Atlas ap','atlas action points','Atlas report AP','AP'])assert.deepEqual(parse(text,context),{ok:true,id:'consoleAP',unitId:'f1'},text);
+ assert.equal(parse('Atlas weapons',context).id,'consoleWeapons');
+ assert.equal(parse('finish turn',context).id,'endRound');
+ assert.equal(parse('Atlas heavy artillery hidden mech',context).ok,false);
+ assert.equal(parse('Atlas heavy artillery Reaper then aim',context).ok,false);
+ assert.equal(parse('Atlas heavy artillery Reaper',{...context,targets:[{id:'reaper',name:'Radar contact 1'}]}).ok,false);
+ assert.equal(parse('Atlas heavy artillery Reaper',{...context,targets:[...context.targets,{id:'r2',name:'Reaper Scout (Enemy 2)'}]}).ok,false);
+}); // predictable vocabulary and fog safety
+test('ambiguous designation returns only eligible public IDs; reply resolves exactly one mount',()=>{
+ const rifle={id:'r',name:'Laser rifle (Right hand)'},shotgun={id:'s',name:'Laser shotgun (Left hand)'};
+ const dual={...viper,weapons:[rifle,shotgun],attacks:[rifle,shotgun]} /* hypothetical future catalog names */;
+ const context={...view,units:[atlas,dual],targets:[{id:'w',name:'Wraith (Enemy 1)'}]};
+ const result=parse('Viper laser Wraith',context);
+ assert.equal(result.ok,false);
+ assert.match(result.message,/Laser rifle.*Laser shotgun/);
+ assert.deepEqual(result.clarification.weaponIds,['r','s']);
+ for(const reply of ['laserrifle','laser rifle','weapon one','1','right hand','use the laser rifle']){
+  assert.deepEqual(resolveClarification(reply,result.clarification,context),{ok:true,id:'fireWeapon',unitId:'f2',targetId:'w',weaponId:'r'},reply);
+ } // short reply retains original actor and target
+ assert.equal(resolveClarification('laser shotgun',result.clarification,context).weaponId,'s');
+ assert.equal(resolveClarification('laser',result.clarification,context).ok,false);
+ assert.equal(resolveClarification('weapon 9',result.clarification,context).ok,false);
+ assert.equal(resolveClarification('atlas aim',result.clarification,context),null);
+ assert.equal(resolveClarification('laser rifle',result.clarification,{...context,targets:[]}).ok,false);
+ assert.equal(resolveClarification('laser rifle',result.clarification,{...context,units:[atlas]}).ok,false);
+ assert.equal(parse('Viper laserrifle Wraith',context).weaponId,'r');
+ const current={...dual,weapons:[{id:'r',name:'Laser (Right hand)'},{id:'s',name:'Pulse laser (Left hand)'}]};
+ current.attacks=current.weapons;
+ const actual={...context,units:[atlas,current]};
+ const pending=parse('Viper overwatch laser',actual).clarification;
+ assert.equal(resolveClarification('pulselaser',pending,actual).id,'reserveWeapon');
+ assert.equal(resolveClarification('weapon 2',pending,actual).weaponId,'s');
+ assert.equal(parse('Viper reload laser',actual).clarification.id,'reloadWeapon');
+}); // clarification remains non-mutating

@@ -53,6 +53,11 @@ finally{Math.random=originalRandom;} // restore
 const success={ok:true}; // valid event
 const cue=(type,result=success)=>radio.callout(game,{type,actor:actor.id,result} /* action */);
 assert.equal(cue('select').lines.length,6);
+const clarify=cue('clarification');
+assert.equal(clarify.chance,1);
+assert.equal(clarify.priority,4);
+assert.ok(pools.every(pool=>clarify.lines.every(line=>pool[line])));
+assert.equal(radio.callout(game,{type:'clarification',actor:victim.id,result:success} /* hostile */),undefined);
 assert.equal(cue('move',{ok:true,path:[1,2]} /* route */).lines.length,7);
 const radar=radio.callout(game,{actor:actor.id,type:'intel',count:1,radar:true,result:success} /* blip */);
 assert.ok(!radar.lines.includes('Hostile_spotted'));
@@ -163,3 +168,4 @@ controls.results.checked=false;
 channel.submit(fogGame,[miss]);
 assert.equal(logs.at(-1).probability,.6);
 console.log('Radio checks passed');
+

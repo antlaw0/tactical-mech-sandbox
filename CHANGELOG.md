@@ -3,6 +3,7 @@
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)
+- 0.37.1: Unit–action–target command shorthand, compact/whole-word weapon names, expanded natural aliases, public callsign shorthand, named AP/current-max status, and bounded weapon clarification shared by typed and voice orders. Reply with name, mount or number, recall the original, or cancel. Temporary stock pilot prompt; no new audio clips, catalog/schema or combat rule changes.
 - December 18, 2026 documentation milestone (runtime unchanged): Anthony reported 0.36.9 command console and 0.37.0 native voice commands working well in live play. 0.37.0 commit 2a4c85c0802d2e48e41364c077eddfbac6fe29c2 had successful engine and browser-layout CI jobs (run 50385351315, mocked speech recognition). Browser/mode/AT details of the manual test were not specified. Phase 4 planning revised to avoid exhaustive weapon-specific speech, prioritize vocabulary, then equipment identity, clarification, reusable acknowledgments and compound orders. See current ROADMAP/ARCHITECTURE.
 - 0.37.0: Optional native browser voice commands: active hold or toggle F8, passive “Tactical command” wake prefix, native Voice toggle, explicit session opt-in, speech/modal pause, lifecycle shutdown and shared validated typed/voice dispatch. Browser provider may process speech remotely. No combat rules changed.
 - 0.36.9: Persistent desktop command line below telemetry, shared mobile Commands/Log input, successful-order clearing, bounded per-mission history, Escape to battlefield, help/squad/weapons orders and neutral command receipts. Combat behavior unchanged.
@@ -400,5 +401,6 @@ Assistant speech rate defaults to 1.8 times normal. Choose a rate from 1 to 3 in
 ## 0.33.2 tactical controls
 
 Press S for AP and status. A adds one Aim level. Use the same mount and target for repeated aimed attacks. P and T report estimated or analyzed hit chances and critical chance on hit. Switching between Brace, Evade and Overwatch requires confirmation.
+
 
 

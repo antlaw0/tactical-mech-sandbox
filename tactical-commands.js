@@ -6,6 +6,7 @@ export const commands=Object.freeze([
  ['consoleHelp','List accepted orders','',''],
  ['consoleSquad','List friendly squad','',''],
  ['consoleWeapons','List active mech weapons','',''],
+ ['consoleAP','Read named mech action points','',''],
  ['commandMech','Command named mech','',''],
  ['inspectSquare','Inspect named square','',''],
  ['returnSquare','Return to last square','','returnSquare'],
@@ -85,3 +86,4 @@ export function keyboardHelpText(singleKeys=true){
  return commands.filter(command=>command.shortcut&&(singleKeys||command.shortcut.length!==1)).map(command=>command.shortcut.replace('F2 Alt+Shift+C','F2 or Alt+Shift+C')+': '+command.label+'.').join(' ')+
  ' Shift with Alt or Ctrl plus F or E cycles backward. The first arrow after E or F explores from the active mech. Escape skips enemy presentation when playing and otherwise stays in battlefield mode. Tab or Shift+Tab exits. F8 controls optional voice recognition after enabling it in settings. In NVDA, use NVDA+Space if browse mode intercepts keys.'; // help generated from the same bindings
 } // keyboardHelpText
+
