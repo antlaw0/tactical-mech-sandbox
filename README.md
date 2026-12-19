@@ -1,10 +1,20 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.3**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.4**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=373)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=374)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
+
+## Strategic campaign prototype
+
+Choose **Strategic campaign** from the main menu and create a company. The command center starts with Atlas, Viper, 10,000 CR and three replenishing seeded contracts (routine, moderate, high risk). Choose a contract and squad, then deploy into the existing tactical combat interface. On victory, open Mission → Return to command center and review debrief. An unfinished deployment can be abandoned from Mission; payment is forfeited and time, ammo and armor consequences are recorded.
+
+- Credits, equipment ownership, spare parts, armor, jobs and the simulated clock save automatically in this browser, separately from sandbox garage builds.
+- Ammo consumption is charged on settlement (energy weapons incur no per-shot fee); armor repair/recovery is charged only when purchased. Daily salaries and base upkeep are charged when time advances across payroll.
+- Shop purchases install compatible parts, and removed parts become owned spares. Repair damaged mechs before changing their equipment. A destroyed chassis can be recovered for credits, including an overdraft if no other mech is operational.
+- Time advances in explicit steps or through operations; no offline progression. Reloading while a mission is in progress lets you resume from the saved deployment start, **not** the last combat turn. Save-policy enforcement is deferred. Use one campaign tab at a time.
+- All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Story and special missions, personnel ratings, research and multiplayer are not implemented.
 
 ## Controls
 Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode intercepts commands). Native buttons provide mobile and keyboard equivalents.

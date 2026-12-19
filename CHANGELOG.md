@@ -1,5 +1,10 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.4 — December 19, 2026
+
+First strategic vertical slice: create and save a company, seeded job board, simulated time and daily expenses, tactical deployment, itemized credit settlement, persistent condition, repairs and equipment purchase/spares. No combat rules changed. Browser mid-mission reload restarts deployment from saved start; no final Ironman policy. Added model tests and desktop/mobile end-to-end CI coverage; all balance values provisional.
+
+
 Not current rules. Historical descriptions, numbers, next milestones and verification claims may be superseded. Use GAME_DESIGN.md, ARCHITECTURE.md, ROADMAP.md and current source for current behavior. Read this file only for historical work.
 
 ## Recent release history (latest first)

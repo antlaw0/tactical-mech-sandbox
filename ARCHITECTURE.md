@@ -99,3 +99,7 @@ Keep command interpretation, equipment identification, validated combat dispatch
 
 See ROADMAP.md for remaining implementation order. The broader schema, non-weapon clarification and dedicated acknowledgments are still proposals.
 
+
+## First strategic campaign integration (0.37.4)
+
+See [STRATEGIC_DESIGN.md section 11](STRATEGIC_DESIGN.md#11-first-playable-campaign-slice-0374) for implemented rules and the versioned handoff. `campaign.js` owns deterministic campaign transitions and save validation; `campaign-ui.js` owns accessible command-center rendering and persistence orchestration. `main.js` launches a prepared engine game and delegates completion/abandonment to the controller. The engine, garage save and device preferences remain independent.

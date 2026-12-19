@@ -13,7 +13,10 @@ import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* sh
 import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=373';
 import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=373';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
+import {initCampaign} from './campaign-ui.js?v=374';
 const $=id=>document.getElementById(id);
+let campaignBattle=false; // campaign battle flag remains set until exit
+const campaign=initCampaign($,{storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},launch:game=>{A.init();start(false,game);},returnToSetup:()=>G.showSetup()}); // separate campaign controller
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
 const consoleHistory=createOrderHistory();
 let consoleAction=null; // exact currently dispatched console combat action
@@ -507,7 +510,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.37.3',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.37.4',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -779,6 +782,7 @@ function render(){
 } // render
 function finish(){
  const end=E.outcome(g);if(end&&!g.done){g.done=true;voiceControl?.stop('Mission complete. Voice listening off.');report(end,end.startsWith('Victory')?'victory':'defeat');} // end
+ if(end&&campaignBattle){campaign.finish(g);$('restart').textContent='Return to command center and review debrief';} // persist terminal result exactly once
 } // finish
 function planShot(){
  const msg=E.firingPlan(g,active(),target(),cursor.x,cursor.y);
@@ -826,24 +830,31 @@ function moveTo(x,y,reply){
 
 } // moveTo
 let lastEncounter=null;
-function start(restart=false){
+function start(restart=false,preparedCampaignGame=null){
  voiceControl?.stop();friendlyCycle=null;
  stopPhase();lastPhaseSummary='';
  let next;
- try{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
+ try{if(preparedCampaignGame){next=preparedCampaignGame;}else{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
+ campaignBattle=!!preparedCampaignGame;
+ $('campaign').hidden=true;$('campaignBattleStatus').hidden=!campaignBattle;$('campaignBattleStatus').textContent='';
+ $('restart').textContent=campaignBattle?'Abandon contract and return to command center':'Restart mission with same loadouts';
+ $('missionGarage').hidden=campaignBattle;$('missionMenu').hidden=campaignBattle;
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');$('cursorPad').hidden=true;clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
  g=next;pendingClarification=null;consoleHistory.clear();$('commandForm').reset();$('consoleResult').textContent='';$('typedConsole').open=false;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;combatLog.clear();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report(g.scenarioName+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
-$('restart').onclick=()=>start(true);
+$('restart').onclick=()=>campaignBattle?exitMission(false):start(true);
 function exitMission(toGarage){
- if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return;
+ if(campaignBattle){
+  if(!g.done&&!confirm('Abandon this contract? No payment; ammunition, armor damage and operation time will be recorded.'))return;
+  if(!campaign.finish(g,!g.done))return;
+ }else if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return; // sandbox exit unchanged
  pendingClarification=null;voiceControl?.stop();radio.stop('Mission closed');
  stopPhase();
  if($('squareMenu').open)closeActions(false);
  keyboardLocked=false;$('cursorPad').hidden=true;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
  $('setup').before($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));
- if(toGarage)G.showGarage();else G.showSetup();
+ if(campaignBattle){campaignBattle=false;campaign.open({debrief:true});}else if(toGarage)G.showGarage();else G.showSetup();
  syncMusicScreen();
 } // exitMission
 $('missionGarage').onclick=()=>exitMission(true);
@@ -921,7 +932,7 @@ bindAudioPreferences($,applyAudioPreferences,()=>localStorage);
 music.setHidden(document.hidden);
 syncMusicScreen();
 const screenObserver=new MutationObserver(syncMusicScreen);
-for(const id of ['setup','garage','game'])screenObserver.observe($(id),{attributes:true,attributeFilter:['hidden']} /* screen visibility */);
+for(const id of ['setup','garage','game','campaign'])screenObserver.observe($(id),{attributes:true,attributeFilter:['hidden']} /* screen visibility */);
 $('unit').onchange=()=>{friendlyCycle=null;commandUnit($('unit').value);A.play('select');render();const a=active();if(a){cursor={x:a.x,y:a.y};refreshCursor(false);revealCursor();} // follow newly commanded unit
  report($('stats').textContent);}; // unit selection
 $('target').onchange=()=>{targetId=$('target').value;A.play('select');render();const b=target();if(b){cursor={x:b.x,y:b.y};refreshCursor(false);revealCursor();} // follow explicitly selected target
@@ -1251,7 +1262,7 @@ $('commandForm').onsubmit=event=>{
 async function submitConsoleOrder(submitted,source='typed'){
  if(!g||$('game').hidden||document.querySelector('dialog[open]'))return;
  if(consoleBusy){if(source==='typed')consoleFeedback('Another order is still executing. Recall this order with Up to try again.',true);return;} // do not dispatch a concurrent order
- if(g.done){consoleFeedback('Mission complete. Restart or return to the menu.',true);return;} // no post-mission orders
+ if(g.done){consoleFeedback(campaignBattle?'Mission complete. Return to command center in the Mission panel.':'Mission complete. Restart or return to the menu.',true);return;} // no post-mission orders
  if(source==='voice'){consoleHistory.record(submitted);combatLog.append('Voice order: '+submitted,{type:'console'} /* recognized speech, never an engine observation */);} // voice leaves the typed draft intact
  const view=consoleContext(),previous=pendingClarification;
  pendingClarification=null; // a new full order supersedes the pending order

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=370"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.3 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.4 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -21,7 +21,64 @@
 <label><input id="pilotResults" type="checkbox" checked> Always announce pilot hits and misses</label>
 <label for="pilotVolume">Pilot volume</label> <input type="range" id="pilotVolume" min="0" max="100" value="55"></fieldset>
 <fieldset><legend>Combat assistant and presentation</legend><div><label for="phaseMode">Enemy phase presentation</label><select id="phaseMode"><option value="cinematic">Cinematic montage</option><option value="instant">Instant summary</option><option value="tactical" selected>Sequential Tactical</option><option value="detailed">Detailed narration</option></select></div><div><label><input type="checkbox" id="assistantVoice" checked> Combat assistant voice</label></div><div><label for="voiceVolume">Assistant voice volume</label><input id="voiceVolume" type="range" min="0" max="100" value="70"></div><div><label for="voiceRate">Assistant speech rate</label><select id="voiceRate"><option value="1">1 times normal</option><option value="1.2">1.2 times normal</option><option value="1.4">1.4 times normal</option><option value="1.6">1.6 times normal</option><option value="1.8" selected>1.8 times normal</option><option value="2">2 times normal</option><option value="2.25">2.25 times normal</option><option value="2.5">2.5 times normal</option><option value="3">3 times normal</option></select></div><div><label for="phaseSpeed">Effects presentation speed</label><select id="phaseSpeed"><option value="1" selected>Normal</option><option value="1.5">Fast</option><option value="2">Very fast</option></select></div></fieldset><p id="audioStatus" role="status">Audio not initialized</p></details>
-<section id="setup"><h2>Configure playtest encounter</h2><label for="scenario">Battlefield map</label><select id="scenario"></select><p id="scenarioDescription" role="status"></p><p>Choose up to five combatants on each side. Repeated selections deploy independent copies. Atlas and Viper use your current garage loadouts on either side. Changing maps preserves your roster.</p><fieldset><legend>Friendly squad (player controlled)</legend><div id="friendlyRoster"></div></fieldset><fieldset><legend>Enemy squad (AI controlled)</legend><p>Tactical intelligence sets the chance each round of considering known overwatch. Even elite pilots can take calculated risks or trigger hidden ambushes.</p><div id="enemyRoster"></div></fieldset><button id="defaultRoster">Restore selected map default combatants</button><p id="encounterSummary" role="status"></p><p>Destroy all hostile mechs. Each mech has equipment-derived armor, movement and action points. Weapons have different action point costs and lose accuracy at longer distances. Weapons consume loaded ammunition or Energy. Reload using the active mech actions or L in battlefield mode. Energy regenerates each turn. Enemy turns resolve when you end the round. Full cover blocks direct fire. Each intervening low-cover obstacle halves direct-fire accuracy. Indirect weapons arc over obstacles. Explosive attacks damage nearby mechs, including allies.</p><p id="deploymentStatus"></p><button id="enterGarage">Enter garage</button><button id="start">Start playtest</button></section>
+<section id="setup"><button id="openCampaign" type="button">Strategic campaign</button><h2>Configure playtest encounter</h2><label for="scenario">Battlefield map</label><select id="scenario"></select><p id="scenarioDescription" role="status"></p><p>Choose up to five combatants on each side. Repeated selections deploy independent copies. Atlas and Viper use your current garage loadouts on either side. Changing maps preserves your roster.</p><fieldset><legend>Friendly squad (player controlled)</legend><div id="friendlyRoster"></div></fieldset><fieldset><legend>Enemy squad (AI controlled)</legend><p>Tactical intelligence sets the chance each round of considering known overwatch. Even elite pilots can take calculated risks or trigger hidden ambushes.</p><div id="enemyRoster"></div></fieldset><button id="defaultRoster">Restore selected map default combatants</button><p id="encounterSummary" role="status"></p><p>Destroy all hostile mechs. Each mech has equipment-derived armor, movement and action points. Weapons have different action point costs and lose accuracy at longer distances. Weapons consume loaded ammunition or Energy. Reload using the active mech actions or L in battlefield mode. Energy regenerates each turn. Enemy turns resolve when you end the round. Full cover blocks direct fire. Each intervening low-cover obstacle halves direct-fire accuracy. Indirect weapons arc over obstacles. Explosive attacks damage nearby mechs, including allies.</p><p id="deploymentStatus"></p><button id="enterGarage">Enter garage</button><button id="start">Start playtest</button></section>
+<section id="campaign" hidden aria-labelledby="campaignHeading">
+<h2 id="campaignHeading" tabindex="-1">Strategic command center</h2>
+<button id="campaignBack" type="button">Return to tactical sandbox</button>
+<p id="campaignStatus" tabindex="-1" role="status" aria-atomic="true"></p>
+<form id="campaignNew"><div id="campaignCreate">
+<h3>Found a mercenary company</h3>
+<p>Start with Atlas, Viper, and 10,000 credits. Campaign equipment and progress are separate from your tactical sandbox.</p>
+<label for="campaignName">Company name</label>
+<input id="campaignName" required maxlength="60" type="text" autocomplete="off">
+<button type="submit">Create company</button>
+</div></form>
+<div id="campaignCompany" hidden>
+<h3 id="campaignCompanyName" tabindex="-1"></h3>
+<p>Balance: <strong id="campaignBalance"></strong></p>
+<p>Strategic time: <strong id="campaignTime"></strong></p>
+<p id="campaignNextEvent"></p>
+<section id="campaignPending" hidden aria-labelledby="campaignPendingHeading">
+<h3 id="campaignPendingHeading">Accepted deployment</h3>
+<p id="campaignPendingText"></p>
+<button id="campaignResume" type="button">Resume accepted deployment from start</button>
+<button id="campaignAbandon" type="button">Abandon accepted contract</button>
+</section>
+<section id="campaignDebrief" hidden aria-labelledby="campaignDebriefHeading">
+<h3 id="campaignDebriefHeading" tabindex="-1">Latest mission debrief</h3>
+<p id="campaignDebriefSummary"></p>
+<ul id="campaignDebriefRows"></ul>
+<h4>Mech condition</h4><ul id="campaignDamage"></ul>
+</section>
+<div id="campaignOperations">
+<h3>Job board</h3>
+<label for="campaignContract">Contract</label><select id="campaignContract"></select>
+<p id="campaignBriefing"></p>
+<fieldset><legend>Deployment squad</legend>
+<label><input type="checkbox" id="campaign-atlas" checked> <span id="campaign-atlas-label">Atlas</span></label>
+<label><input type="checkbox" id="campaign-viper" checked> <span id="campaign-viper-label">Viper</span></label>
+</fieldset>
+<button id="campaignDeploy" type="button">Accept contract and deploy</button>
+<h3>Strategic time</h3>
+<p>Time stays paused between actions. Advancing time or completing an operation processes daily salary and upkeep charges. No offline progression. If every mech is disabled, one recovery repair may put the balance below zero to prevent a dead end.</p>
+<button id="campaignHour" type="button">Advance 1 hour</button>
+<button id="campaignDay" type="button">Advance 1 day</button>
+<button id="campaignEvent" type="button">Advance to next payroll</button>
+<h3>Mech maintenance and equipment shop</h3>
+<label for="campaignMech">Mech</label>
+<select id="campaignMech"><option value="atlas">Atlas</option><option value="viper">Viper</option></select>
+<p id="campaignMechSummary"></p>
+<button id="campaignRepair" type="button">Repair mech</button>
+<details><summary>Installed equipment</summary><ul id="campaignEquipment"></ul></details>
+<label for="campaignPart">Compatible equipment and mount</label><select id="campaignPart"></select>
+<p id="campaignPartSummary"></p>
+<button id="campaignBuy" type="button">Purchase and install selected part</button>
+<button id="campaignFitSpare" type="button">Install owned spare instead</button>
+<details><summary>Spare parts inventory</summary><ul id="campaignSpares"></ul></details>
+</div>
+<details><summary>Recent transactions (latest 20)</summary><ul id="campaignLedger"></ul></details>
+</div>
+</section>
 <section id="garage" hidden aria-labelledby="garageHeading">
 <h2 id="garageHeading" tabindex="-1">Mech garage</h2>
 <p>Configure Atlas and Viper independently. Changes automatically save locally. Named loadouts can be loaded onto either mech. Combat never changes your saved starting equipment or ammunition.</p>
@@ -95,7 +152,7 @@
 </details>
 </section>
 <section id="panel-log" class="commandPanel" aria-label="Log panel" hidden><h3>Combat log</h3><button id="openLogConsole" type="button">Open command console</button><div id="mobileLogConsoleHost"></div><button id="repeatAction">Repeat last action result</button><button id="repeatPhase">Repeat enemy phase summary</button><button id="copyBattleReport">Copy diagnostic battle report</button><button id="showBattleReport">Show diagnostic battle report for manual copy</button><p>Diagnostic reports include hidden enemy positions and actions.</p><p id="battleReportStatus" role="status"></p><textarea id="battleReportText" aria-label="Complete battle report" readonly hidden rows="8" style="width:100%"></textarea><div id="mobileLogHost"><ol id="log" role="list" aria-label="Combat messages"></ol></div></section>
-<section id="panel-mission" class="commandPanel" aria-label="Mission panel" hidden><h3>Mission and settings</h3><button id="restart">Restart mission with same loadouts</button><button id="missionGarage">End playtest and enter garage</button><button id="missionMenu">End playtest and return to main menu</button>
+<section id="panel-mission" class="commandPanel" aria-label="Mission panel" hidden><h3>Mission and settings</h3><p id="campaignBattleStatus" role="status" hidden></p><button id="restart">Restart mission with same loadouts</button><button id="missionGarage">End playtest and enter garage</button><button id="missionMenu">End playtest and return to main menu</button>
 </section>
 </div>
 <section id="combatTerminal" aria-labelledby="telemetryTitle" hidden>
@@ -112,7 +169,7 @@
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<script type="module" src="main.js?v=373"></script></body></html>
+<script type="module" src="main.js?v=374"></script></body></html>
 
 
 

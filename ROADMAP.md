@@ -1,12 +1,13 @@
 # Tactical Mech Sandbox — status and roadmap
 
-Updated December 19, 2026; runtime 0.37.3. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
+Updated December 19, 2026; runtime 0.37.4. Current rules and implementation: [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md). Historical milestones, experiments and prior verification notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Implemented current state
 - Equipment-derived builds, garage/presets, resources, physical cover, Aim/Brace/Evade/Overwatch, melee/Body Slam, utilities, ongoing resistance shields, critical hits, friendly-fire confirmation, movement planning and conditional undo.
 - 19 configurable maps, up to 5 combatants per team; First Contact has fog, contacts, scan/masking/jam. Seeded AI, configurable enemy tactical intelligence and role-aware known-overwatch route scoring.
 - Accessible controls, full-window high-contrast battlefield, optional grid labels/blinking cursor, reachable/overwatch overlays, separate assistant narration and local sound effects. Per-step chassis audio, distance-scaled blast impact and separate destruction cue.
 - 1,056 prerecorded pilot clips for six voices, priority/probability logic, fog-confirmed results, ordered attack reports, independent radio settings and effect ducking, radio diagnostic export. Always announce pilot hits/misses is on by default; actual playback remains conditional.
+- First strategic campaign slice: local company save, seeded three-tier job board, controlled time and payroll, existing tactical handoff, idempotent mission accounting, persistent armor and shop/spares. See STRATEGIC_DESIGN.md section 11.
 - Headless simulation, regression suites and CI exist; 0.37.0 engine/browser CI passed; see CHANGELOG.md for the reported live voice test. CI now includes pilot-radio.test.mjs (0.37.1); 0.37.1 engine and browser jobs passed; 0.37.2 engine and browser CI passed; verify 0.37.3 CI and live audio.
 
 ## Release-first priority policy (December 18, 2026)
@@ -17,7 +18,7 @@ Anthony's prime directive: ship a working, accessible and enjoyable game; avoid 
 
 **Closed tactical beta (first playable release):** existing combat, garage/presets, curated scenario selection, keyboard/touch/AT-compatible gameplay, audio/telemetry, reliable mission completion/restart, feedback/reporting and documented controls. Test real desktop/mobile accessibility and fix blocking defects, state corruption and major balance problems. Existing typed and voice commands are valuable; continue testing them, but do not demand compound speech, expanded weapon schemas, procedural maps or campaign features before beta. No new content quota implied.
 
-**First campaign milestone (next independent vertical slice):** accept contract → launch an existing battle → return authoritative result → apply reward once → purchase/equip part → save/resume → repeat. No completed research tree, recruitment simulator or procedural generator prerequisite. Use a few curated missions, existing catalog and placeholders/fixture outcomes while developing. Integrate a single real battle before adding deeper strategic systems (move S3 handoff ahead of S2 depth).
+**First campaign milestone (implemented in 0.37.4; playtest and CI verification pending):** accept contract → launch an existing battle → return authoritative result → apply reward once → purchase/equip part → save/resume → repeat. No completed research tree, recruitment simulator or procedural generator prerequisite. Use a few curated missions, existing catalog and placeholders/fixture outcomes while developing. Integrate a single real battle before adding deeper strategic systems (move S3 handoff ahead of S2 depth).
 
 Relative priority (value/complexity/scope risk are qualitative; implementation dependencies still apply):
 
@@ -49,9 +50,9 @@ Scope guard: no AI-assisted development task should automatically include every 
 3. Improve AI-assisted development efficiency: targeted context via AGENTS.md and PROJECT_MAP.md, keep docs current, prefer targeted tests before broader regression. Radio tests now included in CI; consider categorized diagnostic export (not yet implemented).
 4. Test Phase 4A, narrow weapon clarification, 4D dedicated command radio and new contact reports live; prioritize broader clarification or equipment identity only after feedback. Review module boundaries incrementally when features justify it; do not refactor solely based on file length.
 
-## Parallel strategic layer — planned, not implemented
+## Parallel strategic layer — first slice implemented
 
-See [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for campaign management, scientists/engineers and personnel ratings, research and manufacturing, credits/shops/inventory, faction standing and contracts, procedural versus authored missions, briefing audio, autonomous enemies and special voiced rivals. Develop independently with simulated mission outcomes and a versioned mission launch/result handoff before integrating; the tactical sandbox and TCI Phase 4 remain separate workstreams. The recommended first strategic milestone is S0 (minimal campaign loop and interface design), not an overhaul of combat.
+See [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) for campaign management, scientists/engineers and personnel ratings, research and manufacturing, credits/shops/inventory, faction standing and contracts, procedural versus authored missions, briefing audio, autonomous enemies and special voiced rivals. Develop independently with simulated mission outcomes and a versioned mission launch/result handoff before integrating; the tactical sandbox and TCI Phase 4 remain separate workstreams. S0/S1 and the narrow S3 integration are implemented in 0.37.4; validate the loop before expanding. Next candidates are story/special contracts and optional personnel/research, not an overhaul of combat.
 
 ## Future, not committed to implementation
 

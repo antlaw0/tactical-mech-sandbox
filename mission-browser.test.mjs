@@ -416,3 +416,85 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // clarification integration
+
+// Real campaign battle, through the same visible command UI as sandbox combat.
+for(const [label,browserType,viewport,mobile] of [
+ ['campaign desktop',chromium,{width:1280,height:800},false],
+ ['campaign mobile',webkit,{width:390,height:844},true]
+]){
+ test(label,async()=>{
+  const browser=await browserType.launch();
+  try{
+   const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   await page.route('https://tactical.test/**',async route=>{
+    const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+    if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+    await route.fulfill({path});
+   }); // serve the checkout
+   await page.goto('https://tactical.test/');
+   await page.locator('#audioSettings summary').click();
+   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+   await page.locator('#openCampaign').click();
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignHeading');
+   await page.locator('#campaignName').fill('Test Corps');
+   // Fix only company creation seed; combat time and browser presentation stay normal.
+   await page.evaluate(()=>{window.campaignRealNow=Date.now;Date.now=()=>2;}); // seeded board
+   await page.locator('#campaignNew button').click();
+   await page.evaluate(()=>{Date.now=window.campaignRealNow;delete window.campaignRealNow;}); // restore wall time
+   assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
+   assert.match(await page.locator('#campaignContract option').first().textContent(),/Duel/);
+   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1'))); // inspect campaign only
+   await page.locator('#campaignDeploy').click();
+   await page.locator('#board [data-square]').first().waitFor();
+   assert.ok((await saved()).active);
+   await page.locator('[data-panel="view"]').click();
+   await page.locator('#openConsole').click();
+   const input=page.locator('#commandInput');
+   const issue=async command=>{await input.fill(command);await input.press('Enter');}; // actual UI orders
+   await issue('Atlas moveto F3');
+   await page.waitForFunction(()=>document.getElementById('mobileStatus').textContent.includes('Atlas F3'));
+   await issue('Atlas attack Enemy 1 with missile launcher');
+   await page.waitForFunction(()=>document.getElementById('mobileStatus').textContent.includes('AP 3'));
+   await issue('Atlas attack Enemy 1 with missile launcher');
+   await page.waitForFunction(()=>document.getElementById('round').textContent.startsWith('Victory'));
+   assert.equal((await saved()).credits,13860,'two missiles charged at 70, victory reward 4000');
+   assert.equal((await saved()).active,null,'result committed before leaving combat');
+   await page.locator('[data-panel="mission"]').click();
+   await page.locator('#restart').click();
+   assert.equal(await page.locator('#campaignDebrief').isVisible(),true);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDebriefHeading');
+   assert.equal(await page.locator('#campaignBalance').textContent(),'13,860 CR');
+   await page.locator('#campaignPart').selectOption('head-tactical:0');
+   await page.locator('#campaignBuy').click();
+   const purchased=await saved();
+   assert.ok(purchased.credits<13860&&purchased.spares.includes('head-standard'));
+   await page.locator('#campaignEvent').click();
+   await page.reload();
+   await page.locator('#openCampaign').click();
+   assert.match(await page.locator('#campaignTime').textContent(),/Day 2/);
+   assert.equal(await page.locator('#campaignCompanyName').textContent(),'Test Corps');
+   assert.deepEqual((await saved()).mechs,purchased.mechs);
+   await page.locator('#campaignDeploy').click();
+   await page.locator('#board [data-square]').first().waitFor();
+   await page.reload();
+   await page.locator('#openCampaign').click();
+   assert.equal(await page.locator('#campaignPending').isVisible(),true);
+   const pending=await saved();
+   await page.locator('#campaignResume').click();
+   await page.locator('#board [data-square]').first().waitFor();
+   await page.locator('[data-panel="mission"]').click();
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#restart').click();
+   assert.match(await page.locator('#campaignDebriefSummary').textContent(),/ABANDONED/);
+   assert.equal((await saved()).credits,pending.credits,'no payment on abandonment with no shots fired');
+   await page.locator('#campaignBack').click();
+   await page.locator('#start').click();
+   await page.locator('[data-panel="mission"]').click();
+   assert.equal(await page.locator('#restart').textContent(),'Restart mission with same loadouts');
+   assert.equal(await page.locator('#missionGarage').isVisible(),true);
+   assert.deepEqual(errors,[]);
+  }finally{await browser.close();} // always release browser
+ }); // actual campaign round trip
+} // desktop and mobile

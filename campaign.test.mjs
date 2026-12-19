@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from './campaign.js';
+import * as E from './engine.js';
+import {deriveBuild} from './equipment.js';
+
+const fresh=()=>C.newCampaign('Test Company',2);
+const accept=(s=fresh(),ids=['atlas','viper'])=>C.acceptContract(s,s.board[0].id,ids);
+const storage=()=>{
+ const values=new Map();
+ return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)}; // local storage double
+}; // storage
+
+test('new company has deterministic, replenishing board and isolated initial loadouts',()=>{
+ const s=fresh();assert.deepEqual(s,fresh());
+ assert.equal(s.credits,10000);
+ assert.deepEqual(s.board.map(c=>c.tier),[0,1,2]);
+ assert.equal(new Set(s.board.map(c=>c.id)).size,3);
+ for(const c of s.board){
+  const g=C.createBattle(C.acceptContract(s,c.id,['atlas','viper']));
+  assert.equal(g.units.filter(u=>u.team==='enemy').length,c.enemies.length);
+ } // each generated tier launches
+ assert.throws(()=>C.newCampaign(' '),/company name/);
+}); // company
+test('clock handles chronological recurring expenses once across save and reload',()=>{
+ let s=C.advanceClock(fresh(),23);
+ assert.equal(s.credits,10000);assert.equal(C.nextPayroll(s),1);
+ s=C.advanceClock(s,2);assert.equal(s.hour,25);assert.equal(s.credits,9150);
+ const disk=storage(),raw=C.writeCampaign(disk,s,null);s=C.readCampaign(disk).state;
+ assert.equal(s.ledger.filter(r=>r.reference==='day-1').length,3);
+ s=C.advanceClock(s,23);assert.equal(s.hour,48);assert.equal(s.credits,8300);
+ C.writeCampaign(disk,s,raw);
+ assert.throws(()=>C.writeCampaign(disk,s,raw),/another tab/);
+}); // clock
+test('save validation and failing writes preserve prior state',()=>{
+ const disk=storage(),s=fresh(),raw=C.writeCampaign(disk,s,null);
+ assert.deepEqual(C.readCampaign(disk).state,s);
+ assert.throws(()=>C.writeCampaign(disk,{...s,credits:1},raw),/ledger/);
+ assert.equal(disk.getItem(C.campaignKey),raw);
+ disk.setItem(C.campaignKey,'broken');
+ assert.throws(()=>C.readCampaign(disk));
+ assert.equal(disk.getItem(C.campaignKey),'broken');
+}); // saves
+test('deployment freezes strategy; accepted mission resumes at exact initial conditions',()=>{
+ const s=accept(),disk=storage();
+ C.writeCampaign(disk,s,null);
+ const loaded=C.readCampaign(disk).state,g=C.createBattle(s),resumed=C.createBattle(loaded);
+ assert.equal(g.seed,resumed.seed);assert.deepEqual(g.units,resumed.units);
+ assert.throws(()=>C.advanceClock(s,1),/current contract/);
+ assert.throws(()=>C.acceptContract(s,s.board[1].id,['atlas']),/current contract/);
+ assert.throws(()=>C.repairMech(s,'atlas'),/current contract/);
+ assert.throws(()=>C.battleResult(s,g),/not complete/);
+ g.campaignMissionId='other';
+ assert.throws(()=>C.battleResult(s,g,true),/does not match/);
+}); // handoff
+test('real engine ammo accounting excludes reloads and energy; settlement occurs once',()=>{
+ const s=accept(),g=C.createBattle(s),atlas=g.units[0],heavy=E.weaponsFor(atlas).find(w=>w.ammoType==='heavy');
+ // Use actual attack resolution against a nearby target; tactical coordinates changed only in fixture.
+ const enemy=g.units.find(u=>u.team==='enemy');
+ enemy.x=atlas.x+1;enemy.y=atlas.y;
+ const shot=E.resolveAction(g,atlas,{type:'attack',weapon:heavy,target:enemy});
+ assert.ok(shot.ok,shot.reasons?.join(','));
+ const loaded=atlas.magazines[heavy.id],energy=E.weaponsFor(atlas).find(w=>w.energyCost);
+ atlas.ap=atlas.maxAP;
+ const reload=E.resolveAction(g,atlas,{type:'reload',weapon:heavy});
+ assert.ok(reload.ok,reload.reasons?.join(','));
+ assert.ok(atlas.magazines[heavy.id]>loaded);
+ atlas.ap=atlas.maxAP;
+ if(enemy.hp>0)assert.ok(E.resolveAction(g,atlas,{type:'attack',weapon:energy,target:enemy}).ok);
+ // Independent fixture for terminal state; browser smoke tests exercise the visible tactical handoff.
+ for(const u of g.units.filter(v=>v.team==='enemy'))u.hp=0;
+ atlas.hp-=10;
+ const result=C.battleResult(s,g),next=C.settleContract(s,result);
+ assert.equal(next.credits,s.credits+s.board[0].reward-heavy.ammoCost*C.ammoPrices.heavy);
+ assert.equal(next.mechs.atlas.hp,atlas.hp);
+ assert.equal(next.lastReport.condition[0].repairCost,150);
+ assert.notEqual(next.board[0].id,s.board[0].id);
+ assert.equal(next.board[1].id,s.board[1].id);
+ assert.equal(next.active,null);assert.equal(next.hour,3);
+ assert.throws(()=>C.settleContract(next,result),/matching active contract/);
+ const repaired=C.repairMech(next,'atlas');
+ assert.equal(repaired.credits,next.credits-150);assert.equal(repaired.mechs.atlas.hp,atlas.max);
+}); // ammunition and settlement
+test('abandonment and defeat preserve consequences, recovery remains possible',()=>{
+ const s=accept(C.advanceClock(fresh(),23),['atlas']),g=C.createBattle(s);
+ const abandoned=C.settleContract(s,C.battleResult(s,g,true));
+ assert.equal(abandoned.lastReport.outcome,'abandoned');assert.equal(abandoned.lastReport.net,0);
+ assert.equal(abandoned.credits,9150);assert.equal(abandoned.hour,26);
+ let both=accept(),lost=C.createBattle(both);
+ for(const u of lost.units.filter(v=>v.team==='friendly'))u.hp=0;
+ both=C.settleContract(both,C.battleResult(both,lost));
+ assert.equal(both.lastReport.outcome,'defeat');assert.equal(both.mechs.atlas.hp,0);
+ assert.throws(()=>C.acceptContract(both,both.board[0].id,['atlas']),/operational/);
+ for(let i=0;i<15;i++)both=C.advanceClock(both,24);
+ assert.ok(both.credits<0);
+ both=C.repairMech(both,'atlas');assert.ok(both.mechs.atlas.hp>0);
+ assert.ok(C.createBattle(C.acceptContract(both,both.board[0].id,['atlas'])));
+}); // recovery
+test('fixture settlement validates all deltas, leaves original state untouched',()=>{
+ const s=accept(),g=C.createBattle(s),result=C.battleResult(s,g,true);
+ result.units[0].ammo.heavy=999999;
+ assert.throws(()=>C.settleContract(s,result),/consumption/);
+ assert.equal(s.credits,10000);assert.ok(s.active);
+ result.units[0].ammo.heavy=0;result.units[0].hp=-1;
+ assert.throws(()=>C.settleContract(s,result),/condition/);
+}); // atomic pure transitions
+test('shop purchases and spare fitting use existing build rules and do not mutate sandbox',()=>{
+ const s=fresh(),old=s.mechs.atlas.loadout.items.find(i=>i.slots.includes('head')),choice=C.shopChoices(s,'atlas').find(p=>p.id==='head-tactical');
+ assert.ok(choice);
+ const upgraded=C.equipPart(s,'atlas',choice.id,choice.mount);
+ assert.equal(upgraded.credits,s.credits-choice.price);
+ assert.ok(upgraded.spares.includes(old.definitionId));
+ const fit=C.shopChoices(upgraded,'atlas').find(p=>p.id===old.definitionId&&p.spare);
+ const restored=C.equipPart(upgraded,'atlas',fit.id,fit.mount,true);
+ assert.equal(restored.credits,upgraded.credits);
+ assert.ok(restored.spares.includes(choice.id));
+ assert.ok(deriveBuild(restored.mechs.atlas.loadout.items).valid);
+ assert.deepEqual(s.mechs.atlas.loadout,E.defaultLoadout('atlas'));
+ assert.throws(()=>C.equipPart(s,'atlas','invalid',0),/Invalid equipment/);
+}); // inventory
+test('mission injuries persist on launch and cannot be bypassed with free equipment swaps',()=>{
+ const s=accept(),g=C.createBattle(s);
+ g.units[0].hp-=5;
+ const next=C.settleContract(s,C.battleResult(s,g,true));
+ assert.equal(C.shopChoices(next,'atlas').length,0);
+ assert.throws(()=>C.equipPart(next,'atlas','head-tactical',0),/Repair the mech/);
+ const again=C.createBattle(C.acceptContract(next,next.board[0].id,['atlas']));
+ assert.equal(again.units[0].hp,g.units[0].hp);
+}); // persistent damage
