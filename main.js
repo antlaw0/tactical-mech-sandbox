@@ -13,7 +13,7 @@ import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* sh
 import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=375';
 import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=375';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
-import {initCampaign} from './campaign-ui.js?v=375';
+import {initCampaign} from './campaign-ui.js?v=376';
 const $=id=>document.getElementById(id);
 const developerMode=true; // Set false before shipping; never enable from URL, voice or user settings.
 let campaignBattle=false; // campaign battle flag remains set until exit
@@ -511,7 +511,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.37.5',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.37.6',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];

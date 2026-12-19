@@ -42,13 +42,98 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>pilotName(m.id)+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
- function renderBriefing(){
-  if(!state)return;
-  const c=state.board.find(v=>v.id===$('campaignContract').value);
-  if(!c)return;
-  const map=scenarioById(c.map);
-  $('campaignBriefing').textContent=c.sponsor+'. '+map.name+', '+map.width+' columns by '+map.height+' rows. Objective: eliminate hostile mechs. Estimated enemy force: '+c.enemies.length+' mech'+(c.enemies.length===1?'':'s')+'. '+(map.fog?'Fog of war; exact contacts unknown.':'Full battlefield visibility on deployment.')+' Victory payment '+number(c.reward)+'. Operational duration '+c.hours+' hours. Ammunition is deducted; repairs are purchased separately.';
- } // renderBriefing
+ const missionTabs=[...$('campaignMissionTabs').querySelectorAll('[role="tab"]')];
+ const missionDialog=$('campaignMissionDialog');
+ let missionInvoker=null,renderedBoard=null;
+ function selectMissionTab(tab,focus=false){
+  for(const item of missionTabs){
+   const selected=item===tab;
+   item.setAttribute('aria-selected',String(selected));
+   item.tabIndex=selected?0:-1;
+   $(item.getAttribute('aria-controls')).hidden=!selected;
+  } // roving tab stop and one visible panel
+  if(focus)tab.focus();
+ } // selectMissionTab
+ for(const tab of missionTabs){
+  tab.onclick=()=>selectMissionTab(tab,true);
+  tab.onkeydown=event=>{
+   const index=missionTabs.indexOf(tab),last=missionTabs.length-1;
+   const next=({ArrowRight:(index+1)%missionTabs.length,ArrowLeft:(index+last)%missionTabs.length,Home:0,End:last} /* tab navigation */)[event.key];
+   if(next===undefined)return;
+   event.preventDefault();selectMissionTab(missionTabs[next],true);
+  }; // tab keyboard handling
+ } // mission tabs
+ function selectedPilots(){
+  return C.pilotIds.filter(id=>$('campaign-'+id).checked&&!$('campaign-'+id).disabled);
+ } // current squad selection
+ function updateMissionActions(){
+  const disabled=!selectedPilots().length;
+  for(const button of section.querySelectorAll('[data-accept-mission]'))button.disabled=disabled;
+  $('campaignSquadHint').textContent=disabled?'No operational mechs selected. Select or repair a mech before accepting a mission.':'Selected squad will deploy immediately when you accept a mission.';
+ } // keep row actions in sync
+ function showMissionDetails(c,invoker){
+  const map=scenarioById(c.map),title=C.contractTitle(c);
+  missionInvoker=invoker;
+  $('campaignMissionTitle').textContent=title;
+  $('campaignMissionFlavor').textContent=c.sponsor+' is contracting an armed clearance operation at '+map.name+'. Your company has been called in to neutralize the hostile mech force and secure the area.';
+  lines($('campaignMissionParameters'),[
+   'Primary objective: eliminate all hostile mechs.',
+   'Sponsor: '+c.sponsor,
+   'Battlefield: '+map.name+', '+map.width+' columns by '+map.height+' rows.',
+   'Operational duration: '+c.hours+' strategic hours.',
+   'Visibility: '+(map.fog?'Fog of war; locate contacts using sensors and visual reconnaissance.':'Full battlefield visibility once deployed.')
+  ]);
+  $('campaignMissionIntel').textContent='Estimated force: '+c.enemies.length+' hostile mech'+(c.enemies.length===1?'':'s')+'. Exact types, equipment and positions have not been disclosed in the briefing.';
+  lines($('campaignMissionRewards'),[
+   'Victory payment: '+number(c.reward)+'.',
+   'Defeat, draw or abandonment: no contract payment.',
+   'Ammunition consumption is deducted at settlement: '+Object.entries(C.ammoPrices).map(([type,price])=>type+' '+number(price)+' per round').join('; ')+'. Energy weapons have no per-shot charge.',
+   'Scheduled daily payroll and upkeep: '+number(C.dailyCosts.reduce((n,row)=>n+row[1],0))+', if due during the operation.',
+   'Armor damage persists. Repairs and recovery are paid separately if authorized.'
+  ]);
+  $('campaignMissionBonus').textContent='No bonus objectives or bonus payments are assigned to this contract.';
+  missionDialog.showModal();
+  $('campaignMissionTitle').focus();
+ } // public briefing only; no hidden spawn or equipment information
+ $('campaignMissionClose').onclick=()=>missionDialog.close();
+ missionDialog.addEventListener('close',()=>{
+  const invoker=missionInvoker;missionInvoker=null;
+  if(invoker?.isConnected&&!section.hidden)invoker.focus();
+ }); // restore even when opened with touch or dismissed with Escape
+ missionDialog.addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const close=$('campaignMissionClose');
+  // Close is the only sequential focus target; contain both Tab directions, including from the heading.
+  event.preventDefault();close.focus();
+ }); // explicit keyboard containment; native modal makes background inert
+ function renderMissions(){
+  // Generated contracts are all jobs. Main and special mission content is not implemented yet.
+  const boardKey=JSON.stringify(state.board);
+  if(renderedBoard!==boardKey){
+   const rows=$('missionRowsJobs');rows.replaceChildren();
+   for(const c of state.board){
+    const row=document.createElement('tr'),title=C.contractTitle(c);
+    const name=document.createElement('th');name.scope='row';name.textContent=title;row.append(name);
+    for(const value of [c.sponsor,number(c.reward),c.hours+' h']){
+     const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+    } // public columns
+    const actions=document.createElement('td');
+    const info=document.createElement('button');info.type='button';info.textContent='More info';
+    info.setAttribute('aria-label','More info: '+title);info.setAttribute('aria-haspopup','dialog');
+    info.onclick=()=>showMissionDetails(c,info);
+    const accept=document.createElement('button');accept.type='button';accept.textContent='Accept';
+    accept.setAttribute('aria-label','Accept: '+title);accept.dataset.acceptMission=c.id;
+    accept.onclick=()=>{
+     if(act(s=>C.acceptContract(s,c.id,selectedPilots()),'Deployment saved.')){
+      $('campaignResume').focus();deploy();
+     } // pending deployment remains available even on launch failure
+    }; // save accepted contract before flight
+    actions.append(info,accept);row.append(actions);rows.append(row);
+   } // native table rows with contextual action names
+   renderedBoard=boardKey;
+  } // preserve controls and focus across unrelated campaign updates
+  updateMissionActions();
+ } // renderMissions
  function renderShop(){
   if(!state)return;
   const id=$('campaignMech').value,mech=state.mechs[id],stats=deriveBuild(mech.loadout.items),cost=C.repairQuote(mech);
@@ -86,15 +171,13 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
    const mission=state.board.find(c=>c.id===state.active.id);
    $('campaignPendingText').textContent=C.contractTitle(mission)+'. Assigned: '+state.active.pilots.map(pilotName).join(', ')+'. This prototype saves the accepted contract, not individual combat turns. Resume restarts this deployment from its saved starting conditions.';
   }else{
-   selectOptions($('campaignContract'),state.board.map(c=>[c.id,C.contractTitle(c)+' — '+number(c.reward)]));
-   renderBriefing();
    for(const id of C.pilotIds){
     const input=$('campaign-'+id),mech=state.mechs[id];
     input.disabled=mech.hp===0;
     if(input.disabled)input.checked=false;
     $('campaign-'+id+'-label').textContent=pilotName(id)+', '+mech.hp+' armor'+(mech.hp===0?' — recovery required':'');
    } // explicit deployable condition
-   $('campaignDeploy').disabled=!C.pilotIds.some(id=>$('campaign-'+id).checked&&!$('campaign-'+id).disabled);
+   renderMissions();
    renderShop();
   } // between missions
   renderReport();
@@ -115,6 +198,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
    const loaded=C.readCampaign(storage);
    state=loaded.state;raw=loaded.raw;usable=true;status('Campaign saved on this device. Only use one campaign tab at a time.');
   }catch(error){state=null;usable=false;status('Campaign could not be opened: '+error.message+'. Existing save has not been changed.');} // no destructive reset
+  selectMissionTab($('missionTabJobs'));
   render();
   (debrief&&state?.lastReport?$('campaignDebriefHeading'):$('campaignHeading')).focus();
  } // open
@@ -125,8 +209,7 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
   if(!usable||state)return;
   if(act(()=>C.newCampaign($('campaignName').value),'Company created. Campaign saved.'))$('campaignCompanyName').focus();
  }; // create one local campaign
- $('campaignContract').onchange=renderBriefing;
- for(const id of C.pilotIds)$('campaign-'+id).onchange=()=>{$('campaignDeploy').disabled=!C.pilotIds.some(id=>$('campaign-'+id).checked&&!$('campaign-'+id).disabled);}; // selection
+ for(const id of C.pilotIds)$('campaign-'+id).onchange=updateMissionActions; // selection
  $('campaignHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour. Campaign saved.');
  $('campaignDay').onclick=()=>act(s=>C.advanceClock(s,24),'Advanced one day; daily expenses recorded. Campaign saved.');
  $('campaignEvent').onclick=()=>act(s=>C.advanceClock(s,C.nextPayroll(s)),'Advanced to payroll; daily expenses recorded. Campaign saved.');
@@ -143,10 +226,6 @@ export function initCampaign($,{storage,launch,returnToSetup,playCues=()=>{}} /*
    launch(game);
   }catch(error){status(error.message);} // accepted contract remains available on launch failure
  } // deploy
- $('campaignDeploy').onclick=()=>{
-  const pilots=C.pilotIds.filter(id=>$('campaign-'+id).checked&&!$('campaign-'+id).disabled);
-  if(act(s=>C.acceptContract(s,$('campaignContract').value,pilots),'Deployment saved.'))deploy();
- }; // save accepted mission before flight
  $('campaignResume').onclick=deploy;
  $('campaignAbandon').onclick=()=>{
   if(confirm('Abandon this accepted contract? No payment; operational time will pass.'))act(s=>C.settleContract(s,C.battleResult(s,C.createBattle(s),true)),'Contract abandoned. Campaign saved.');

@@ -1,14 +1,14 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.5**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.37.6**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=375)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=376)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
 ## Strategic campaign prototype
 
-Choose **Strategic campaign** from the main menu and create a company. The command center starts with Atlas, Viper, 10,000 CR and three replenishing seeded contracts (routine, moderate, high risk). Choose a contract and squad, then deploy into the existing tactical combat interface. On victory, open Mission → Return to command center and review debrief. An unfinished deployment can be abandoned from Mission; payment is forfeited and time, ammo and armor consequences are recorded.
+Choose **Strategic campaign** from the main menu and create a company. The command center starts with Atlas, Viper, 10,000 CR and three replenishing seeded contracts (routine, moderate, high risk). Select a deployment squad, then use the Mission / job board table to review and accept a contract. Main missions and Special missions have separate tabs and are empty until authored content is implemented. Use Left/Right or Home/End to move among tabs, and More info to open a modal briefing with rewards, known threats, parameters and bonus objectives. Escape or Close mission details returns focus to the triggering button. Accept saves the contract and immediately deploys into the existing tactical combat interface. On victory, open Mission → Return to command center and review debrief. An unfinished deployment can be abandoned from Mission; payment is forfeited and time, ammo and armor consequences are recorded.
 
 - Credits, equipment ownership, spare parts, armor, jobs and the simulated clock save automatically in this browser, separately from sandbox garage builds.
 - Ammo consumption is charged on settlement (energy weapons incur no per-shot fee); armor repair/recovery is charged only when purchased. Daily salaries and base upkeep are charged when time advances across payroll.
@@ -52,7 +52,7 @@ Open **Settings – audio** on the menu/garage or in the combat Mission panel. M
 - [GAME_DESIGN.md](GAME_DESIGN.md): current mechanics and constraints.
 - [ARCHITECTURE.md](ARCHITECTURE.md): implementation and interface contracts.
 - [ROADMAP.md](ROADMAP.md): current status, proposals and verification backlog.
-- [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md): proposed campaign layer and tactical integration boundary (not implemented).
+- [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md): campaign design and implemented first-slice tactical integration boundary.
 - [CHANGELOG.md](CHANGELOG.md): historical releases and balance experiments.
 
 Static native ES modules; no build step. Node 22+ for automated tests. Use the test commands in PROJECT_MAP.md; actual browser/audio and assistive-technology testing remains necessary.

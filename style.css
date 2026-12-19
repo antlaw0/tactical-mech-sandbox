@@ -177,3 +177,20 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 
 #voiceToggle{flex:none;min-height:44px;padding:.3rem;margin:0;font-size:.85rem;max-width:32%;overflow-wrap:anywhere} /* compact microphone state */
 #voiceToggle[aria-pressed=true]{background:#006046;color:white;border-color:#b5ffdc} /* armed microphone, with text state as well */
+
+
+/* Mission browser: native semantics and an independently scrollable narrow-screen table. */
+#campaignMissionTabs{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid #9caab0;margin-bottom:.65rem} /* tabs */
+#campaignMissionTabs [aria-selected=true]{background:#e0faff;color:#071517;font-weight:700;border:2px solid white} /* active tab */
+#campaignMissionTabs button{flex:1 1 auto} /* touch targets */
+.missionTableScroll{max-width:100%;overflow-x:auto;padding:4px;margin-bottom:1rem} /* keyboard-focusable scroll region */
+.missionTableScroll:focus-visible{outline-offset:-3px} /* visible scroll focus */
+.missionTable{width:100%;min-width:33rem;border-collapse:collapse;text-align:left} /* preserve native table semantics */
+.missionTable th,.missionTable td{padding:.55rem;border:1px solid #9caab0;vertical-align:top} /* clear headers and cells */
+.missionTable thead{background:#15232a} /* column headers */
+.missionTable td:last-child{min-width:7rem} /* row controls */
+.missionTable td button{display:block;width:100%;white-space:nowrap} /* accessible touch targets */
+#campaignMissionDialog{width:min(42rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:2px solid white} /* viewport-contained modal */
+#campaignMissionDialog::backdrop{background:rgb(0 0 0 / 75%)} /* visually isolate modal */
+#campaignMissionDialog h3{margin-top:1.2rem} /* briefing groups */
+#campaignMissionDialog li{margin:.35rem 0} /* readable detail */

@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.37.6 — December 19, 2026
+
+Replace strategic contract dropdown with accessible tabbed mission tables, per-row acceptance and native modal briefings. Current generated contracts remain jobs; main/special tabs await authored missions. No campaign schema or combat rule changes.
+
 ## 0.37.5 — December 19, 2026
 
 Add supplied cash-register, repair and installation sounds to successful strategic operations, garage installations and tactical repairs; position telemetry and native voice end-turn coverage. Hidden typed-only developer battle simulation and forced test outcomes gated by the release switch.

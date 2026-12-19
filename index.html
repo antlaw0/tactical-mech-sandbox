@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=370"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.5 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=376"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.37.6 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -51,14 +51,35 @@
 <h4>Mech condition</h4><ul id="campaignDamage"></ul>
 </section>
 <div id="campaignOperations">
-<h3>Job board</h3>
-<label for="campaignContract">Contract</label><select id="campaignContract"></select>
-<p id="campaignBriefing"></p>
+<h3 id="campaignMissionsHeading">Missions</h3>
 <fieldset><legend>Deployment squad</legend>
 <label><input type="checkbox" id="campaign-atlas" checked> <span id="campaign-atlas-label">Atlas</span></label>
 <label><input type="checkbox" id="campaign-viper" checked> <span id="campaign-viper-label">Viper</span></label>
 </fieldset>
-<button id="campaignDeploy" type="button">Accept contract and deploy</button>
+<p id="campaignSquadHint">Select one or more operational mechs before accepting a mission.</p>
+<div id="campaignMissionTabs" role="tablist" aria-labelledby="campaignMissionsHeading">
+<button type="button" id="missionTabMain" role="tab" aria-selected="false" aria-controls="missionPanelMain" tabindex="-1">Main missions</button>
+<button type="button" id="missionTabSpecial" role="tab" aria-selected="false" aria-controls="missionPanelSpecial" tabindex="-1">Special missions</button>
+<button type="button" id="missionTabJobs" role="tab" aria-selected="true" aria-controls="missionPanelJobs" tabindex="0">Mission / job board</button>
+</div>
+<div id="missionPanelMain" role="tabpanel" aria-labelledby="missionTabMain" hidden class="missionPanel">
+<div class="missionTableScroll" role="region" aria-label="Main missions table" tabindex="0">
+<table class="missionTable"><caption class="sr-only">Main missions</caption>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsMain"><tr><td colspan="5">No main missions available.</td></tr></tbody>
+</table></div></div>
+<div id="missionPanelSpecial" role="tabpanel" aria-labelledby="missionTabSpecial" hidden class="missionPanel">
+<div class="missionTableScroll" role="region" aria-label="Special missions table" tabindex="0">
+<table class="missionTable"><caption class="sr-only">Special missions</caption>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsSpecial"><tr><td colspan="5">No special missions available.</td></tr></tbody>
+</table></div></div>
+<div id="missionPanelJobs" role="tabpanel" aria-labelledby="missionTabJobs" class="missionPanel">
+<div class="missionTableScroll" role="region" aria-label="Mission / job board table" tabindex="0">
+<table class="missionTable"><caption class="sr-only">Mission / job board</caption>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsJobs"><tr><td colspan="5">No jobs available.</td></tr></tbody>
+</table></div></div>
 <h3>Strategic time</h3>
 <p>Time stays paused between actions. Advancing time or completing an operation processes daily salary and upkeep charges. No offline progression. If every mech is disabled, one recovery repair may put the balance below zero to prevent a dead end.</p>
 <button id="campaignHour" type="button">Advance 1 hour</button>
@@ -169,7 +190,16 @@
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<script type="module" src="main.js?v=375"></script></body></html>
+<dialog id="campaignMissionDialog" aria-labelledby="campaignMissionTitle">
+<h2 id="campaignMissionTitle" tabindex="-1"></h2>
+<button id="campaignMissionClose" type="button">Close mission details</button>
+<p id="campaignMissionFlavor"></p>
+<h3>Mission parameters</h3><ul id="campaignMissionParameters"></ul>
+<h3>Known hostile forces</h3><p id="campaignMissionIntel"></p>
+<h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
+<h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
+</dialog>
+<script type="module" src="main.js?v=376"></script></body></html>
 
 
 
