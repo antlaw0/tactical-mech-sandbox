@@ -3,11 +3,11 @@ import * as radio from './pilot-radio.js';
 import * as E from './engine.js';
 import fs from 'node:fs';
 const game=E.newGame(421);
-const catalog=JSON.parse(fs.readFileSync(new URL('pilots/index351.json',import.meta.url)));
+const catalog=JSON.parse(fs.readFileSync(new URL('pilots/index372.json',import.meta.url)));
 const pools=Object.values(catalog);
 assert.equal(pools.length,6);
 for(const pool of pools){
- assert.equal(Object.values(pool).flat().length,136);
+ assert.equal(Object.values(pool).flat().length,176);
  for(const key of Object.keys(pools[0]))assert.ok(pool[key]);
 } // identical coverage
 const roster=radio.assignPilots(game.units);
@@ -53,11 +53,55 @@ finally{Math.random=originalRandom;} // restore
 const success={ok:true}; // valid event
 const cue=(type,result=success)=>radio.callout(game,{type,actor:actor.id,result} /* action */);
 assert.equal(cue('select').lines.length,6);
-const clarify=cue('clarification');
+const feedback=(reason,id=actor.id)=>radio.callout(game,{type:'command-feedback',actor:id,feedback:reason} /* no fictitious combat action */);
+const clarify=feedback('weapon-choice');
 assert.equal(clarify.chance,1);
 assert.equal(clarify.priority,4);
-assert.ok(pools.every(pool=>clarify.lines.every(line=>pool[line])));
-assert.equal(radio.callout(game,{type:'clarification',actor:victim.id,result:success} /* hostile */),undefined);
+assert.equal(clarify.trigger,'clarification');
+assert.ok(clarify.lines.includes('More_than_one_weapon_matches_that_designation'));
+assert.ok(feedback('mount-choice').lines.includes('Which_mount'));
+assert.equal(feedback('weapon-choice',victim.id),undefined);
+assert.equal(feedback('unit-choice'),undefined);
+const required=new Set();
+for(const reason of ['confirmed','weapon-choice','mount-choice','weapon-needed','target-choice','destination','clarify','incomplete','unrecognized','target-unavailable','weapon-unavailable','range','sight','ap','mp','route','unloaded','overwatch','stance','energy','rejected','canceled']){
+ const candidate=feedback(reason);
+ assert.equal(candidate.speaker,actor.id);
+ assert.equal(candidate.chance,1);
+ for(const key of candidate.lines){
+  assert.ok(pools.every(pool=>pool[key]),reason+': '+key);
+  required.add(key);
+ } // six pilot profiles
+} // all feedback classes
+const previous=JSON.parse(fs.readFileSync(new URL('pilots/index351.json',import.meta.url)));
+let added=0;
+for(const [pilot,pool] of Object.entries(catalog)){
+ for(const [key,entries] of Object.entries(pool)){
+  if(previous[pilot][key])assert.deepEqual(entries.slice(0,previous[pilot][key].length),previous[pilot][key]);
+  for(const [path,offset,size] of entries.filter(entry=>entry[0].includes('-command372-'))){
+   added++;
+   assert.ok(required.has(key),key+' must have an actual feedback path');
+   const bytes=fs.readFileSync(new URL(path,import.meta.url)).subarray(offset,offset+size);
+   assert.equal(bytes.length,size);
+   assert.equal(bytes.subarray(0,4).toString(),'OggS');
+  } // new packed complete OGG stream
+ } // existing clips remain mapped
+} // per pilot
+assert.equal(added,240);
+for(const [message,reason] of [
+ ['Requires 2 action points; 0 remaining','ap'],['Requires 4 movement points; 0 remaining','mp'],
+ ['Out of range: range 10, maximum 8','range'],['Line of sight blocked by wall','sight'],
+ ['Requires 1 loaded heavy ammo; 0 remaining','unloaded'],['Melee cannot use overwatch','overwatch'],
+ ['Already braced','stance'],['Destination unreachable','route'],['Weapon not equipped','weapon-unavailable'],
+ ['Magazine full','rejected'],['Insufficient Energy','energy']
+])assert.equal(radio.rejectionReason([message]),reason);
+assert.equal(feedback('canceled').trigger,'command-canceled');
+assert.equal(feedback('rejected').trigger,'command-rejected');
+assert.equal(feedback('unrecognized').trigger,'command-unrecognized');
+const commanded={...event,commanded:true};
+assert.equal(radio.callout(game,commanded).trigger,'command-confirmation');
+assert.equal(radio.callout(game,{...commanded,result:{ok:false} /* invalid */}),undefined);
+assert.equal(radio.callout(game,{...attack,commanded:true}).priority,6);
+assert.equal(radio.callout({...game,fog:true},{...attack,commanded:true}).trigger,'command-confirmation');
 assert.equal(cue('move',{ok:true,path:[1,2]} /* route */).lines.length,7);
 const radar=radio.callout(game,{actor:actor.id,type:'intel',count:1,radar:true,result:success} /* blip */);
 assert.ok(!radar.lines.includes('Hostile_spotted'));
@@ -86,6 +130,10 @@ const logs=[];
 const controls={enabled:{checked:false} /* radio switch */,volume:{value:55} /* volume */ }; // preferences
 const channel=radio.createRadio(()=>null,controls);
 channel.reset(game.units,logs);
+channel.submit(fogGame,[{actor:'viper',type:'command-feedback',feedback:'weapon-choice'}]);
+assert.equal(logs.at(-1).trigger,'clarification');
+assert.equal(logs.at(-1).pilot,'viper');
+assert.equal(logs.at(-1).reason,'Muted');
 channel.submit(fogGame,[hidden]);
 assert.equal(logs.at(-1).reason,'No confirmed damage');
 channel.submit(fogGame,[observed]);

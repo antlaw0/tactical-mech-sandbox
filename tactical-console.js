@@ -1,7 +1,7 @@
 // Deterministic command grammar. Receives public descriptors only; never reads game state.
 const normalize=value=>String(value??'').toLowerCase().trim().replace(/[^a-z0-9]+/g,' ').trim();
 const compact=value=>normalize(value).replaceAll(' ','');
-const fail=message=>({ok:false,message} /* parser rejection */);
+const fail=(message,feedback='unrecognized',unitId)=>({ok:false,message,feedback,unitId} /* public parser rejection */);
 const success=(id,context={})=>({ok:true,id,...context} /* resolved order */);
 function names(item){
  const full=normalize(item.name),base=normalize(item.name.replace(/\s*\([^)]*\)\s*$/,''));
@@ -15,8 +15,8 @@ function identityNames(item){
 function resolve(items,query,kind){
  const matches=items.filter(item=>identityNames(item).some(name=>compact(name)===compact(query)));
  if(matches.length===1)return matches[0];
- if(matches.length>1)return fail('Ambiguous '+kind+' "'+query+'". Choose '+matches.map(item=>item.name).join('; ')+'.');
- return fail('Unknown '+kind+' "'+query+'". '+(items.length?'Available: '+items.map(item=>item.name).join('; ')+'.':'None available.'));
+ if(matches.length>1)return fail('Ambiguous '+kind+' "'+query+'". Choose '+matches.map(item=>item.name).join('; ')+'.',kind==='friendly mech'?'unit-choice':'target-choice');
+ return fail('Unknown '+kind+' "'+query+'". '+(items.length?'Available: '+items.map(item=>item.name).join('; ')+'.':'None available.'),kind==='friendly mech'?'unit-choice':'target-unavailable');
 } // no guessing or hidden contacts
 const phonetics='alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu'.split(' ');
 const digits='zero one two three four five six seven eight nine'.split(' ');
@@ -45,22 +45,23 @@ function weaponMatches(items,query){
 function chooseWeapon(items,query,unit,order){
  const matches=weaponMatches(items,query);
  if(matches.length===1)return success(order.id,{...order,weaponId:matches[0].id} /* resolved mount */);
- if(!matches.length)return fail('Unknown weapon "'+query+'". '+(items.length?'Available: '+items.map(item=>item.name).join('; ')+'.':'None available.'));
+ if(!matches.length)return fail('Unknown weapon "'+query+'". '+(items.length?'Available: '+items.map(item=>item.name).join('; ')+'.':'None available.'),'weapon-unavailable',unit.id);
  const pending={...order,weaponIds:matches.map(item=>item.id),query} /* only public IDs */;
  return clarification(unit,matches,pending);
 } // chooseWeapon
 function clarification(unit,matches,pending){
  const choices=matches.map((item,i)=>'weapon '+(i+1)+', '+item.name);
  const message='Ambiguous weapon. '+unit.name+' has '+ (matches.length===2?'two':matches.length)+' weapons with that designation. Did you mean '+choices.join('; or ')+'? Reply with the weapon name or number, enter a new order, or cancel.';
- return {...fail(message),clarification:pending} /* no action until resolved */;
+ const sameModel=new Set(matches.map(item=>normalize(item.name.replace(/\s*\([^)]*\)\s*$/,'')))).size===1;
+ return {...fail(message,sameModel?'mount-choice':'weapon-choice',unit.id),clarification:pending} /* no action until resolved */;
 } // clarification
 export function resolveClarification(input,pending,context){
  const unit=context.units.find(item=>item.id===pending.unitId);
  const target=pending.targetId?context.targets.find(item=>item.id===pending.targetId):true;
- if(!unit||!target)return fail('Clarification expired. Check current units and contacts and issue a new order.');
+ if(!unit||!target)return fail('Clarification expired. Check current units and contacts and issue a new order.',unit?'target-unavailable':'unit-choice',unit?.id);
  const pool=pending.id==='fireWeapon'?unit.attacks:unit.weapons;
  const matches=pending.weaponIds.map(id=>pool?.find(item=>item.id===id));
- if(matches.some(item=>!item))return fail('Clarification expired. Issue the complete order again.');
+ if(matches.some(item=>!item))return fail('Clarification expired. Issue the complete order again.','weapon-unavailable',unit.id);
  if(typeof input!=='string'||input.length>240)return null;
  const text=normalize(input).replace(/^(?:use |the )+/,'');
  const number=text.match(/^(?:weapon )?(\d+|one|two|three|four|five|six|seven|eight|nine)$/);
@@ -136,15 +137,20 @@ function verbAt(text){
 } // verbAt
 function shortAttack(args,unit,targets,context){
  const words=args.split(' '),items=unit.attacks??[],splits=[];
+ if(args.endsWith(' at')&&weaponMatches(items,args.slice(0,-3)).length)return fail('Specify the current enemy contact.','target-choice',unit.id);
  for(let i=1;i<words.length;i++){
   const weaponText=words.slice(0,i).join(' '),targetText=words.slice(i).join(' ').replace(/^at /,'');
   if(weaponMatches(items,weaponText).length)splits.push({weaponText,targetText,target:resolve(targets,targetText,'current enemy contact')} /* possible split */);
  } // match actual public mount names, then public target names
  const valid=splits.filter(split=>split.target.ok!==false);
- if(valid.length>1)return fail('Order has more than one interpretation. Use fire WEAPON at TARGET.');
+ if(valid.length>1)return fail('Order has more than one interpretation. Use fire WEAPON at TARGET.','clarify',unit.id);
+ if(!valid.length&&weaponMatches(items,args).length)return fail('Specify the current enemy contact.','target-choice',unit.id);
  const split=valid[0]??splits.at(-1);
- if(!split)return fail('Specify an equipped weapon and current enemy contact. Example: Atlas heavy artillery Reaper.');
- if(split.target.ok===false)return split.target;
+ if(!split){
+  const feedback=!args?'incomplete':weaponMatches(items,args.replace(/ at$/,'')).length?'target-choice':resolve(targets,args,'current enemy contact').ok!==false?'weapon-needed':'unrecognized';
+  return fail('Specify an equipped weapon and current enemy contact. Example: Atlas heavy artillery Reaper.',feedback,unit.id);
+ } // no complete weapon and target pair
+ if(split.target.ok===false)return {...split.target,unitId:unit.id} /* public target rejection */;
  return chooseWeapon(items,split.weaponText,unit,{id:'fireWeapon',...context,targetId:split.target.id} /* shorthand attack */);
 } // shortAttack
 export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* public context */){
@@ -183,10 +189,10 @@ export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* 
  const context={unitId:unit.id} /* public identity */;
  if(verb==='move'){
   const square=coordinate(args.replace(/^to /,''),width,height);
-  return square.ok===false?square:success('moveTo',{...context,...square} /* destination */);
+  return square.ok===false?{...square,feedback:'destination',unitId:unit.id} /* invalid destination */:success('moveTo',{...context,...square} /* destination */);
  } // move
  if(['aim','brace','evade','status','ap','select','weapons'].includes(verb)){
-  if(args)return fail('Unexpected text after '+verb+'. Enter one order at a time.');
+  if(args)return fail('Unexpected text after '+verb+'. Enter one order at a time.','unrecognized',unit.id);
   return success(verb==='select'?'commandMech':verb==='ap'?'consoleAP':verb==='weapons'?'consoleWeapons':verb,context);
  } // no-argument actions
  if(verb==='shorthand')return shortAttack(args,unit,targets,context);
@@ -195,10 +201,10 @@ export function parseOrder(input,{units=[],targets=[],activeId,width,height} /* 
   if(!withWeapon&&!atTarget)return shortAttack(args,unit,targets,context);
   const targetText=withWeapon?withWeapon[1]:atTarget[2],weaponText=withWeapon?withWeapon[2]:atTarget[1];
   const target=resolve(targets,targetText,'current enemy contact');
-  if(target.ok===false)return target;
+  if(target.ok===false)return {...target,unitId:unit.id} /* public target rejection */;
   return chooseWeapon(unit.attacks??[],weaponText,unit,{id:'fireWeapon',...context,targetId:target.id} /* explicit attack */);
  } // natural attack
  const weaponText=args.replace(/^with /,'');
- if(!weaponText)return fail('Specify the weapon for '+verb+'.');
+ if(!weaponText)return fail('Specify the weapon for '+verb+'.','weapon-needed',unit.id);
  return chooseWeapon(unit.weapons??[],weaponText,unit,{id:verb==='overwatch'?'reserveWeapon':'reloadWeapon',...context} /* weapon action */);
 } // parseOrder

@@ -1,6 +1,6 @@
 # Project map
 
-Quick routing index for prototype 0.37.1 (command parser updated December 19, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For expanded command vocabulary, weapon clarification, and proposed equipment identity/reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. No strategic runtime exists yet.
+Quick routing index for prototype 0.37.2 (command radio updated December 19, 2026). Start here; read only the relevant files. [Architecture](ARCHITECTURE.md) gives contracts; [game design](GAME_DESIGN.md) gives rules; [roadmap](ROADMAP.md) gives remaining work. For expanded command vocabulary, weapon clarification, and proposed equipment identity/reusable radio acknowledgment design, see [Phase 4 design direction](ARCHITECTURE.md#phase-4-design-direction--proposed-not-implemented); implement only the approved stage. For strategic-layer design and the proposed campaign-to-tactical boundary, read [STRATEGIC_DESIGN.md](STRATEGIC_DESIGN.md) instead of loading unrelated combat implementation. No strategic runtime exists yet.
 
 | Task | Primary source / entry points | Relevant checks |
 |---|---|---|
@@ -26,8 +26,8 @@ Quick routing index for prototype 0.37.1 (command parser updated December 19, 20
 ## Assets and deployment
 - `music/`: streamed MP3 tracks, menu and Steel Front 1; registry in `music.js`. Add new screen entries or track pools without changing combat rules.
 - `sounds/`: local MP3 effects. `sound-samples.js` is the cue-to-filename map.
-- `pilots/index351.json`: **active** manifest, 816 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
-- `index.html` loads `main.js?v=371`; version also appears in the visible header and battle report (0.37.1). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
+- `pilots/index372.json`: **active** manifest, 1,056 clips, 6 pilots. Entries are arrays of [pack path, byte offset, byte count]. `pilots/index.json` is the older manifest. `pilots/*.bin` contain complete concatenated mono Ogg Vorbis clips; don't read binary packs unless validating/replacing actual assets.
+- `index.html` loads `main.js?v=372`; version also appears in the visible header and battle report (0.37.2). Changed imports have their own cache-busting URLs. GitHub Pages serves static files; no npm build or backend.
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands

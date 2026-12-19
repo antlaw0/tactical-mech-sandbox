@@ -1,4 +1,4 @@
-import {createRadio} /* radio factory */ from './pilot-radio.js?v=371';
+import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=372';
 import * as E from './engine.js?v=361';
 import * as A from './audio.js?v=364';
 import {createMusic} /* music factory */ from './music.js?v=364';
@@ -9,12 +9,13 @@ import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from '.
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
 import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=369';
-import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=371';
-import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=371';
+import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=372';
+import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=372';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
 const $=id=>document.getElementById(id);
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
 const consoleHistory=createOrderHistory();
+let consoleAction=null; // exact currently dispatched console combat action
 let pendingClarification=null; // one mission-local, non-mutating unresolved weapon order
 const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobileHost:$('mobileLogHost'),viewport:$('telemetryViewport'),jump:$('telemetryLatest'),media:terminalMedia,onLayout:syncConsoleLayout} /* shared log */);
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
@@ -46,8 +47,8 @@ const playerView=()=>({...E.knownGame(g,'friendly'),displayName:unitName,display
 const target=()=>playerView().units.find(u=>u.id===targetId&&E.alive(u));
 const contactAt=(x,y)=>E.lastKnown(g,'friendly').filter(contact=>contact.x===x&&contact.y===y).map(contact=>'Last known: '+contact.name+', round '+contact.round).join('. '); // historical marker
 let observations=[];
-function commandUnit(id){
- if(id!==unitId&&!phasePlaying&&!phaseCollecting)radio.select(g,id);
+function commandUnit(id,chatter=true){
+ if(chatter&&id!==unitId&&!phasePlaying&&!phaseCollecting)radio.select(g,id);
  unitId=id;
 } // explicit player selection
 const contactReports=[];
@@ -266,10 +267,10 @@ function confirmStance(u,next){
   dialog.showModal();
  }); // explicit choice
 } // confirmStance
-async function reserveWatch(u,w){
- if((u.braced||u.evading)&&E.overwatchPreview(g,u,w).available&&!await confirmStance(u,'Overwatch'))return false;
+async function reserveWatch(u,w,reply){
+ if((u.braced||u.evading)&&E.overwatchPreview(g,u,w).available&&!await confirmStance(u,'Overwatch')){reply?.('canceled');return false;} // explicit modal cancellation
  const result=E.resolveAction(g,u,{type:'overwatch',weapon:w});
- if(!result.ok){report(result.reasons.join('. '));return false;} // rejected
+ if(!result.ok){report(result.reasons.join('. '));reply?.(rejectionReason(result.reasons));return false;} // rejected
  render();report(result.message,result.sound,{type:result.type} /* resolved action type */);return true;
 } // reserveWatch
 function openWatch(event){
@@ -289,16 +290,16 @@ function useUtility(unit,target,ability){
 function openUtilities(event){
  const u=active();if(u&&!g.done)openActions(u.x,u.y,false,false,false,true,event?.currentTarget??null);
 } // openUtilities
-async function tacticalAction(type){
+async function tacticalAction(type,reply){
  const u=active();
- if(type!=='aim'&&u&&stanceName(u)!=='Neutral'&&E.tacticalPreview(g,u,type).available&&!await confirmStance(u,type==='brace'?'Brace':'Evade'))return false;
+ if(type!=='aim'&&u&&stanceName(u)!=='Neutral'&&E.tacticalPreview(g,u,type).available&&!await confirmStance(u,type==='brace'?'Brace':'Evade')){reply?.('canceled');return false;} // explicit modal cancellation
  const result=E.resolveAction(g,active(),{type});
- if(!result.ok){report(result.reasons.join('. '));return false;} // unavailable
+ if(!result.ok){report(result.reasons.join('. '));reply?.(rejectionReason(result.reasons));return false;} // unavailable
  render();report(result.message,result.sound,{type:result.type} /* resolved action type */);return true;
 } // tacticalAction
-function reloadAt(a,w){
+function reloadAt(a,w,reply){
  delay=0;const result=E.resolveAction(g,a,{type:'reload',weapon:w});
- if(!result.ok){report(result.reasons.join('. '));return false;} // rejected
+ if(!result.ok){report(result.reasons.join('. '));reply?.(rejectionReason(result.reasons));return false;} // rejected
  render();report(result.message,result.sound,{type:result.type} /* resolved action type */);return true;
 } // reloadAt
 function buildInfo(u){
@@ -348,18 +349,18 @@ function confirmFriendlyFire(target,weapon,risks){
   dialog.showModal();
  }); // wait for a deliberate choice
 } // confirmFriendlyFire
-async function fireAt(a,b,w,leaveTargeting=false){
+async function fireAt(a,b,w,leaveTargeting=false,reply){
  const view=playerView(),preview=E.attackPreview(a,b,w,view);
  if(!preview.available){
   const empty=preview.ammoCost>0&&preview.loaded===0;
-  report(preview.reasons.join('. '),empty?'empty-magazine':'');return false;
+  report(preview.reasons.join('. '),empty?'empty-magazine':'');reply?.(rejectionReason(preview.reasons));return false;
  } // reject unavailable shots before prompting
  const risks=E.friendlyFireRisk(a,b,w,view,preview);
- if(risks.length&&!await confirmFriendlyFire(b,w,risks))return false;
+ if(risks.length&&!await confirmFriendlyFire(b,w,risks)){reply?.('canceled');return false;} // explicit modal cancellation
  if(leaveTargeting)setTargetingMode(false);
  friendlyCycle=null;
  delay=0;observations=[];A.init();const result=E.resolveAction(g,a,{type:'attack',target:b,weapon:w});
- if(!result.ok){report(result.reasons.join('. '));return false;} // rejected
+ if(!result.ok){report(result.reasons.join('. '));reply?.('rejected');return false;} // post-preview rejection, no additional hidden detail
  batching=true;
  const messages=g.fog?reportObservations():[result.message];
  if(!g.fog)report(result.message,w.definitionId??result.sound,{attack:{blastDistance:result.blastDistance,impact:!!result.impact,damage:result.damage,hit:result.hit,critical:result.critical,destroyed:result.destruction}});
@@ -505,7 +506,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.37.1',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.37.2',scenario:g.scenario,scenarioName:g.scenarioName,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -526,7 +527,8 @@ function beginReport(){
   if(phasePlaying&&event.result.ok)stopPhase(); // a new command takes precedence
   if(event.reaction)reactions.push(event);
   else{
-   const group=[...reactions.splice(0),event,...takeContacts(event.actor)];
+   const commanded=consoleAction?.actor===event.actor&&consoleAction?.type===event.type;
+   const group=[...reactions.splice(0),commanded?{...event,commanded:true} /* presentation only */:event,...takeContacts(event.actor)];
    const resolvedGame=g;
    queueMicrotask(()=>{
     if(resolvedGame!==g||phasePlaying)return;
@@ -803,12 +805,19 @@ function undoLastMove(context={}){
  } // restore position and command
  delay=0;report(result.message,result.ok?'select':'');return result.ok;
 } // undoLastMove
-function moveTo(x,y){
+function moveTo(x,y,reply){
  friendlyCycle=null;
  delay=0;observations=[];
  const a=active();if(g.done||!a)return false;
  const result=E.resolveAction(g,a,{type:'move',x,y});
- if(!result.ok){report(result.reasons.join('. '));return false;} // rejected movement
+ if(!result.ok){
+  let reasons=result.reasons;
+  if(reply&&reasons.includes('Destination unreachable')){
+   const route=E.reachable(playerView(),{...a,mp:g.width*g.height} /* public route, no budget cap */).find(p=>p.x===x&&p.y===y);
+   if(route&&route.cost>a.mp)reasons=['Requires '+route.cost+' movement points; '+a.mp+' remaining'];
+  } // expose only reachable public geometry, never hidden blockers
+  report(reasons.join('. '));reply?.(rejectionReason(reasons));return false;
+ } // rejected movement
  batching=true;
  const messages=g.fog?reportObservations():[result.message,...result.reactions.map(reaction=>reaction.message)];
  if(!g.fog)E.reportMove(result,report);
@@ -1148,16 +1157,16 @@ const dispatchCommand=createCommandDispatcher({
  enemyNearest:context=>cycleCombatant('enemy',!!context.backward,'nearest'),
  enemyClear:context=>cycleCombatant('enemy',!!context.backward,'clear'),
  enemyAll:context=>cycleCombatant('enemy',!!context.backward,'all'),
- status:statusReport,aim:()=>tacticalAction('aim'),brace:()=>tacticalAction('brace'),evade:()=>tacticalAction('evade'),
+ status:statusReport,aim:context=>tacticalAction('aim',context.reply),brace:context=>tacticalAction('brace',context.reply),evade:context=>tacticalAction('evade',context.reply),
  overwatch:context=>openWatch(context.event),utility:context=>openUtilities(context.event),
  terrain:scanTerrain,forecast:planShot,danger:assessCursor,undo:undoLastMove,
  attack:openCursorAttack,reload:openCursorReload,coordinates:toggleGridLabels,
  repeat:()=>announceAction(lastAction||'No action result yet.'),help:readKeyboardHelp,readSquare:readCurrentSquare,
  endRound:context=>endFriendlyRound(context),mechActions:openMechActions,scan:scanBattlefield,skip:skipPhase,
- moveTo:context=>moveTo(context.x,context.y),
- fireWeapon:context=>fireAt(context.unit,context.target,context.weapon,context.leaveTargeting),
- reserveWeapon:context=>reserveWatch(context.unit,context.weapon),
- reloadWeapon:context=>reloadAt(context.unit,context.weapon),
+ moveTo:context=>moveTo(context.x,context.y,context.reply),
+ fireWeapon:context=>fireAt(context.unit,context.target,context.weapon,context.leaveTargeting,context.reply),
+ reserveWeapon:context=>reserveWatch(context.unit,context.weapon,context.reply),
+ reloadWeapon:context=>reloadAt(context.unit,context.weapon,context.reply),
  useAbility:context=>useUtility(context.unit,context.target,context.ability)
 } /* action adapters */);
 for(const command of commands){
@@ -1214,6 +1223,11 @@ function consoleFeedback(message,announce=false,log=true){
  if(announce)announceAction(message);
  if(document.activeElement===$('sendOrder'))$('commandInput').focus({preventScroll:true}); // edit the next or rejected order
 } // consoleFeedback
+function commandRadio(actor,feedback){
+ if(!actor||!g.units.some(u=>u.id===actor&&u.team==='friendly'&&E.alive(u)))return;
+ // Feedback rows describe an order, not a fabricated successful combat action.
+ void radio.submit(g,[{actor,type:'command-feedback',feedback} /* presentation only */],0,phasePlaying?'Enemy presentation active':'');
+} // commandRadio
 $('openLogConsole').onclick=()=>openCommandConsole(true); // mobile Log access
 const commandInput=$('commandInput');
 commandInput.addEventListener('input',()=>consoleHistory.resetNavigation()); // editing starts a new draft
@@ -1224,7 +1238,7 @@ commandInput.addEventListener('keydown',event=>{
   commandInput.value=consoleHistory.navigate(event.key==='ArrowUp'?-1:1,commandInput.value);
   commandInput.setSelectionRange(commandInput.value.length,commandInput.value.length);
  }else if(event.key==='Escape'){
-  event.preventDefault();if(pendingClarification){pendingClarification=null;consoleFeedback('Clarification canceled.',true);} /* discard unresolved order */ enterKeyboardMode();
+  event.preventDefault();if(pendingClarification){const actor=pendingClarification.unitId;pendingClarification=null;consoleFeedback('Clarification canceled.',true);commandRadio(actor,'canceled');} /* discard unresolved order */ enterKeyboardMode();
  } // return directly to the battlefield
 }); // command-line keyboard controls
 function completeConsoleOrder(submitted){
@@ -1245,6 +1259,7 @@ async function submitConsoleOrder(submitted,source='typed'){
  pendingClarification=null; // a new full order supersedes the pending order
  if(/^(cancel|cancel order|cancel clarification)$/i.test(submitted.trim())){
   consoleFeedback(previous?'Clarification canceled.':'No clarification pending.',true);
+  if(previous)commandRadio(previous.unitId,'canceled');
   if(source==='typed')completeConsoleOrder(submitted);
   return;
  } // explicit cancel
@@ -1256,21 +1271,23 @@ async function submitConsoleOrder(submitted,source='typed'){
   pendingClarification=order.clarification;
   consoleFeedback(order.message,true);
   if(source==='typed')completeConsoleOrder(submitted); // Up recalls the original complete command
-  const event={actor:order.clarification.unitId,type:'clarification',result:{ok:true} /* valid request, not a combat action */};
-  void radio.submit(g,[event],0,phasePlaying?'Enemy presentation active':'');
+  commandRadio(order.clarification.unitId,order.feedback);
   return;
  } // ask before selecting, spending resources or dispatching
- if(!order.ok){consoleFeedback(order.message,true);return;} // rejected syntax never changes selection or resources
+ if(!order.ok){consoleFeedback(order.message,true);commandRadio(order.unitId,order.feedback);return;} // rejected syntax never changes selection or resources
  const unit=order.unitId?g.units.find(u=>u.id===order.unitId&&u.team==='friendly'&&E.alive(u)):null;
  const enemy=order.targetId?playerView().units.find(u=>u.id===order.targetId&&u.team==='enemy'&&E.alive(u)):null;
  const weapon=order.weaponId?E.attacksFor(unit).find(w=>w.id===order.weaponId):null;
  if((order.unitId&&!unit)||(order.targetId&&!enemy)||(order.weaponId&&!weapon)){
-  consoleFeedback('Order no longer available. Check current units, contacts and weapons.',true);return;
+  consoleFeedback('Order no longer available. Check current units, contacts and weapons.',true);commandRadio(unit?.id,order.targetId&&!enemy?'target-unavailable':order.weaponId&&!weapon?'weapon-unavailable':'rejected');return;
  } // validate resolved references against current public state
  if(unit&&unit.id!==unitId){
-  friendlyCycle=null;commandUnit(unit.id);cursor={x:unit.x,y:unit.y};render();revealCursor();
+  friendlyCycle=null;commandUnit(unit.id,false);cursor={x:unit.x,y:unit.y};render();revealCursor();
  } // explicit named order selects its friendly mech
- const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic} /* existing dispatcher argument shape */;
+ let feedback;
+ const context={source:'console',unit,target:enemy,weapon,x:order.x,y:order.y,topic:order.topic,reply:reason=>{feedback=reason;} /* validated adapter outcome */} /* existing dispatcher argument shape */;
+ const actionType={moveTo:'move',fireWeapon:'attack',reserveWeapon:'overwatch',reloadWeapon:'reload',aim:'aim',brace:'brace',evade:'evade'}[order.id];
+ consoleAction=actionType?{actor:unit.id,type:actionType} /* match only this direct engine action */:null;
  const prior=actionSerial,priorLog=$('log').childElementCount,mission=g;
  consoleBusy=true;voiceControl?.refresh();
  try{
@@ -1290,11 +1307,13 @@ async function submitConsoleOrder(submitted,source='typed'){
    if(['consoleAP','status'].includes(order.id)&&$('assistantVoice').checked&&!phasePlaying&&!radioSpeaking&&!assistantSpeaking&&A.voiceAvailable())void speakWithMusic(result);
   } // spoken resource/status feedback uses existing optional assistant settings and AT announcement
   else if(actionSerial!==prior)consoleFeedback(lastAction,false,!alreadyLogged);
-  else if(result===false)consoleFeedback('Order canceled or unavailable.',true,!alreadyLogged);
+  else if(result===false)consoleFeedback(feedback==='canceled'?'Order canceled.':'Order unavailable.',true,!alreadyLogged);
   else consoleFeedback('Order accepted.',true,!alreadyLogged);
+  if(result===false&&feedback)commandRadio(unit?.id,feedback);
+  else if(order.id==='commandMech'&&result===true)commandRadio(unit?.id,'confirmed');
   if(result!==false&&source==='typed')completeConsoleOrder(submitted); // failed or canceled orders remain editable
  } // command execution
- finally{consoleBusy=false;voiceControl?.refresh();} // release after any native confirmation
+ finally{consoleAction=null;consoleBusy=false;voiceControl?.refresh();} // release after any native confirmation
 } // shared typed and recognized order submission
 
 // Voice input is opt-in and shares the typed parser without changing the current text draft.

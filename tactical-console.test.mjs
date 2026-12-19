@@ -121,3 +121,26 @@ test('ambiguous designation returns only eligible public IDs; reply resolves exa
  assert.equal(resolveClarification('weapon 2',pending,actual).weaponId,'s');
  assert.equal(parse('Viper reload laser',actual).clarification.id,'reloadWeapon');
 }); // clarification remains non-mutating
+
+test('public feedback specifies the addressed friendly and accurate category',()=>{
+ for(const [text,feedback,unitId] of [
+  ['Viper overwatch','weapon-needed','f2'],
+  ['Viper fire sniper rifle','target-choice','f2'],
+  ['Viper fire sniper rifle at','target-choice','f2'],
+  ['Viper fire Radar contact 1','weapon-needed','f2'],
+  ['Viper fire sniper rifle at Phantom','target-unavailable','f2'],
+  ['Viper move','destination','f2'],
+  ['Viper reload cannon','weapon-unavailable','f2'],
+  ['Viper frobnicate','unrecognized','f2'],
+  ['Viper','incomplete','f2']
+ ]){
+  const order=parse(text);
+  assert.equal(order.ok,false,text);
+  assert.equal(order.feedback,feedback,text);
+  assert.equal(order.unitId,unitId,text);
+ } // no state, hidden contacts or guessed combat outcomes
+ const dual={...atlas,weapons:[atlas.weapons[0],{id:'b',name:'Autocannon (Left arm)'}]};
+ const choice=parse('Atlas reload autocannon',{...view,units:[dual,viper]});
+ assert.equal(choice.feedback,'mount-choice');
+ assert.equal(choice.unitId,'f1');
+}); // public feedback metadata

@@ -358,6 +358,19 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   await page.evaluate(()=>window.voiceTestSessions.at(-1).emit('pulse laser'));
   await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('Specify an equipped weapon'));
   assert.equal(await stats.textContent(),fresh,'stale voice reply cannot execute the earlier weapon order');
+  await issue('Viper move'); // missing destination, addressed pilot but no combat action
+  assert.match(await receipt.textContent(),/square/i);
+  await issue('Viper reload nonexistent'); // rejected weapon
+  assert.match(await receipt.textContent(),/Unknown weapon/i);
+  await issue('Atlas aim'); // validated action, not just parsed
+  await page.waitForFunction(()=>/aims/i.test(document.getElementById('consoleResult').textContent));
+  await page.locator('[data-panel="log"]').click();
+  await page.locator('#showBattleReport').click();
+  const report=JSON.parse(await page.locator('#battleReportText').inputValue());
+  for(const [pilot,trigger] of [['viper','clarification'],['viper','command-canceled'],['viper','command-rejected'],['atlas','command-confirmation']]){
+   assert.ok(report.radio.some(row=>row.pilot===pilot&&row.trigger===trigger&&row.reason==='Muted'),pilot+': '+trigger);
+  } // same pipeline for typed and voice, even with audio disabled
+  assert.ok(report.actions.some(action=>action.actor==='atlas'&&action.type==='aim'&&action.result.ok));
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // clarification integration

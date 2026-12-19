@@ -13,14 +13,13 @@ export function assignPilots(units){
  return roster;
 } // assignPilots
 
-export function callout(g,event){
+function combatCallout(g,event){
  const r=event.result,id=event.actor,unit=k=>g.units.find(u=>u.id===k);
  const friendly=k=>unit(k)?.team==='friendly';
  const before=k=>event.before.find(u=>u.id===k);
  const after=k=>event.after.find(u=>u.id===k);
  const say=(speaker,priority,chance,lines)=>({speaker,priority,chance,lines:lines.split('|')} /* candidate */);
  if(!r?.ok)return;
- if(event.type==='clarification'&&friendly(id))return say(id,4,1,'Go_ahead_Commander'); // temporary stock prompt; precise clarification is in telemetry
  if(event.type==='select'&&friendly(id))return say(id,0,.24,'Standing_by|Ready|Awaiting_orders|Go_ahead_Commander|Reading_you|What_s_the_plan');
  if(event.type==='intel'&&friendly(id)){
   if(event.count>1)return say(id,3,.7,'Multiple_contacts');
@@ -87,6 +86,66 @@ export function callout(g,event){
    if(r.effect==='recharge')return say(event.target?.id??id,2,.36,'Power_restored|Power_s_back');
    break;
  } // action
+} // combatCallout
+
+const confirmations='Roger_that|Affirmative|Acknowledged|Order_confirmed|Will_do_Commander|On_it';
+const generalClarify='Need_clarification_Commander|Request_clarification|Can_you_be_more_specific|Please_clarify_that_order';
+const responses=Object.freeze({
+ confirmed:confirmations,
+ 'weapon-choice':'Which_weapon|Specify_weapon_Commander|More_than_one_weapon_matches_that_designation|'+generalClarify,
+ 'mount-choice':'Which_mount|More_than_one_weapon_matches_that_designation|'+generalClarify,
+ 'weapon-needed':'Which_weapon|Specify_weapon_Commander|'+generalClarify,
+ 'target-choice':'Which_target|Specify_target|'+generalClarify,
+ destination:'Where_do_you_want_me|Specify_destination|'+generalClarify,
+ clarify:generalClarify,
+ incomplete:'I_need_the_rest_of_that_order|Say_again_Commander|'+generalClarify,
+ unrecognized:'I_didn_t_understand_that_order|Say_again_Commander|Repeat_your_last_order|Didn_t_catch_that',
+ 'target-unavailable':'Target_unavailable',
+ 'weapon-unavailable':'Weapon_unavailable',
+ range:'Target_out_of_range',
+ sight:'No_clear_shot',
+ ap:'Insufficient_action_points',
+ mp:'Not_enough_movement_points',
+ route:'No_viable_route|Unable_to_move_to_that_position',
+ unloaded:'Weapon_not_loaded',
+ overwatch:'Cannot_use_that_weapon_for_overwatch',
+ stance:'Already_in_that_stance',
+ energy:'Insufficient_power',
+ rejected:'Negative|Unable_to_comply|Can_t_execute_that_order|That_action_is_unavailable',
+ canceled:'Order_canceled|Disregarding_previous_order'
+} /* stock responses, not engine rules */);
+export function rejectionReason(reasons=[]){
+ const message=reasons.join('. ');
+ // Match only rejection reasons already exposed in public telemetry, never hidden combat state.
+ if(/Requires \d+ (?:action points|AP)\b/i.test(message))return 'ap';
+ if(/Requires \d+ movement points/i.test(message))return 'mp';
+ if(/Out of range|Too close|Requires an adjacent enemy/i.test(message))return 'range';
+ if(/Line of sight blocked/i.test(message))return 'sight';
+ if(/loaded .*ammo|Insufficient loaded ammunition/i.test(message))return 'unloaded';
+ if(/Melee cannot use overwatch/i.test(message))return 'overwatch';
+ if(/Already (?:braced|evading|on overwatch|fully aimed)/i.test(message))return 'stance';
+ if(/(?:Requires \d+|Insufficient) Energy/i.test(message))return 'energy';
+ if(/Weapon not equipped|Weapon cannot be reloaded|weapon unavailable/i.test(message))return 'weapon-unavailable';
+ if(/Destination unreachable|No legal path/i.test(message))return 'route';
+ if(/Combatant unavailable|Invalid utility target|Requires a detected hostile contact/i.test(message))return 'target-unavailable';
+ return 'rejected';
+} // rejectionReason
+export function callout(g,event){
+ const direct=(lines,trigger)=>({speaker:event.actor,priority:4,chance:1,lines:lines.split('|'),trigger} /* explicit command reply */);
+ const friendly=g.units.some(u=>u.id===event.actor&&u.team==='friendly'&&u.hp>0);
+ if(event.type==='command-feedback'){
+  if(!friendly)return;
+  const reason=event.feedback,lines=responses[reason];
+  if(!lines)return; // no guessed speaker or reason
+  const trigger=reason==='confirmed'?'command-confirmation':reason==='canceled'?'command-canceled':reason==='unrecognized'?'command-unrecognized':['weapon-choice','mount-choice','weapon-needed','target-choice','destination','clarify','incomplete'].includes(reason)?'clarification':'command-rejected';
+  return direct(lines,trigger);
+ } // feedback is not a combat action
+ const combat=combatCallout(g,event);
+ if(!event.commanded||!event.result?.ok||!friendly||event.reaction)return combat;
+ // The attack's actual report outranks an acknowledgment; never infer a hidden hit.
+ if(event.type==='attack'&&combat)return combat;
+ const contextual=combat?.lines??[];
+ return direct([...confirmations.split('|'),...contextual].join('|'),'command-confirmation');
 } // callout
 
 export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* default */){
@@ -139,8 +198,8 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
  } // volume
  function record(g,e,c){
   const speaker=c?.speaker??e.actor;
-  const trigger=c?.lines.includes('Armor_critical')?'critical armor':c?.lines.includes('Critical_hit')||c?.lines.includes('Critical_hit_on_my_rig')?'critical hit':c?.lines.includes('Missed')?'miss':c?.lines.includes('Hit_confirmed')?'hit':c?.priority===6?'confirmed kill':c?.priority===7?'friendly destroyed':e.type;
-  const row={round:e.round??g.round,actionNumber:e.actionNumber??null,trigger,speaker,pilot:roster.get(speaker)??null,priority:c?.priority??null,probability:c?.chance??null,roll:null,line:null,status:'pending',reason:null}; // diagnostic snapshot
+  const trigger=c?.trigger??(c?.lines.includes('Armor_critical')?'critical armor':c?.lines.includes('Critical_hit')||c?.lines.includes('Critical_hit_on_my_rig')?'critical hit':c?.lines.includes('Missed')?'miss':c?.lines.includes('Hit_confirmed')?'hit':c?.priority===6?'confirmed kill':c?.priority===7?'friendly destroyed':e.type);
+  const row={round:e.round??g.round,actionNumber:e.actionNumber??null,trigger,feedback:e.feedback??null,speaker,pilot:roster.get(speaker)??null,priority:c?.priority??null,probability:c?.chance??null,roll:null,line:null,status:'pending',reason:null}; // diagnostic snapshot
   log.push(row);
   return row;
  } // record
@@ -153,21 +212,20 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
  } // unavailable
  async function play(c,row){
   if(pending!==row)return;
-  const who=row.pilot,start=performance.now(),urgent=c.priority>=5;
+  const who=row.pilot,start=performance.now(),urgent=c.priority>=5,direct=!!c.trigger;
   if(!who)return skip(row,'No pilot');
   if(unavailable())return skip(row,unavailable());
-  if(source&&(!urgent||current.priority>=c.priority))return skip(row,'Transmission active');
-  if(row.trigger!=='clarification'&&!urgent&&start-last<(c.priority>=4?900:4000))return skip(row,'Radio cooldown');
+  if(source&&!(urgent&&current.priority<c.priority)&&!(direct&&current.priority<5))return skip(row,'Transmission active');
+  if(!direct&&!urgent&&start-last<(c.priority>=4?900:4000))return skip(row,'Radio cooldown');
   if(who===pilot&&start-spokenAt<5500&&c.priority<4)return skip(row,'Pilot cooldown');
   row.roll=Math.random();
   if(row.roll>=c.chance)return skip(row,'Probability failed');
   const ctx=context();
   try{
-   index??=await (await get('pilots/index351.json')).json();
+   index??=await (await get('pilots/index372.json')).json();
    if(pending!==row)return;
    let available=c.lines.filter(key=>index[who][key]&&(key!==phrase||start-spokenAt>12000));
-   if(urgent&&!available.length)available=c.lines.filter(key=>index[who][key]);
-   if(row.trigger==='clarification'&&!available.length)available=c.lines.filter(key=>index[who][key]);
+   if((urgent||direct)&&!available.length)available=c.lines.filter(key=>index[who][key]);
    if(!available.length)return skip(row,'Repeat or unavailable clip');
    const pick=list=>list[Math.floor(Math.random()*list.length)];
    const key=pick(available),[file,offset,size]=pick(index[who][key]);
@@ -181,7 +239,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
    const buffer=await ctx.decodeAudioData(bytes.slice(offset,offset+size));
    if(pending!==row)return;
    if(unavailable())return skip(row,unavailable());
-   if(performance.now()-start>(urgent?4000:1300))return skip(row,'Late audio');
+   if(performance.now()-start>(urgent||direct?4000:1300))return skip(row,'Late audio');
    if(source){
     current.status='interrupted';current.reason='Higher priority transmission';complete(current);
     source.stop();source=null;current=null;
@@ -228,7 +286,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
    } // protect observed outgoing results without changing movement or incoming chatter
    const row=record(g,e,c);
    if(suppressed)skip(row,suppressed);
-   else if(!e.result.ok)skip(row,'Action rejected');
+   else if(e.type!=='command-feedback'&&!e.result?.ok)skip(row,'Action rejected');
    else if(!c)skip(row,g.fog&&e.type==='attack'&&!e.result.confirmedHits?.length?'No confirmed damage':'No matching callout');
    else if(!c.lastTransmission&&!g.units.some(u=>u.id===c.speaker&&u.hp>0))skip(row,'Pilot unavailable');
    else choices.push([c,row]);
