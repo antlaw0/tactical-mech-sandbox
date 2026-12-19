@@ -370,7 +370,9 @@ test('weapon clarification and unit-first orders in Chromium',async()=>{
   for(const [pilot,trigger] of [['viper','clarification'],['viper','command-canceled'],['viper','command-rejected'],['atlas','command-confirmation']]){
    assert.ok(report.radio.some(row=>row.pilot===pilot&&row.trigger===trigger&&row.reason==='Muted'),pilot+': '+trigger+'; '+JSON.stringify(report.radio.map(row=>[row.pilot,row.trigger,row.feedback,row.reason])));
   } // same pipeline for typed and voice, even with audio disabled
-  assert.ok(report.actions.some(action=>action.actor==='atlas'&&action.type==='aim'&&action.result.ok));
+  const atlasAck=report.radio.findLast(row=>row.pilot==='atlas'&&row.trigger==='command-confirmation');
+  const committed=report.actions[atlasAck.actionNumber-1];
+  assert.ok(committed.actor===atlasAck.speaker&&committed.type==='aim'&&committed.result.ok,'acknowledgment links to actual committed Aim, not a guessed unit ID');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // clarification integration
