@@ -1,5 +1,8 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.6 — December 20, 2026
+- Remove capital received and developer adjustments from the daily Overview only; preserve detailed reporting and ledger reconciliation.
+
 ## 0.38.5 — December 20, 2026
 - Daily strategic operating overview: realized income, expenses and profit/loss, source breakdowns, cash reserve, remaining hours and next-payroll projection; Today and Last 24 hours report filters. No balance or save-schema changes.
 

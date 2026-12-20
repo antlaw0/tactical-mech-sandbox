@@ -60,7 +60,7 @@ export function initFinance($){
   const plan=dailyPlan(state,payroll(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
   $('companyDay').textContent=clockText(state.hour)+' — '+plan.hoursLeft+' strategic hours remaining until the next day.';
-  list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)],['Capital received today',signed(r.capital)],['Developer adjustments today',signed(r.adjustment)]]);
+  list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)]]);
   list($('companyPayrollPlan'),[['Next pilot salaries',cr(plan.nextCost-dailyCosts(state)[0][1])],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',plan.hoursLeft+' hours'],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
   function dailyRows(values,known){
    const keys=[...new Set([...known,...Object.keys(values)])];

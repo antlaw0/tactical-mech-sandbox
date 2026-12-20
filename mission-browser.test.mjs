@@ -492,6 +492,7 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#campaignOverviewPanel').isVisible(),true);
    assert.match(await page.locator('#companyOverviewFinances').textContent(),/10,000 CR/);
    assert.match(await page.locator('#companyOverviewFinances').textContent(),/Today's profit \/ loss0 CR — Break even/);
+   assert.doesNotMatch(await page.locator('#companyOverviewFinances').textContent(),/Capital received today|Developer adjustments today/);
    assert.match(await page.locator('#companyPayrollPlan').textContent(),/Projected cash after next payroll\+9,150 CR/);
    assert.match(await page.locator('#companyDay').textContent(),/24 strategic hours remaining/);
    assert.match(await page.locator('#companyDailyIncome').textContent(),/Job board contracts0 CR/);
