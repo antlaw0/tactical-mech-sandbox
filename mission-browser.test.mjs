@@ -793,3 +793,57 @@ test('authored mission progression and public demolition objects through strateg
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // story and special mission UI
+
+test('recruit, purchase, assign and deploy third mech through accessible campaign controls',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
+  await page.route('https://tactical.test/**',async route=>{
+   const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+   if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+   await route.fulfill({path});
+  }); // exact checkout
+  await page.goto('https://tactical.test/');
+  await page.locator('#audioSettings summary').click();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+  await page.evaluate(()=>{window.realNow=Date.now;Date.now=()=>2;}); // fixed recruitment seed
+  await page.locator('#campaignName').fill('Expansion test');await page.locator('#campaignNew button[type=submit]').click();
+  await page.evaluate(()=>{Date.now=window.realNow;}); // normal presentation time
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')));
+  await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignRecruitmentTab').click();
+  assert.equal(await page.locator('#campaignRecruitRows tr').count(),6);
+  const candidate=(await saved()).recruitment.candidates.find(p=>p.fee<=1500);
+  const details=page.getByRole('button',{name:'Details / hire: '+candidate.callsign});
+  await details.click();assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignPilotHeading');
+  assert.equal(await page.locator('#campaignPilotSkills dt').count(),9);
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>document.activeElement?.textContent==='Details / hire');
+  await details.click();await page.locator('#campaignPilotAction').click();
+  assert.equal((await saved()).pilots[candidate.id].mechId,null);
+  await page.locator('#campaignGarageTab').click();await page.locator('#campaignProcurementTab').click();
+  await page.locator('#campaignMechOffer').selectOption('viper-factory');
+  assert.match(await page.locator('#campaignOfferCost').textContent(),/7,700 CR/);
+  await page.locator('#campaignPurchaseMech').click();
+  assert.ok((await saved()).mechs['mech-1']);
+  await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignAssignmentsTab').click();
+  await page.locator('#campaignAssignPilot').selectOption(candidate.id);
+  await page.locator('#campaignAssignMech').selectOption('mech-1');
+  await page.locator('#campaignAssignButton').click();
+  assert.equal((await saved()).pilots[candidate.id].mechId,'mech-1');
+  await page.reload();
+  await page.locator('#campaign-mech-1').check(); // reload selects all initial deployable hulls
+  await page.locator('#missionTabJobs').click();
+  await page.locator('#missionRowsJobs [data-accept-mission]').first().click();
+  assert.equal((await saved()).active.pairs.length,3);
+  await page.locator('#commandInput').fill(candidate.callsign+' position');
+  await page.locator('#commandInput').press('Enter');
+  assert.doesNotMatch(await page.locator('#consoleResult').textContent(),/Unknown order|Unknown unit|No matching/);
+  await page.locator('#commandInput').fill('autoresolve');await page.locator('#commandInput').press('Enter');
+  await page.waitForFunction(()=>/^(Victory|Defeat|Draw)/.test(document.getElementById('round').textContent));
+  const settled=await saved();assert.equal(settled.active,null);assert.equal(settled.lastReport.condition.length,3);
+  assert.equal(settled.pilots[candidate.id].missions,1);
+  await page.locator('[data-panel="mission"]').click();await page.locator('#restart').click();
+  assert.ok(await page.locator('#campaignDebrief').isVisible());
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();} // release browser
+}); // real browser expansion

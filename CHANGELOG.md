@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.1 — December 19, 2026
+
+Procedural pilot recruitment, skill modifiers, six persistent voice profiles, dynamic payroll, independent hull assignments, complete mech procurement and up to five assigned operational campaign mechs. Validated version-2 campaign migration keeps the existing storage key and legacy active battles neutral. Personnel and Garage procurement tabs, squad selection, service records and Blackout squad recommendation. Package prices use a provisional 55% factory bundle discount; no mission rewards or enemy force changes. New personnel model and browser integration tests; real AT/audio and Blackout playtest remain necessary.
+
 ## December 19, 2026 — pilot and mech procurement design approved (documentation only)
 
 Following the Operation Blackout playtest with only Atlas and Viper, prioritize expandable squads ahead of R&D/engineering. Document procedural pilot identities/callsigns and stable radio profiles, nine rated competencies, recruitment and payroll, independent owned mechs and assignments, complete build purchases, deployment eligibility, save migration and regression acceptance in STRATEGIC_DESIGN.md section 13. Initial balance is provisional; pilot progression and deep staffing remain deferred. No runtime or version change.

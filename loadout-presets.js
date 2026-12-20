@@ -1,4 +1,4 @@
-import {defaultLoadout} from './engine.js?v=380';
+import {defaultLoadout} from './engine.js?v=381';
 import {presetBuild} from './equipment.js?v=330';
 
 const structureSlots=['head','core','arms','mobility','reactor'];

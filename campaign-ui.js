@@ -1,12 +1,12 @@
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=380';
+import * as C from './campaign.js?v=381';
 import {partById,slotNames} from './equipment.js?v=330';
-import {scenarioById} from './scenarios.js?v=380';
-import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=380';
+import {scenarioById} from './scenarios.js?v=381';
+import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=381';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
-const pilotName=id=>id==='atlas'?'Atlas':'Viper';
+import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=381';
 export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
@@ -43,7 +43,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
   $('campaignDebriefObjective').textContent=report.objective??'';
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
-  lines($('campaignDamage'),report.condition.map(m=>pilotName(m.id)+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
+  lines($('campaignDamage'),report.condition.map(m=>(m.label??C.mechName(state,m.id))+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
  const missionDialog=$('campaignMissionDialog');
  let missionInvoker=null,renderedBoard=null;
@@ -76,6 +76,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const selectMissionTab=initTabs('campaignMissionTabs');
  const selectGarageTab=initTabs('campaignGarageTabs');
  const selectCompanyTab=initTabs('campaignCompanyTabs');
+ const selectPersonnelTab=initTabs('campaignPersonnelTabs');
  const settingsIds=['accessibilitySettings','commandHelp','audioSettings'];
  function moveSettings(host){
   for(const id of settingsIds)host.append($(id));
@@ -83,13 +84,32 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  function restoreSettings(){
   $('setup').before(...settingsIds.map($));
  } // restore sandbox settings to their normal location
+ let selectedHullIds=null;
  function selectedPilots(){
-  return C.pilotIds.filter(id=>$('campaign-'+id).checked&&!$('campaign-'+id).disabled);
- } // current squad selection
+  return [...$('campaignSquad').querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value);
+ } // selected assigned hulls
+ function renderSquad(){
+  const allowed=C.deployable(state);
+  if(selectedHullIds===null)selectedHullIds=new Set(allowed.slice(0,5));
+  selectedHullIds=new Set([...selectedHullIds].filter(id=>allowed.includes(id)));
+  const holder=$('campaignSquad');holder.replaceChildren();
+  for(const [id,mech] of Object.entries(state.mechs)){
+   const pilot=C.assignedPilot(state,id),input=document.createElement('input'),label=document.createElement('label'),span=document.createElement('span');
+   input.type='checkbox';input.id='campaign-'+id;input.value=id;input.disabled=!allowed.includes(id);input.checked=selectedHullIds.has(id);
+   span.id=input.id+'-label';span.textContent=(pilot?pilot.callsign+' — ':'')+C.mechName(state,id)+', '+mech.hp+' armor'+(!mech.hp?' — recovery required':!pilot?' — unassigned':'');
+   input.onchange=()=>{
+    selectedHullIds=new Set(selectedPilots());updateMissionActions();
+   }; // remember explicit selections
+   label.append(input,span);holder.append(label);
+  } // deployability exposed in text
+ } // renderSquad
  function updateMissionActions(){
-  const disabled=!selectedPilots().length;
-  for(const button of section.querySelectorAll('[data-accept-mission]'))button.disabled=disabled||button.dataset.status!=='Available';
-  $('campaignSquadHint').textContent=disabled?'No operational mechs selected. Select or repair a mech before accepting a mission.':'Selected squad will deploy immediately when you accept a mission.';
+  const count=selectedPilots().length;
+  for(const button of section.querySelectorAll('[data-accept-mission]')){
+   const mission=C.contractById(state,button.dataset.acceptMission);
+   button.disabled=count===0||count>C.missionCap(mission)||button.dataset.status!=='Available';
+  } // enforce each contract cap
+  $('campaignSquadHint').textContent=count>5?'Select at most five operational assigned mechs.':count===0?'No operational assigned mechs selected. Assign a pilot or recover a hull.':count+' operational mech'+(count===1?'':'s')+' selected. Select up to five; accepting deploys immediately.';
  } // keep row actions in sync
  function showMissionDetails(c,invoker){
   const map=scenarioById(c.map),title=C.contractTitle(c);
@@ -99,6 +119,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   lines($('campaignMissionParameters'),[
    'Primary objective: '+C.objectiveDescription(c),
    'Status: '+C.missionStatus(state,c),
+   'Maximum deployment: '+C.missionCap(c)+' mechs.',
+   ...(C.recommendedSquad(c)?['Recommended deployment: '+C.recommendedSquad(c)+'.']:[]),
    ...(c.opposition?['Opposition: '+c.opposition]:[]),
    ...(c.objects?c.objects.map(o=>o.name+': '+String.fromCharCode(65+o.y)+(o.x+1)+', '+o.hp+' armor.'):[]),
    'Sponsor: '+c.sponsor,
@@ -111,7 +133,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    'Victory payment: '+number(c.reward)+'.',
    'Defeat, draw or abandonment: no contract payment.',
    'Ammunition consumption is deducted at settlement: '+Object.entries(C.ammoPrices).map(([type,price])=>type+' '+number(price)+' per round').join('; ')+'. Energy weapons have no per-shot charge.',
-   'Scheduled daily payroll and upkeep: '+number(C.dailyCosts.reduce((n,row)=>n+row[1],0))+', if due during the operation.',
+   'Scheduled daily payroll and upkeep: '+number(C.payroll(state))+', if due during the operation.',
    'Armor damage persists. Repairs and recovery are paid separately if authorized.'
   ]);
   $('campaignMissionBonus').textContent=c.bonuses?'All deployed mechs survive: '+number(c.bonuses.survivors)+'. Complete within '+c.bonuses.roundLimit+' rounds: '+number(c.bonuses.early)+'. Bonus payments require victory.':'No bonus objectives or bonus payments are assigned to this contract.';
@@ -137,7 +159,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const rows=$(c.category==='main'?'missionRowsMain':c.category==='special'?'missionRowsSpecial':'missionRowsJobs');
     const status=C.missionStatus(state,c);
     const row=document.createElement('tr'),title=C.contractTitle(c);
-    const name=document.createElement('th');name.scope='row';name.textContent=title+(c.category?' — '+status:'');row.append(name);
+    const name=document.createElement('th');name.scope='row';name.textContent=title+(c.category?' — '+status:'')+(C.recommendedSquad(c)?' — recommended '+C.recommendedSquad(c):'');row.append(name);
     for(const value of [c.sponsor,number(c.reward),c.hours+' h']){
      const cell=document.createElement('td');cell.textContent=value;row.append(cell);
     } // public columns
@@ -162,6 +184,16 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   const stats=inspectLoadout(id,mech.loadout);
   const rows=loadoutStatRows(stats,mech.hp+' of '+stats.armor);
   if(mech.hp===0&&stats.valid)rows.find(([label])=>label==='Loadout')[1]='Valid equipment; zero armor prevents deployment.';
+  const pilot=C.assignedPilot(state,id);
+  if(pilot){
+   const r=pilot.ratings;
+   rows.push(['Assigned pilot',pilotName(pilot)],['Effective passive evasion',Math.round(effectiveEvasion(stats.evasion,r)*100)+' percentage points'],['Overwatch pilot accuracy modifier',points(reactionBonus(r))]);
+   for(const weapon of stats.weapons)rows.push([weapon.name+' pilot accuracy modifier',points(accuracyBonus(r,weapon))]);
+   for(const ability of stats.abilities){
+    if(['repair','recharge'].includes(ability.effect))rows.push([ability.name+' effective amount',String(supportAmount(ability.amount,r))]);
+    if(ability.effect==='jam')rows.push([ability.name+' effective range',String(ewRange(ability.range,r))+' squares']);
+   } // skill effects for this loadout
+  } // display equipment values separately
   return rows;
  } // shared full statistics, including persistent armor and loaded ammo
  function renderMechStats(rows){
@@ -189,11 +221,11 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  function renderShop(){
   if(!state)return;
   const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech);
-  $('campaignMechSummary').textContent=pilotName(id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
+  $('campaignMechSummary').textContent=C.mechName(state,id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
   renderMechStats(mechRows(id,mech));
   lines($('campaignEquipment'),mech.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
-  $('campaignRepair').textContent='Repair / recover '+pilotName(id)+' — '+number(cost);
-  $('campaignRepair').disabled=!cost||(state.credits<cost&&!C.pilotIds.every(p=>state.mechs[p].hp===0));
+  $('campaignRepair').textContent='Repair / recover '+C.mechName(state,id)+' — '+number(cost);
+  $('campaignRepair').disabled=!cost||(state.credits<cost&&!Object.values(state.mechs).every(m=>m.hp===0));
   choices=C.shopChoices(state,id);
   selectOptions($('campaignSlot'),[['all','All slots'],...Object.entries(slotNames).map(([slot,label])=>{
    const installed=mech.loadout.items.find(item=>item.slots.includes(slot));
@@ -229,6 +261,105 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignBuy').disabled=!part||blocked||state.credits<part.price;
   $('campaignFitSpare').disabled=!part?.spare||blocked;
  } // renderPart
+ const points=n=>(n>=0?'+':'')+Number((n*100).toFixed(2))+' percentage points';
+ const pilotDialog=$('campaignPilotDialog');
+ let pilotInvoker=null;
+ function statList(holder,rows){
+  holder.replaceChildren();
+  for(const [key,value] of rows){
+   const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+   dt.textContent=key;dd.textContent=value;div.append(dt,dd);holder.append(div);
+  } // accessible definition list
+ } // statList
+ function pilotSkillText(p,key){
+  const n=p.ratings[key],effect=['ballistics','energy','ordnance','melee'].includes(key)?points(modifier(n,.15)):key==='piloting'?points(modifier(n,.05)):key==='awareness'?points(modifier(n,.10)):key==='technical'?Number((modifier(n,.20)*100).toFixed(2))+' percent relative restoration':key==='ew'?(ewRange(8,p.ratings)-8)+' squares active scan/jam range':'Reserved; no effect';
+  return n+' ('+grade(n)+'); '+effect;
+ } // exact effect details
+ function showPilot(p,offer,invoker){
+  pilotInvoker=invoker;
+  $('campaignPilotHeading').textContent=pilotName(p);
+  $('campaignPilotDetails').textContent=p.background+'. Voice profile: '+p.voice+'. '+(offer?'Candidate.':p.mechId?'Assigned to '+C.mechName(state,p.mechId):'Reserve.');
+  statList($('campaignPilotSkills'),skills.map(([id,label])=>[label,pilotSkillText(p,id)]));
+  $('campaignPilotFinance').textContent=offer?compensation(p.ratings).tier+'; hire '+number(p.fee)+', daily salary '+number(p.salary)+'. Projected total daily expenses '+number(C.payroll(state)+p.salary)+'. '+(state.credits<p.fee?'Insufficient credits.':''):'Daily salary '+number(p.salary)+'. Missions '+p.missions+', victories '+p.victories+'. Dismissing retains the mech and stops future wages.';
+  const action=$('campaignPilotAction');action.textContent=offer?'Hire '+p.callsign:'Dismiss '+p.callsign;action.disabled=offer&&state.credits<p.fee;
+  action.onclick=()=>{
+   if(!offer&&!confirm('Dismiss '+pilotName(p)+'? This cannot be undone.'))return;
+   if(act(s=>offer?C.hirePilot(s,p.id):C.dismissPilot(s,p.id),offer?'Pilot hired into reserve.':'Pilot dismissed.')){
+    pilotDialog.close();$('campaignStatus').focus();
+   } // one successful committed transaction
+  }; // modal action
+  pilotDialog.showModal();$('campaignPilotHeading').focus();
+ } // showPilot
+ $('campaignPilotClose').onclick=()=>pilotDialog.close();
+ pilotDialog.addEventListener('close',()=>{
+  const previous=pilotInvoker;pilotInvoker=null;
+  if(previous?.isConnected&&!section.hidden)previous.focus();
+  else if(!section.hidden)$('campaignStatus').focus();
+ }); // focus restore, removed offers use status
+ pilotDialog.addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const targets=[$('campaignPilotAction'),$('campaignPilotClose')].filter(b=>!b.disabled);
+  const i=targets.indexOf(document.activeElement);
+  event.preventDefault();targets[(i<0?(event.shiftKey?targets.length-1:0):(i+(event.shiftKey?-1:1)+targets.length)%targets.length)].focus();
+ }); // trap native modal sequential focus
+ function peopleRows(holder,people,offer){
+  holder.replaceChildren();
+  if(!people.length){
+   const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.textContent=offer?'No candidates available until refresh.':'No employed pilots. Hire from Recruitment.';row.append(cell);holder.append(row);return;
+  } // empty state
+  for(const p of people){
+   const [key,label]=strongest(p.ratings),row=document.createElement('tr'),th=document.createElement('th');
+   th.scope='row';th.textContent=pilotName(p);row.append(th);
+   const strongestText=label+' '+p.ratings[key]+' ('+grade(p.ratings[key])+')';
+   for(const value of offer?[p.background,strongestText,number(p.fee),number(p.salary)]:[p.mechId?C.mechName(state,p.mechId):'Reserve',strongestText,number(p.salary),p.missions+' / '+p.victories]){
+    const td=document.createElement('td');td.textContent=value;row.append(td);
+   } // compare offers and roster
+   const td=document.createElement('td'),button=document.createElement('button');
+   button.type='button';button.textContent=offer?'Details / hire':'Details / dismiss';button.setAttribute('aria-label',button.textContent+': '+p.callsign);button.setAttribute('aria-haspopup','dialog');
+   button.onclick=()=>showPilot(p,offer,button);td.append(button);row.append(td);holder.append(row);
+  } // native table rows
+ } // peopleRows
+ function renderAssignments(reset=false){
+  const id=$('campaignAssignPilot').value,p=state.pilots[id],select=$('campaignAssignMech');
+  if(!p){selectOptions(select,[['','Reserve']]);select.disabled=true;$('campaignAssignButton').disabled=true;$('campaignAssignmentSummary').textContent='Hire a pilot before assigning a mech.';return;} // no pilot
+  select.disabled=false;
+  if(reset)selectOptions(select,[['','Reserve'],...Object.keys(state.mechs).filter(id=>state.mechs[id].hp>0).map(id=>[id,C.mechName(state,id)+(C.assignedPilot(state,id)?' — '+C.assignedPilot(state,id).callsign:' — unassigned')])],p.mechId??'');
+  const other=C.assignedPilot(state,select.value);
+  $('campaignAssignmentSummary').textContent=p.callsign+': '+(p.mechId?C.mechName(state,p.mechId):'Reserve')+' → '+(select.value?C.mechName(state,select.value):'Reserve')+(other&&other.id!==id?'. '+other.callsign+' will move to reserve.':'.');
+  $('campaignAssignButton').disabled=(p.mechId??'')===select.value;
+ } // renderAssignments
+ function renderPersonnel(){
+  const roster=Object.values(state.pilots);
+  $('campaignPayroll').textContent='Pilot wages '+number(C.payroll(state)-450)+' per day; total with base upkeep '+number(C.payroll(state))+'. Next payroll in '+C.nextPayroll(state)+' hours.';
+  $('campaignRecruitmentTime').textContent=state.recruitment.candidates.length+' candidates. Next refresh in '+(state.recruitment.nextRefresh-state.hour)+' strategic hours ('+C.clockText(state.recruitment.nextRefresh)+').';
+  peopleRows($('campaignRosterRows'),roster,false);peopleRows($('campaignRecruitRows'),state.recruitment.candidates,true);
+  selectOptions($('campaignAssignPilot'),roster.map(p=>[p.id,pilotName(p)]));
+  renderAssignments(true);
+  lines($('campaignHullAssignments'),Object.entries(state.mechs).map(([id,m])=>C.mechName(state,id)+': '+(m.hp?m.hp+' armor':'Disabled; recovery required')+', '+(C.assignedPilot(state,id)?.callsign??'unassigned')));
+ } // renderPersonnel
+ $('campaignAssignPilot').onchange=()=>renderAssignments(true);
+ $('campaignAssignMech').onchange=()=>renderAssignments();
+ $('campaignAssignButton').onclick=()=>{
+  const id=$('campaignAssignPilot').value,mechId=$('campaignAssignMech').value||null,other=C.assignedPilot(state,mechId),replace=!!other&&other.id!==id;
+  if(replace&&!confirm('Move '+other.callsign+' to reserve and assign this pilot?'))return;
+  act(s=>C.assignPilot(s,id,mechId,replace),'Assignment updated.');
+ }; // explicit displacement
+ const offers=C.mechOffers();
+ function renderProcurement(){
+  selectOptions($('campaignMechOffer'),offers.map(o=>[o.id,o.name+' — '+number(o.price)]));
+  const offer=offers.find(o=>o.id===$('campaignMechOffer').value);
+  if(!offer)return;
+  $('campaignOfferCost').textContent='Purchase price '+number(offer.price)+'. '+(state.credits<offer.price?'Insufficient credits.':'Available to purchase.');
+  $('campaignOfferPurpose').textContent=offer.purpose;
+  statList($('campaignOfferStats'),loadoutStatRows(inspectLoadout(offer.id,offer.loadout)));
+  lines($('campaignOfferEquipment'),offer.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
+  $('campaignPurchaseMech').disabled=state.credits<offer.price;
+ } // complete equipment package quote
+ $('campaignMechOffer').onchange=renderProcurement;
+ $('campaignPurchaseMech').onclick=()=>{
+  const offer=offers.find(o=>o.id===$('campaignMechOffer').value);
+  if(offer&&confirm('Purchase '+offer.name+' for '+number(offer.price)+'?'))act(s=>C.purchaseMech(s,offer.id),'Mech purchased. Assign a pilot in Personnel.');
+ }; // confirmed complete purchase
  function render(){
   $('campaignNew').hidden=!!state||!usable;
   $('campaignCreate').hidden=!!state||!usable;
@@ -239,23 +370,23 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignCompanyName').textContent=state.name;
   $('campaignBalance').textContent=number(state.credits);
   $('campaignTime').textContent=C.clockText(state.hour)+' — paused';
-  $('campaignNextEvent').textContent='Next daily upkeep and pilot payroll in '+C.nextPayroll(state)+' hours: '+number(C.dailyCosts.reduce((n,r)=>n+r[1],0))+'.';
+  $('campaignNextEvent').textContent='Next daily upkeep and pilot payroll in '+C.nextPayroll(state)+' hours: '+number(C.payroll(state))+'.';
   $('campaignPending').hidden=!state.active;
   $('campaignOperations').hidden=!!state.active;
   $('campaignGarageContent').hidden=!!state.active;
   $('campaignGarageLocked').hidden=!state.active;
   $('campaignClockControls').hidden=!!state.active;
   $('campaignClockLocked').hidden=!state.active;
+  $('campaignPersonnelLocked').hidden=!state.active;
+  $('campaignPersonnelContent').hidden=!!state.active;
   if(state.active){
    const mission=C.contractById(state,state.active.id);
-   $('campaignPendingText').textContent=C.contractTitle(mission)+'. Assigned: '+state.active.pilots.map(pilotName).join(', ')+'. This prototype saves the accepted contract, not individual combat turns. Resume restarts this deployment from its saved starting conditions.';
+   $('campaignPendingText').textContent=C.contractTitle(mission)+'. Assigned: '+state.active.pairs.map(p=>p.callsign+' — '+C.mechName(state,p.mechId)).join(', ')+'. This prototype saves the accepted contract, not individual combat turns. Resume restarts this deployment from its saved starting conditions.';
   }else{
-   for(const id of C.pilotIds){
-    const input=$('campaign-'+id),mech=state.mechs[id];
-    input.disabled=mech.hp===0;
-    if(input.disabled)input.checked=false;
-    $('campaign-'+id+'-label').textContent=pilotName(id)+', '+mech.hp+' armor'+(mech.hp===0?' — recovery required':'');
-   } // explicit deployable condition
+   renderSquad();
+   selectOptions($('campaignMech'),Object.keys(state.mechs).map(id=>[id,C.mechName(state,id)]));
+   renderPersonnel();
+   renderProcurement();
    renderMissions();
    renderShop();
   } // between missions
@@ -266,7 +397,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   try{
    const focus=document.activeElement;save(operation(state),cues);render();
    status(message+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
-   if(focus?.disabled&&!section.hidden)$('campaignStatus').focus();
+   if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
   catch(error){status(error.message);return false;} // never silently fail or overwrite
@@ -281,6 +412,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   selectMissionTab($('missionTabMain'));
   selectGarageTab($('campaignMaintenanceTab'));
   selectCompanyTab($('campaignClockTab'));
+  selectPersonnelTab($('campaignRosterTab'));
   selectPrimaryTab($(debrief&&state?.lastReport&&!state.active?'campaignReportsTab':'campaignMissionsTab'));
   $('campaignPageViewport').scrollTop=0;
   render();
@@ -294,7 +426,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(!usable||state)return;
   if(act(()=>C.newCampaign($('campaignName').value),'Company created. Campaign saved.'))$('campaignCompanyName').focus();
  }; // create one local campaign
- for(const id of C.pilotIds)$('campaign-'+id).onchange=updateMissionActions; // selection
+ // Squad controls are generated from owned hulls.
  $('campaignHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour. Campaign saved.');
  $('campaignDay').onclick=()=>act(s=>C.advanceClock(s,24),'Advanced one day; daily expenses recorded. Campaign saved.');
  $('campaignEvent').onclick=()=>act(s=>C.advanceClock(s,C.nextPayroll(s)),'Advanced to payroll; daily expenses recorded. Campaign saved.');

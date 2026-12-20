@@ -1,5 +1,5 @@
 // Shared pure garage inspection. Includes loaded ammunition and engine validation.
-import * as E from './engine.js?v=380';
+import * as E from './engine.js?v=381';
 import * as P from './equipment.js?v=330';
 
 export function partText(p){

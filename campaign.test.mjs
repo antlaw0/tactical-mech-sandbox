@@ -94,7 +94,7 @@ test('abandonment and defeat preserve consequences, recovery remains possible',(
  assert.throws(()=>C.acceptContract(both,both.board[0].id,['atlas']),/operational/);
  for(let i=0;i<15;i++)both=C.advanceClock(both,24);
  assert.ok(both.credits<0);
- both=C.repairMech(both,'atlas');assert.ok(both.mechs.atlas.hp>0);
+ both=C.repairMech(both,'atlas');assert.ok(both.mechs.atlas.hp>0);both=C.assignPilot(both,'pilot-atlas','atlas');
  assert.ok(C.createBattle(C.acceptContract(both,both.board[0].id,['atlas'])));
 }); // recovery
 test('fixture settlement validates all deltas, leaves original state untouched',()=>{
@@ -191,7 +191,7 @@ test('purchase-only preserves loadouts, condition and installation IDs; spares c
  assert.throws(()=>C.purchasePart(poor,choice.id),/Insufficient credits/);
 }); // independent purchase and fit
 test('wrecks and critically damaged mechs remain browsable but cannot revive or erase damage by refitting',()=>{
- const s=fresh();s.mechs.atlas.hp=1;s.mechs.viper.hp=0;
+ const s=fresh();s.mechs.atlas.hp=1;s.mechs.viper.hp=0;s.pilots['pilot-viper'].mechId=null;
  assert.ok(C.shopChoices(s,'atlas').some(p=>p.id==='head-tactical'));
  const reduced=C.previewPart(s,'atlas','head-tactical',0);
  assert.equal(reduced.hp,0);assert.match(reduced.blockedReason,/zero armor/);

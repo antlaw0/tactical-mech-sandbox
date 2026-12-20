@@ -4,11 +4,16 @@ export function assignPilots(units){
  const pool=['atlas','viper','bravo','charlie','echo','delta'];
  const roster=new Map(),friends=units.filter(u=>u.team==='friendly');
  for(const u of friends){
+  if(['atlas','viper','bravo','charlie','echo','delta'].includes(u.voiceProfile)){
+   roster.set(u.id,u.voiceProfile);
+   const index=pool.indexOf(u.voiceProfile);if(index>=0)pool.splice(index,1);
+   continue;
+  } // explicit persistent campaign voice (reuse allowed)
   const i=pool.findIndex(p=>u.name.toLowerCase().split(' ')[0]===p);
   if(i>=0)roster.set(u.id,pool.splice(i,1)[0]);
  } // matching callsigns
  for(const u of friends)if(!roster.has(u.id)){
-  roster.set(u.id,pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  roster.set(u.id,pool.length?pool.splice(Math.floor(Math.random()*pool.length),1)[0]:'atlas');
  } // remaining pilots stay assigned until restart
  return roster;
 } // assignPilots

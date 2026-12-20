@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=380"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.0 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=381"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.1 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -43,6 +43,7 @@
 <div id="campaignPrimaryTabs" class="campaignTabs" role="tablist" aria-label="Command center">
 <button type="button" id="campaignMissionsTab" role="tab" aria-selected="true" aria-controls="campaignMissionsPanel" tabindex="0">Missions</button>
 <button type="button" id="campaignGarageTab" role="tab" aria-selected="false" aria-controls="campaignGaragePanel" tabindex="-1">Garage</button>
+<button type="button" id="campaignPersonnelTab" role="tab" aria-selected="false" aria-controls="campaignPersonnelPanel" tabindex="-1">Personnel</button>
 <button type="button" id="campaignAdministrationTab" role="tab" aria-selected="false" aria-controls="campaignAdministrationPanel" tabindex="-1">Company</button>
 <button type="button" id="campaignReportsTab" role="tab" aria-selected="false" aria-controls="campaignReportsPanel" tabindex="-1">Debrief</button>
 <button type="button" id="campaignSettingsTab" role="tab" aria-selected="false" aria-controls="campaignSettingsPanel" tabindex="-1">Settings</button>
@@ -61,10 +62,7 @@
 <button type="button" id="missionTabSpecial" role="tab" aria-selected="false" aria-controls="missionPanelSpecial" tabindex="-1">Special missions</button>
 <button type="button" id="missionTabJobs" role="tab" aria-selected="true" aria-controls="missionPanelJobs" tabindex="0">Mission / job board</button>
 </div>
-<fieldset><legend>Deployment squad</legend>
-<label><input type="checkbox" id="campaign-atlas" checked> <span id="campaign-atlas-label">Atlas</span></label>
-<label><input type="checkbox" id="campaign-viper" checked> <span id="campaign-viper-label">Viper</span></label>
-</fieldset>
+<fieldset><legend>Deployment squad (up to five)</legend><div id="campaignSquad"></div></fieldset>
 <p id="campaignSquadHint">Select one or more operational mechs before accepting a mission.</p>
 <div id="missionPanelMain" role="tabpanel" aria-labelledby="missionTabMain" hidden class="missionPanel">
 <div class="missionTableScroll" role="region" aria-label="Main missions table" tabindex="0">
@@ -99,6 +97,7 @@
 <div id="campaignGarageTabs" class="campaignTabs" role="tablist" aria-label="Garage sections">
 <button type="button" id="campaignMaintenanceTab" role="tab" aria-selected="true" aria-controls="campaignMaintenancePanel" tabindex="0">Maintenance</button>
 <button type="button" id="campaignShopTab" role="tab" aria-selected="false" aria-controls="campaignShopPanel" tabindex="-1">Equipment shop</button>
+<button type="button" id="campaignProcurementTab" role="tab" aria-selected="false" aria-controls="campaignProcurementPanel" tabindex="-1">Mech procurement</button>
 <button type="button" id="campaignInventoryTab" role="tab" aria-selected="false" aria-controls="campaignInventoryPanel" tabindex="-1">Spare parts</button>
 </div>
 <div id="campaignMaintenancePanel" role="tabpanel" aria-labelledby="campaignMaintenanceTab" class="campaignPage">
@@ -126,11 +125,52 @@
 <button id="campaignBuy" type="button">Purchase and install selected part</button>
 <button id="campaignFitSpare" type="button">Install owned spare instead</button>
 </div>
+<div id="campaignProcurementPanel" role="tabpanel" aria-labelledby="campaignProcurementTab" hidden class="campaignPage">
+<h3>Complete mech procurement</h3>
+<p>Ready-made operational packages; pilots are hired and assigned separately.</p>
+<label for="campaignMechOffer">Mech package</label><select id="campaignMechOffer"></select>
+<p id="campaignOfferCost"></p><p id="campaignOfferPurpose"></p>
+<dl id="campaignOfferStats" class="mechStatList"></dl>
+<h4>Installed equipment</h4><ul id="campaignOfferEquipment"></ul>
+<button type="button" id="campaignPurchaseMech">Purchase complete mech</button>
+</div>
 <div id="campaignInventoryPanel" role="tabpanel" aria-labelledby="campaignInventoryTab" hidden class="campaignPage">
 <h3>Owned spare parts</h3><ul id="campaignSpares" class="campaignEquipmentList"></ul>
 </div>
 </div></div>
 </div>
+<div id="campaignPersonnelPanel" role="tabpanel" aria-labelledby="campaignPersonnelTab" hidden class="campaignPage">
+<p id="campaignPersonnelLocked" hidden>Personnel operations are unavailable during an accepted deployment.</p>
+<div id="campaignPersonnelContent">
+<div id="campaignPersonnelTabs" class="campaignTabs" role="tablist" aria-label="Personnel sections">
+<button type="button" id="campaignRosterTab" role="tab" aria-selected="true" aria-controls="campaignRosterPanel" tabindex="0">Roster</button>
+<button type="button" id="campaignRecruitmentTab" role="tab" aria-selected="false" aria-controls="campaignRecruitmentPanel" tabindex="-1">Recruitment</button>
+<button type="button" id="campaignAssignmentsTab" role="tab" aria-selected="false" aria-controls="campaignAssignmentsPanel" tabindex="-1">Assignments</button>
+</div>
+<div id="campaignRosterPanel" role="tabpanel" aria-labelledby="campaignRosterTab" class="campaignPage">
+<h3>Employed pilots</h3><p id="campaignPayroll"></p>
+<div role="region" aria-label="Pilot roster table" tabindex="0" class="missionTableScroll">
+<table class="missionTable"><caption class="sr-only">Pilot roster</caption><thead><tr><th scope="col">Pilot</th><th scope="col">Assignment</th><th scope="col">Strongest skill</th><th scope="col">Daily salary</th><th scope="col">Missions / victories</th><th scope="col">Actions</th></tr></thead><tbody id="campaignRosterRows"></tbody></table>
+</div></div>
+<div id="campaignRecruitmentPanel" role="tabpanel" aria-labelledby="campaignRecruitmentTab" hidden class="campaignPage">
+<h3>Recruitment</h3><p id="campaignRecruitmentTime"></p>
+<div role="region" aria-label="Candidates table" tabindex="0" class="missionTableScroll">
+<table class="missionTable"><caption class="sr-only">Recruitment candidates</caption><thead><tr><th scope="col">Pilot</th><th scope="col">Background</th><th scope="col">Strongest skill</th><th scope="col">Hire fee</th><th scope="col">Daily salary</th><th scope="col">Actions</th></tr></thead><tbody id="campaignRecruitRows"></tbody></table>
+</div></div>
+<div id="campaignAssignmentsPanel" role="tabpanel" aria-labelledby="campaignAssignmentsTab" hidden class="campaignPage">
+<h3>Pilot assignments</h3><p>Assign an employed pilot to an operational hull, or keep the pilot in reserve. Reserve pilots still receive salaries.</p>
+<label for="campaignAssignPilot">Pilot</label><select id="campaignAssignPilot"></select>
+<label for="campaignAssignMech">Proposed assignment</label><select id="campaignAssignMech"></select>
+<p id="campaignAssignmentSummary" role="status"></p>
+<button type="button" id="campaignAssignButton">Confirm assignment</button>
+<h4>Owned hull assignments</h4><ul id="campaignHullAssignments"></ul>
+</div>
+</div></div>
+<dialog id="campaignPilotDialog" aria-labelledby="campaignPilotHeading">
+<h3 id="campaignPilotHeading" tabindex="-1"></h3><p id="campaignPilotDetails"></p>
+<dl id="campaignPilotSkills" class="mechStatList"></dl>
+<p id="campaignPilotFinance"></p><button type="button" id="campaignPilotAction"></button><button type="button" id="campaignPilotClose">Close</button>
+</dialog>
 <div id="campaignAdministrationPanel" role="tabpanel" aria-labelledby="campaignAdministrationTab" hidden class="campaignPage">
 <div id="campaignCompanyTabs" class="campaignTabs" role="tablist" aria-label="Company sections">
 <button type="button" id="campaignClockTab" role="tab" aria-selected="true" aria-controls="campaignClockPanel" tabindex="0">Strategic time</button>
@@ -262,7 +302,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=380"></script></body></html>
+<script type="module" src="main.js?v=381"></script></body></html>
 
 
 

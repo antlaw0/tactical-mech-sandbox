@@ -1,4 +1,5 @@
-import {scenarioById,validateScenario} from './scenarios.js?v=380';
+import {accuracyBonus,reactionBonus,effectiveEvasion,supportAmount,ewRange} from './personnel.js?v=381';
+import {scenarioById,validateScenario} from './scenarios.js?v=381';
 import {bodySlam,deriveBuild,presetBuild,presets,movementFor,makeInstance} from './equipment.js?v=330';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon
@@ -253,8 +254,9 @@ export function effectiveResistance(w,u){
 export function resistanceText(u){
  return ['kinetic','energy','explosive'].map(type=>{const n=Math.round(currentResistance(u,type)*100);return type+' '+(n<0?'vulnerability '+(-n):'resistance '+n)+' percent';}).join('. ');
 } // resistanceText
+export const pilotEvasion=u=>effectiveEvasion(u?.evasion??0,u?.pilotRatings); // effective passive evasion
 export function stanceBonus(u,type){
- return type==='brace'?(u?.stability??.20):Math.max(0,Math.min(u?.agility??.20,.35-(u?.evasion??0)));
+ return type==='brace'?(u?.stability??.20):Math.max(0,Math.min(u?.agility??.20,.35-effectiveEvasion(u?.evasion??0,u?.pilotRatings)));
 } // stanceBonus
 function damageAgainst(w,u,multiplier=1){
  const resistance=effectiveResistance(w,u);
@@ -339,10 +341,10 @@ export function attackPreview(a,b,w,g){
  const covered=line.low.length>0;
  const rangePenalty=Math.max(0,range-w.min)*(w.falloff??0);
  const aimLevel=(!a.aimWeapon||a.aimWeapon===w.id&&a.aimTarget===aimKey(b))?a.aim??0:0;
- const accuracy=Math.max(.05,(w.accuracy??.9)+(a.accuracy??0)+aimBonus(aimLevel)-rangePenalty);
+ const accuracy=Math.max(.05,(w.accuracy??.9)+(a.accuracy??0)+accuracyBonus(a.pilotRatings,w)+aimBonus(aimLevel)-rangePenalty);
  const coverMultiplier=Math.pow(.5,line.low.length);
  const unobstructedByEvasion=accuracy*coverMultiplier;
- const passiveEvasion=b.square?0:b.evasion??0;
+ const passiveEvasion=b.square?0:pilotEvasion(b);
  const activeEvasion=!b.square&&b.evading?stanceBonus(b,'evade'):0;
  const chance=Math.min(.95,Math.max(Math.min(.05,unobstructedByEvasion),unobstructedByEvasion-passiveEvasion-activeEvasion));
  // Keep the original cover miss probability. Additional misses from evasion scatter.
@@ -417,7 +419,7 @@ export function overwatchPreview(g,u,w){
 function reactionPreview(g,u,target){
  const w=weaponsFor(u).find(w=>w.id===u.overwatch);
  if(!w||w.melee||!alive(u)||u.rp<1)return null;
- const shooter={...u,ap:w.apCost,aim:0,accuracy:(u.accuracy??0)-.15}; // reserved AP, reaction penalty
+ const shooter={...u,ap:w.apCost,aim:0,accuracy:(u.accuracy??0)-.15+reactionBonus(u.pilotRatings)}; // reserved AP, reaction penalty
  const p=attackPreview(shooter,target,w,g);
  return p.available?{weapon:w,preview:p}:null;
 } // reactionPreview
@@ -446,7 +448,7 @@ export function utilityPreview(g,u,target,ability){
  const a=missionAbilities(g,u).find(v=>v.id===ability?.id),reasons=[];
  if(!u||!alive(u)||g?.done||!a||!target||!alive(target)||!g?.units.includes(target)||!g.units.includes(u))return {available:false,reasons:['Utility or target unavailable'],amount:0}; // invalid
  if(a.target==='self'&&target!==u||a.target==='ally'&&target.team!==u.team)reasons.push('Invalid utility target');
- if(distance(u,target)>a.range)reasons.push('Target out of range');
+ if(distance(u,target)>(['scan','jam'].includes(a.effect)?ewRange(a.range,u.pilotRatings):a.range))reasons.push('Target out of range');
  if(a.target==='enemy'){
   if(target.team===u.team||!detected(g,u.team,target))reasons.push('Requires a detected hostile contact');
   if(a.effect==='scan'&&intelligenceLevel(g,u.team,target)>=3)reasons.push('Resistance profile already known');
@@ -464,7 +466,7 @@ export function utilityPreview(g,u,target,ability){
  if(u.ap<a.ap)reasons.push('Requires '+a.ap+' AP');
  if(u.energy<a.energy)reasons.push('Requires '+a.energy+' Energy');
  if((u.utilityUses[a.id]??0)<1)reasons.push('No uses remaining');
- const amount=a.effect==='repair'?Math.min(a.amount,target.max-target.hp):a.effect==='recharge'?Math.min(a.amount,target.maxEnergy-target.energy):0;
+ const amount=a.effect==='repair'?Math.min(supportAmount(a.amount,u.pilotRatings),target.max-target.hp):a.effect==='recharge'?Math.min(supportAmount(a.amount,u.pilotRatings),target.maxEnergy-target.energy):0;
  if(!amount)reasons.push('No benefit at current resources');
  return {available:!reasons.length,reasons,amount,cost:a.ap,energy:a.energy}; // utility preview
 } // utilityPreview
