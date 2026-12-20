@@ -1,5 +1,10 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.9 — December 20, 2026
+- Correct R&D to bulk nameless scientist and engineer workforces, separate named specialists, optional Chief Science Officer and Chief Engineer (one position per person), competency-based department multipliers, and distinct payroll/transaction categories.
+- Staff can research without a chief. General-worker count drives work, removing all scientists pauses work, and engineering potential output is calculated but manufacturing is deferred.
+- Migrate v1 research saves atomically: existing named hires become specialists, active project leader becomes Chief Science Officer, five general scientists per old hire are granted without fee; funded research and cash are retained, with new staff wages from the next payroll. No tactical changes.
+
 ## 0.38.8 — December 20, 2026
 - Optional R&D tab with Overview, Research, Engineering blueprints and Personnel; three provisional rated scientist offers, single active project, four connected technologies, paid-once funding, pause/reassign, estimated completion and completion announcements.
 - Research advances with the existing strategic clock, including mission settlement, with persistent progress, prototype ceramic plating and repair, parts and ammunition cost benefits. Scientist salaries and recruitment reconcile in company finances. Backward-compatible additive save migration; no new mandatory costs or tactical engine changes.

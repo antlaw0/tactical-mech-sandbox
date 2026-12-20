@@ -35,5 +35,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.62.1
       - run: npx playwright install --with-deps chromium webkit
-      - run: node --experimental-default-type=module --test mission-browser.test.mjs
+      - run: node --experimental-default-type=module --test mission-browser.test.mjs research-browser.test.mjs
 

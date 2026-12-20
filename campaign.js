@@ -7,13 +7,13 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2; // tactical result protocol unchanged
-import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=388';
+import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=389';
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
 import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=383';
 import {loadoutPresets} from './loadout-presets.js?v=383';
-import {newResearch,validResearch,employedScientists,scientistById,scientistName,projectById,hasResearch,progressResearch,completedBetween} from './research.js?v=388';
+import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles} from './research.js?v=389';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
-export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...employedScientists(s).map(p=>[p.callsign+' scientist salary',p.salary])]; // reserve or assigned
+export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...Object.keys(workforceRules).filter(kind=>s.research.workforce[kind]>0).map(kind=>[workforceRules[kind].label+' salaries',workforcePay(s,kind)]),...employedSpecialists(s).map(p=>[p.callsign+' specialist salary',p.salary])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
 const tiers=[
  {name:'Routine',reward:4000,hours:3,groups:[['reaper'],['brawler']]}, // tier 1
@@ -95,7 +95,19 @@ export function migrateCampaign(old){
  return validateCampaign(migrateResearch(migrateFinance(s)));
 } // migrateCampaign
 function migrateResearch(state){
- return state.research===undefined?{...state,research:newResearch()}:state; // independent additive migration
+ if(state.research===undefined)return {...state,research:newResearch()}; // no new expenses on pre-R&D saves
+ if(state.research?.version!==1)return state;
+ check(validResearch(state,true),'Invalid legacy research records.');
+ const old=state.research,next=newResearch();
+ next.specialists=copy(old.scientists);
+ next.workforce.scientists=5*Object.keys(old.scientists).length; // free transition crew for each retained specialist
+ next.projects=copy(old.projects);
+ if(old.active){
+  next.leaders.chiefScience=old.active.scientistId;
+  next.active={projectId:old.active.projectId}; // keep funded project running
+ } // active legacy scientist becomes the chief
+ const ledger=state.ledger.map(row=>row.category==='scienceSalary'?{...row,category:'specialistSalary'}:row.category==='scienceHire'?{...row,category:'specialistHire'}:row); // categorize previously named personnel correctly; amounts, labels and balances are unchanged
+ return {...state,ledger,research:next}; // preserve credits, hours, prototypes and mission snapshot
 } // migrateResearch
 function migrateFinance(state){
  if(state.financeVersion!==undefined)return state;
@@ -173,7 +185,12 @@ export function readCampaign(storage){
  const raw=storage.getItem(campaignKey);
  if(raw===null)return {raw,state:null};
  const parsed=JSON.parse(raw),state=migrateCampaign(parsed);
- if(parsed.version!==version||parsed.financeVersion!==state.financeVersion||parsed.research===undefined)return {raw:writeCampaign(storage,state,raw),state}; // atomic validated migration
+ if(parsed.version!==version||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version){
+  const migratedRaw=writeCampaign(storage,state,raw);
+  const count=parsed.research?.version===1?state.research.workforce.scientists:0;
+  const migrationMessage=count?' R&D staffing updated: your named scientists are now specialists. '+count+' general scientists were added without a hire fee. Their '+workforcePay(state,'scientists')+' CR daily wages begin at the next payroll; adjust in R&D Workforce. Funded research is retained.':'';
+  return {raw:migratedRaw,state,migrationMessage};
+ } // atomic validated migration; announce newly granted staff and future costs
  return {raw,state}; // invalid saves never silently reset
 } // readCampaign
 export function writeCampaign(storage,state,expectedRaw){
@@ -193,7 +210,11 @@ function advance(s,hours){
   const due=s.hour;
   post(s,'Base upkeep',-dailyCosts(s)[0][1],'day-'+(due/24),'upkeep');
   for(const p of Object.values(s.pilots))post(s,p.callsign+' pilot salary',-p.salary,'day-'+(due/24),'salary',{entityId:p.id});
-  for(const p of employedScientists(s))post(s,p.callsign+' scientist salary',-p.salary,'day-'+(due/24),'scienceSalary',{entityId:p.id});
+  for(const kind of Object.keys(workforceRules)){
+   const cost=workforcePay(s,kind);
+   if(cost)post(s,workforceRules[kind].label+' salaries',-cost,'day-'+(due/24),kind==='scientists'?'scienceSalary':'engineeringSalary');
+  } // aggregated daily payroll
+  for(const p of employedSpecialists(s))post(s,p.callsign+' specialist salary',-p.salary,'day-'+(due/24),'specialistSalary',{entityId:p.id});
   if(due===s.recruitment.nextRefresh)refreshRecruits(s);
  } // payroll and research use the same chronological simulated clock
 } // advance
@@ -408,35 +429,64 @@ export function renameMech(state,id,value){
 } // renameMech
 
 // Optional research department; all changes use the same immutable, idle-only save path.
-export function hireScientist(state,id){
+export function changeWorkforce(state,kind,delta){
  const s=copy(state);idle(s);
- const p=scientistById(id);
- check(p&&!Object.hasOwn(s.research.scientists,id),'Scientist is unavailable.');
- check(s.credits>=p.fee,'Insufficient credits to hire scientist.');
+ check(Object.hasOwn(workforceRules,kind)&&integer(delta)&&delta!==0,'Enter a valid whole employee quantity.');
+ const count=s.research.workforce[kind]+delta,rule=workforceRules[kind];
+ check(count>=0&&count<=maxWorkforce,'Workforce must stay between 0 and '+maxWorkforce+' employees.');
+ if(delta>0){
+  const cost=delta*rule.fee;
+  check(s.credits>=cost,'Insufficient credits to hire workforce.');
+  post(s,'Hire '+delta+' '+kind,-cost,'hire-workforce-'+kind,kind==='scientists'?'scienceHire':'engineeringHire');
+ } // dismissal has no fee or refund
+ s.research.workforce[kind]=count;
+ if(kind==='scientists'&&!count)s.research.active=null; // preserve paid progress; explicit resume
+ return validateCampaign(s);
+} // changeWorkforce
+export function assignLeader(state,role,id){
+ const s=copy(state);idle(s);
+ check(leadershipRoles.some(([key])=>key===role),'Unknown leadership position.');
+ check(id===null||Object.hasOwn(s.research.specialists,id),'Select an employed specialist.');
+ if(id!==null){
+  for(const [other] of leadershipRoles){
+   if(s.research.leaders[other]===id)s.research.leaders[other]=null;
+  } // transferring a person vacates their old position
+ } // exclusive assignment
+ s.research.leaders[role]=id;
+ return validateCampaign(s);
+} // assignLeader
+export function hireSpecialist(state,id){
+ const s=copy(state);idle(s);
+ const p=specialistById(id);
+ check(p&&!Object.hasOwn(s.research.specialists,id),'Specialist is unavailable.');
+ check(s.credits>=p.fee,'Insufficient credits to hire specialist.');
  // Retain distinctive names if another hired scientist has renamed to this callsign.
  let callsign=p.callsign,suffix=2;
- while(employedScientists(s).some(other=>other.callsign.toLowerCase()===callsign.toLowerCase()))callsign=p.callsign+' '+suffix++;
- s.research.scientists[id]={callsign}; // fixed expertise, saved nickname
- post(s,'Hire '+scientistName({...p,callsign}),-p.fee,'hire-'+id,'scienceHire',{entityId:id});
+ while(employedSpecialists(s).some(other=>other.callsign.toLowerCase()===callsign.toLowerCase()))callsign=p.callsign+' '+suffix++;
+ s.research.specialists[id]={callsign}; // fixed expertise, saved nickname
+ post(s,'Hire '+specialistName({...p,callsign}),-p.fee,'hire-'+id,'specialistHire',{entityId:id});
  return validateCampaign(s);
-} // hireScientist
-export function dismissScientist(state,id){
+} // hireSpecialist
+export function dismissSpecialist(state,id){
  const s=copy(state);idle(s);
- check(Object.hasOwn(s.research.scientists,id),'Unknown employed scientist.');
- if(s.research.active?.scientistId===id)s.research.active=null; // retain paid project progress
- delete s.research.scientists[id];
+ check(Object.hasOwn(s.research.specialists,id),'Unknown employed specialist.');
+ for(const [role] of leadershipRoles){
+  if(s.research.leaders[role]===id)s.research.leaders[role]=null;
+ } // research continues at baseline if workers remain
+ delete s.research.specialists[id];
  return validateCampaign(s);
-} // dismissScientist
-export function renameScientist(state,id,value){
+} // dismissSpecialist
+export function renameSpecialist(state,id,value){
  const s=copy(state);idle(s);
- check(Object.hasOwn(s.research.scientists,id),'Unknown employed scientist.');
- s.research.scientists[id].callsign=validateCallsign(value,employedScientists(s),id);
+ check(Object.hasOwn(s.research.specialists,id),'Unknown employed specialist.');
+ s.research.specialists[id].callsign=validateCallsign(value,employedSpecialists(s),id);
  return validateCampaign(s);
-} // renameScientist
-export function assignResearch(state,projectId,scientistId){
+} // renameSpecialist
+export function assignResearch(state,projectId){
  const s=copy(state);idle(s);
  const p=projectById(projectId);
- check(p&&Object.hasOwn(s.research.scientists,scientistId),'Select a valid project and employed scientist.');
+ check(p,'Select a valid project.');
+ check(s.research.workforce.scientists>0,'Hire at least one general scientist first.');
  check(!hasResearch(s,projectId),'Research is already completed.');
  check(!p.requires||hasResearch(s,p.requires),'Complete the prerequisite research first.');
  if(!Object.hasOwn(s.research.projects,projectId)){
@@ -444,7 +494,7 @@ export function assignResearch(state,projectId,scientistId){
   post(s,'Research: '+p.name,-p.cost,'research-'+p.id,'research',{entityId:p.id});
   s.research.projects[p.id]={work:0,startedHour:s.hour,completedHour:null}; // one-time funding
  } // switching or resuming never charges again
- s.research.active={projectId,scientistId};
+ s.research.active={projectId};
  return validateCampaign(s);
 } // assignResearch
 export function pauseResearch(state){

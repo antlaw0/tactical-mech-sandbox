@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.8 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.9 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -200,7 +200,8 @@
 <button type="button" id="researchOverviewTab" role="tab" aria-selected="true" aria-controls="researchOverviewPanel" tabindex="0">Overview</button>
 <button type="button" id="researchProjectsTab" role="tab" aria-selected="false" aria-controls="researchProjectsPanel" tabindex="-1">Research</button>
 <button type="button" id="researchEngineeringTab" role="tab" aria-selected="false" aria-controls="researchEngineeringPanel" tabindex="-1">Engineering</button>
-<button type="button" id="researchPersonnelTab" role="tab" aria-selected="false" aria-controls="researchPersonnelPanel" tabindex="-1">Personnel</button>
+<button type="button" id="researchPersonnelTab" role="tab" aria-selected="false" aria-controls="researchPersonnelPanel" tabindex="-1">Workforce</button>
+<button type="button" id="researchSpecialistsTab" role="tab" aria-selected="false" aria-controls="researchSpecialistsPanel" tabindex="-1">Specialists</button>
 </div>
 <div id="researchOverviewPanel" role="tabpanel" aria-labelledby="researchOverviewTab" class="campaignPage">
 <h3>R&amp;D overview</h3><dl id="researchOverviewStats" class="mechStatList"></dl>
@@ -208,9 +209,8 @@
 </div>
 <div id="researchProjectsPanel" role="tabpanel" aria-labelledby="researchProjectsTab" hidden class="campaignPage">
 <h3>Research projects</h3><p id="researchActive"></p>
-<p>Work on one funded project at a time and assign an employed scientist. Switching or pausing retains paid progress; salaries continue until dismissal. Research progresses as strategic time passes, including during missions.</p>
+<p>All general scientists work on one funded project at a time. An optional Chief Science Officer modifies productivity based on the project disciplines. Switching or pausing retains paid progress; salaries continue until dismissal. Research progresses as strategic time passes, including during missions.</p>
 <label for="researchProject">Project</label><select id="researchProject"></select>
-<label for="researchScientist">Assigned scientist</label><select id="researchScientist"></select>
 <p id="researchSelection" role="status" aria-atomic="true"></p>
 <button type="button" id="researchAssign">Fund and start research</button>
 <button type="button" id="researchPause">Pause active research</button>
@@ -220,12 +220,27 @@
 <table class="missionTable"><caption>Research catalog</caption><thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Cost</th><th scope="col">Disciplines</th><th scope="col">Work completed / required</th><th scope="col">Estimated time</th><th scope="col">Unlock / benefit</th></tr></thead><tbody id="researchProjectRows"></tbody></table>
 </div></div>
 <div id="researchEngineeringPanel" role="tabpanel" aria-labelledby="researchEngineeringTab" hidden class="campaignPage">
-<h3>Engineering blueprints</h3><p>Research can unlock manufacturing knowledge and prototype stock. Production queues are not yet available. Existing equipment remains purchasable in the Garage.</p><ul id="researchBlueprints"></ul>
+<h3>Engineering department</h3><dl id="researchEngineeringStats" class="mechStatList"></dl><h4>Blueprints</h4><p>Research can unlock manufacturing knowledge and prototype stock. Production queues are not yet available. Existing equipment remains purchasable in the Garage.</p><ul id="researchBlueprints"></ul>
 </div>
 <div id="researchPersonnelPanel" role="tabpanel" aria-labelledby="researchPersonnelTab" hidden class="campaignPage">
-<h3>Scientists</h3><p>Hire only the specialists you need. Ratings from 1 to 100 determine research speed using the project's listed disciplines. Employed scientists receive daily wages whether assigned or idle.</p>
-<div class="missionTableScroll" role="region" aria-label="Scientist personnel table" tabindex="0">
-<table class="missionTable"><caption>Scientist roster and recruitment</caption><thead><tr><th scope="col">Scientist</th><th scope="col">Status</th><th scope="col">Materials Science</th><th scope="col">Mechanical Engineering</th><th scope="col">Computer Science</th><th scope="col">Logistics</th><th scope="col">Weapons Systems</th><th scope="col">Hire fee</th><th scope="col">Daily salary</th><th scope="col">Actions</th></tr></thead><tbody id="researchPersonnelRows"></tbody></table>
+<h3>General workforce</h3><p>Hire or dismiss unnamed employees by quantity. Scientists work on research; engineers will produce equipment when manufacturing orders are implemented. Both receive daily wages even when idle.</p>
+<dl id="researchWorkforceStats" class="mechStatList"></dl>
+<label for="researchWorkforceKind">Department</label><select id="researchWorkforceKind"><option value="scientists">Scientists</option><option value="engineers">Engineers</option></select>
+<label for="researchWorkforceQuantity">Employee quantity</label><input id="researchWorkforceQuantity" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" aria-describedby="researchWorkforceQuote">
+<p id="researchWorkforceQuote" role="status" aria-atomic="true"></p>
+<button id="researchHireWorkers" type="button">Hire employees</button>
+<button id="researchDismissWorkers" type="button">Dismiss employees</button>
+</div>
+<div id="researchSpecialistsPanel" role="tabpanel" aria-labelledby="researchSpecialistsTab" hidden class="campaignPage">
+<h3>Department leadership</h3><p>Named specialists are optional and paid separately. Assign one role per specialist. Moving a specialist to a new leadership position vacates their previous one. An unfilled post has a neutral multiplier.</p>
+<label for="researchChiefScience">Chief Science Officer</label><select id="researchChiefScience"></select>
+<button id="researchAppointScience" type="button">Set Chief Science Officer</button>
+<label for="researchChiefEngineering">Chief Engineer</label><select id="researchChiefEngineering"></select>
+<button id="researchAppointEngineering" type="button">Set Chief Engineer</button>
+<dl id="researchLeadershipStats" class="mechStatList"></dl>
+<h4>Specialist roster and recruitment</h4><p>Ratings from 1 to 100 determine leadership effectiveness. Employed specialists receive daily wages even when unassigned.</p>
+<div class="missionTableScroll" role="region" aria-label="Specialist personnel table" tabindex="0">
+<table class="missionTable"><caption>Specialist roster and recruitment</caption><thead><tr><th scope="col">Specialist</th><th scope="col">Status</th><th scope="col">Materials Science</th><th scope="col">Mechanical Engineering</th><th scope="col">Computer Science</th><th scope="col">Logistics</th><th scope="col">Weapons Systems</th><th scope="col">Hire fee</th><th scope="col">Daily salary</th><th scope="col">Actions</th></tr></thead><tbody id="researchPersonnelRows"></tbody></table>
 </div></div>
 </div></div>
 <div id="campaignAdministrationPanel" role="tabpanel" aria-labelledby="campaignAdministrationTab" hidden class="campaignPage">
@@ -394,7 +409,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=388"></script></body></html>
+<script type="module" src="main.js?v=389"></script></body></html>
 
 
 

@@ -1,14 +1,14 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=388';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=389';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=388';
+import * as C from './campaign.js?v=389';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=388';
-import * as R from './research.js?v=388';
-import {initFinance} from './finance-ui.js?v=388';
-import {missionProjection} from './finance.js?v=388';
+import {initResearch} from './research-ui.js?v=389';
+import * as R from './research.js?v=389';
+import {initFinance} from './finance-ui.js?v=389';
+import {missionProjection} from './finance.js?v=389';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
@@ -446,10 +446,10 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const renameDialog=$('campaignRenameDialog'),renameInput=$('campaignRenameInput'),renameError=$('campaignRenameError');
  let renameTarget=null,renameResult='';
  function openRename(kind,id,invokerId){
-  const pilot=kind==='pilot',scientist=kind==='scientist',person=pilot||scientist,owner=pilot?state.pilots[id]:scientist?R.employedScientists(state).find(p=>p.id===id):state.mechs[id];
+  const pilot=kind==='pilot',specialist=kind==='specialist',person=pilot||specialist,owner=pilot?state.pilots[id]:specialist?R.employedSpecialists(state).find(p=>p.id===id):state.mechs[id];
   if(state.active||!owner||renameDialog.open)return;
   renameTarget={kind,id,invokerId};renameResult='';
-  $('campaignRenameHeading').textContent=person?'Rename callsign: '+(scientist?R.scientistName(owner):pilotName(owner)):'Rename mech: '+owner.name;
+  $('campaignRenameHeading').textContent=person?'Rename callsign: '+(specialist?R.specialistName(owner):pilotName(owner)):'Rename mech: '+owner.name;
   $('campaignRenameLabel').textContent=person?'New callsign':'New mech name';
   $('campaignRenameHint').textContent=person?'1–40 characters. Start with a letter. Use letters, numbers, spaces, hyphens or apostrophes. Choose a distinct callsign.':'1–80 printable characters. Choose a distinct name for this owned hull.';
   renameInput.maxLength=person?40:80;renameInput.value=person?owner.callsign:owner.name;
@@ -466,9 +466,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(!renameTarget)return;
   const {kind,id} /* target identity */=renameTarget,pilot=kind==='pilot';
   try{
-   const next=pilot?C.renamePilot(state,id,renameInput.value):kind==='scientist'?C.renameScientist(state,id,renameInput.value):C.renameMech(state,id,renameInput.value);
+   const next=pilot?C.renamePilot(state,id,renameInput.value):kind==='specialist'?C.renameSpecialist(state,id,renameInput.value):C.renameMech(state,id,renameInput.value);
    save(next);render();
-   renameResult=(pilot?'Callsign changed to '+next.pilots[id].callsign:kind==='scientist'?'Callsign changed to '+next.research.scientists[id].callsign:'Mech renamed to '+C.mechName(next,id))+'. Campaign saved.';
+   renameResult=(pilot?'Callsign changed to '+next.pilots[id].callsign:kind==='specialist'?'Callsign changed to '+next.research.specialists[id].callsign:'Mech renamed to '+C.mechName(next,id))+'. Campaign saved.';
    renameDialog.close();
   }catch(error){
    renameInput.setAttribute('aria-invalid','true');renameInput.focus();
@@ -567,7 +567,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   moveSettings($('campaignSettingsHost'));
   try{
    const loaded=C.readCampaign(storage);
-   state=loaded.state;raw=loaded.raw;usable=true;status('Campaign saved on this device. Only use one campaign tab at a time.');
+   state=loaded.state;raw=loaded.raw;usable=true;status('Campaign saved on this device. Only use one campaign tab at a time.'+(loaded.migrationMessage??''));
   }catch(error){state=null;usable=false;status('Campaign could not be opened: '+error.message+'. Existing save has not been changed.');} // no destructive reset
   selectMissionTab($('missionTabMain'));
   selectGarageTab($('campaignMaintenanceTab'));

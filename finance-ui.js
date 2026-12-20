@@ -1,7 +1,7 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=388';
-import * as R from './research.js?v=388';
-import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=388';
+import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=389';
+import * as R from './research.js?v=389';
+import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=389';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);
@@ -78,13 +78,13 @@ export function initFinance($){
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
   $('companyDay').textContent=clockText(state.hour)+' — '+plan.hoursLeft+' strategic hours remaining until the next day.';
   list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)]]);
-  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.employedScientists(state).reduce((n,p)=>n+p.salary,0))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',plan.hoursLeft+' hours'],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
+  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.workforcePay(state,'scientists'))],['Next engineer salaries',cr(R.workforcePay(state,'engineers'))],['Next specialist salaries',cr(R.specialistPay(state))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',plan.hoursLeft+' hours'],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
   function dailyRows(values,known){
    const keys=[...new Set([...known,...Object.keys(values)])];
    return keys.map(key=>[categories[key],cr(values[key]??0)]);
   } // keep active sources visible even on a quiet day
   table($('companyDailyIncome'),dailyRows(r.sources,['jobs','main','special']),true);
-  table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire','scienceSalary','scienceHire','research']),true);
+  table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire','scienceSalary','scienceHire','engineeringSalary','engineeringHire','specialistSalary','specialistHire','research']),true);
   const recent=dailyHistory(state,7);
   $('companyAveragePeriod').textContent=averagePeriod(recent);
   list($('companyDailyAverages'),averageRows(recent));

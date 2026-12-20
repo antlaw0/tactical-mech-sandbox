@@ -2,7 +2,7 @@
 export const disciplines=Object.freeze([
  ['materials','Materials Science'],['mechanical','Mechanical Engineering'],['computing','Computer Science'],['logistics','Logistics'],['weapons','Weapons Systems']
 ]); // initial relevant portion of the strategic competency catalog
-export const scientistOffers=Object.freeze([
+export const specialistOffers=Object.freeze([
  {id:'scientist-ion',first:'Iris',last:'Vale',callsign:'Ion',ratings:{materials:90,mechanical:80,computing:45,logistics:40,weapons:55},fee:1500,salary:300}, // materials specialist
  {id:'scientist-vector',first:'Samir',last:'Kade',callsign:'Vector',ratings:{materials:55,mechanical:60,computing:91,logistics:85,weapons:70},fee:1500,salary:300}, // systems specialist
  {id:'scientist-flux',first:'Lena',last:'Park',callsign:'Flux',ratings:{materials:60,mechanical:65,computing:60,logistics:65,weapons:65},fee:600,salary:150} // lower-cost generalist
@@ -14,33 +14,67 @@ export const researchProjects=Object.freeze([
  {id:'munitions-logistics',name:'Munitions logistics',disciplines:['weapons','logistics'],work:600,cost:1000,benefit:'10% lower ammunition replenishment charges after missions.',requires:'supply-logistics'} // follow-up research
 ]); // two small independent branches; numerical values are playtest defaults
 export const projectById=id=>researchProjects.find(p=>p.id===id);
-export const scientistById=id=>scientistOffers.find(p=>p.id===id);
-export const scientistName=p=>p.first+' "'+p.callsign+'" '+p.last;
-export const newResearch=()=>({version:1,scientists:{},projects:{},active:null});
-export const employedScientists=s=>scientistOffers.filter(p=>Object.hasOwn(s.research?.scientists??{},p.id)).map(p=>({...p,callsign:s.research.scientists[p.id].callsign})); // merge immutable ratings with saved identity
+export const specialistById=id=>specialistOffers.find(p=>p.id===id);
+export const specialistName=p=>p.first+' "'+p.callsign+'" '+p.last;
+// General employees are headcounts; named specialists are never counted as workers.
+export const workforceRules=Object.freeze({
+ scientists:Object.freeze({label:'Scientists',fee:100,salary:20}),
+ engineers:Object.freeze({label:'Engineers',fee:100,salary:20})
+}); // provisional per-employee costs
+export const maxWorkforce=100;
+export const leadershipRoles=Object.freeze([
+ ['chiefScience','Chief Science Officer'],['chiefEngineering','Chief Engineer']
+]); // remaining executives are deferred
+export const newResearch=()=>({version:2,workforce:{scientists:0,engineers:0},specialists:{},leaders:{chiefScience:null,chiefEngineering:null},projects:{},active:null}); // research schema independent of campaign protocol
+export const employedSpecialists=s=>specialistOffers.filter(p=>Object.hasOwn(s.research?.specialists??{},p.id)).map(p=>({...p,callsign:s.research.specialists[p.id].callsign})); // retain saved identities
+export const leader=(s,role)=>employedSpecialists(s).find(p=>p.id===s.research.leaders[role]);
+export const workforcePay=(s,kind)=>s.research.workforce[kind]*workforceRules[kind].salary;
+export const specialistPay=s=>employedSpecialists(s).reduce((total,p)=>total+p.salary,0);
+export function leadershipMultiplier(s,role,keys){
+ const chief=leader(s,role);
+ if(!chief)return 1;
+ const score=keys.reduce((total,key)=>total+chief.ratings[key],0)/keys.length;
+ const anchors=[[1,.5],[25,.75],[50,1],[75,1.5],[90,1.8],[100,2.25]];
+ for(let i=1;i<anchors.length;i++){
+  const [hi,value]=anchors[i], [lo,base]=anchors[i-1];
+  if(score<=hi)return base+(score-lo)/(hi-lo)*(value-base);
+ } // interpolate numerical proficiency, not rounded letter grade
+ return 2.25;
+} // leadershipMultiplier
+export const engineeringMultiplier=s=>leadershipMultiplier(s,'chiefEngineering',['mechanical','logistics']);
+export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)); // ready for future production orders
 export const hasResearch=(s,id)=>Number.isSafeInteger(s?.research?.projects?.[id]?.completedHour);
 export const blueprints=s=>researchProjects.filter(p=>p.blueprint&&hasResearch(s,p.id)).map(p=>p.blueprint);
 export const completedBetween=(previous,next)=>researchProjects.filter(p=>hasResearch(next,p.id)&&!hasResearch(previous,p.id));
-export function researchRate(project,scientist){
- return Math.round(project.disciplines.reduce((total,key)=>total+scientist.ratings[key],0)/project.disciplines.length);
-} // 50 proficiency = 50 work units per simulated hour
-export function researchHours(s,project,scientist){
- return Math.ceil((project.work-(s.research.projects[project.id]?.work??0))/researchRate(project,scientist));
-} // forecast using the same integer arithmetic as progress
+export function researchRate(s,project){
+ return Math.round(10*s.research.workforce.scientists*leadershipMultiplier(s,'chiefScience',project.disciplines));
+} // general scientists supply work; optional chief modifies it
+export function researchHours(s,project){
+ const remaining=project.work-(s.research.projects[project.id]?.work??0),rate=researchRate(s,project);
+ return remaining===0?0:rate?Math.ceil(remaining/rate):null;
+} // no finite estimate without staff
 export function researchStatus(s,project){
  if(hasResearch(s,project.id))return 'Completed';
  if(project.requires&&!hasResearch(s,project.requires))return 'Locked — complete '+projectById(project.requires).name;
  if(s.research.active?.projectId===project.id)return 'In progress';
  return s.research.projects[project.id]?'Paused':'Available';
 } // never infer completion from presentation
-export function validResearch(s){
+export function validResearch(s,legacy=false){
  const r=s.research;
  const record=value=>value&&typeof value==='object'&&!Array.isArray(value);
  const integer=Number.isSafeInteger;
- if(!record(r)||r.version!==1||!record(r.scientists)||!record(r.projects))return false;
+ if(!record(r)||r.version!==(legacy?1:2)||!record(r.projects))return false;
+ const roster=legacy?r.scientists:r.specialists;
+ if(!record(roster))return false;
+ if(!legacy){
+  if(!record(r.workforce)||Object.keys(r.workforce).length!==2||!Object.keys(workforceRules).every(kind=>integer(r.workforce[kind])&&r.workforce[kind]>=0&&r.workforce[kind]<=maxWorkforce))return false;
+  if(!record(r.leaders)||Object.keys(r.leaders).length!==leadershipRoles.length||!leadershipRoles.every(([id])=>r.leaders[id]===null||Object.hasOwn(roster,r.leaders[id])))return false;
+  const assigned=Object.values(r.leaders).filter(id=>id!==null);
+  if(new Set(assigned).size!==assigned.length)return false;
+ } // headcounts and exclusive leadership assignments
  if(s.ledger.some(row=>row.category==='research'&&!Object.keys(r.projects).some(id=>row.reference==='research-'+id)))return false; // never silently discard funded projects
- if(!Object.entries(r.scientists).every(([id,p])=>scientistById(id)&&record(p)&&typeof p.callsign==='string'&&/^[a-z][a-z0-9]*(?:[ '-][a-z0-9]+)*$/i.test(p.callsign)&&p.callsign.length<=40))return false;
- if(new Set(Object.values(r.scientists).map(p=>p.callsign.toLowerCase())).size!==Object.keys(r.scientists).length)return false;
+ if(!Object.entries(roster).every(([id,p])=>specialistById(id)&&record(p)&&typeof p.callsign==='string'&&/^[a-z][a-z0-9]*(?:[ '-][a-z0-9]+)*$/i.test(p.callsign)&&p.callsign.length<=40))return false;
+ if(new Set(Object.values(roster).map(p=>p.callsign.toLowerCase())).size!==Object.keys(roster).length)return false;
  for(const [id,record] of Object.entries(r.projects)){
   const p=projectById(id);
   if(!p||!record||!integer(record.work)||record.work<0||record.work>p.work||!integer(record.startedHour)||record.startedHour<0||record.startedHour>s.hour)return false;
@@ -51,13 +85,13 @@ export function validResearch(s){
   const payments=s.ledger.filter(row=>row.reference==='research-'+id&&row.category==='research');
   if(payments.length!==1||payments[0].amount!==-p.cost||payments[0].hour!==record.startedHour)return false;
  } // paid-once projects and valid timestamps
- return r.active===null||(record(r.active)&&Object.hasOwn(r.scientists,r.active.scientistId)&&Object.hasOwn(r.projects,r.active.projectId)&&!hasResearch(s,r.active.projectId));
+ return r.active===null||(record(r.active)&&(legacy?Object.hasOwn(roster,r.active.scientistId):r.workforce.scientists>0)&&Object.hasOwn(r.projects,r.active.projectId)&&!hasResearch(s,r.active.projectId));
 } // validate research state independently from tactical protocol
 export function progressResearch(s,hour){
  const active=s.research.active;
  if(!active)return;
- const project=projectById(active.projectId),entry=s.research.projects[project.id],scientist=scientistById(active.scientistId);
- entry.work=Math.min(project.work,entry.work+researchRate(project,scientist));
+ const project=projectById(active.projectId),entry=s.research.projects[project.id];
+ entry.work=Math.min(project.work,entry.work+researchRate(s,project));
  if(entry.work!==project.work)return;
  entry.completedHour=hour;s.research.active=null;
  if(project.blueprint)s.spares.push(project.blueprint); // one prototype, ownership separate from knowledge
