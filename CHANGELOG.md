@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## December 19, 2026 — pilot and mech procurement design approved (documentation only)
+
+Following the Operation Blackout playtest with only Atlas and Viper, prioritize expandable squads ahead of R&D/engineering. Document procedural pilot identities/callsigns and stable radio profiles, nine rated competencies, recruitment and payroll, independent owned mechs and assignments, complete build purchases, deployment eligibility, save migration and regression acceptance in STRATEGIC_DESIGN.md section 13. Initial balance is provisional; pilot progression and deep staffing remain deferred. No runtime or version change.
+
 ## 0.38.0 — December 19, 2026
 
 Strategic-first launch; developer-only sandbox entry. Three ordered authored main contracts, three provisional factions, one optional demolition contract, and engine-owned designated-target, survival and object-destruction objectives. Public mission object labels, attack menus, typed/voice targeting, progress and bonuses; authored retry IDs and additive v1 save compatibility. R&D and engineering deferred.

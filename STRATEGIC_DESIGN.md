@@ -1,6 +1,6 @@
 # Strategic layer — campaign design and development plan
 
-Recorded December 18–19, 2026 from Anthony's design discussions. Sections 1–10 capture intended feature direction; section 11 records implemented first-slice behavior. Section 10 records the latest confirmed decisions and supersedes earlier conflicting proposals. Numerical balance, content, personnel formulas, faction relationships and integration schema remain undecided. The tactical prototype remains independently playable. Narrative canon belongs in the separate private franchise documentation.
+Recorded December 18–19, 2026 from Anthony's design discussions. Sections 1–10 capture intended feature direction; sections 11–12 record implemented behavior through 0.38.0. [Section 13](#13-approved-next-campaign-slice--pilot-recruitment-assignments-and-mech-procurement-december-19-2026) records the approved, not yet implemented pilot recruitment, assignments and complete mech procurement slice, and supersedes earlier conflicting personnel priorities/proposals. Initial pilot skill and compensation values are defined there for playtesting; other numerical balance, specialist formulas, faction relationships and detailed integration schemas remain open. The tactical prototype remains independently playable. Narrative canon belongs in the separate private franchise documentation.
 
 ## 1. Vision and development boundaries
 
@@ -111,6 +111,8 @@ Confirmed: Armored Core-style itemized after-action income and expenses, includi
 
 ### Personnel, roles and departments
 
+For the now-approved pilot-specific skills, recruitment, wages and assignments, see section 13. The following broader specialist/department design remains a future proposal where not confirmed.
+
 Confirmed: named individually rated specialists and pilots; ordinary departmental staff represented by headcounts rather than individually simulated characters. Specialists are expensive, assignable leaders whose competencies multiply workforce effectiveness. Departments should support scientific research, engineering/manufacturing and eventually other strategic capabilities. A strong specialist with fewer staff can match a weaker specialist with more staff (e.g. A-grade with 24 versus S-grade with 16). Workforce, specialist and facility investments should provide alternative paths to output.
 
 Candidate roles (not all required): CEO (overall management), CFO (finance/procurement), COO (operations/logistics), CTO (technology integration), Chief Science Officer (research), Chief Engineer (manufacturing/repairs), CHRO/CHO (personnel), Chief Intelligence Officer, Chief Security Officer, Chief Commercial Officer and Chief Medical Officer. Use unambiguous role IDs; avoid acronym collisions. Proposed: one active assignment per specialist; CEO may later automate routine management within owner policies/budgets. Start with few or no executives; ordinary services remain accessible without them. Exact role weights, eligibility, salary and staffing rules are open.
@@ -128,9 +130,9 @@ Proposed output = workforce × specialist effectiveness × facility efficiency. 
 
 ### Release-first implementation sequence and acceptance
 
-The closed tactical beta remains independent. First strategic vertical slice: accessible isolated command center, campaign save/resume, simulated clock/event queue, credits/ledger, replenishing routine contracts, briefing, deployment to existing combat, validated debrief/settlement, equipment purchase and repeat. Use existing catalog and scenario capabilities; preserve sandbox. Include a mock-result path for isolated strategic tests. Add recurring costs and simple repairs with balance fixtures; do not require a complete personnel system for this slice. Next add simple conditional story and scheduled special contracts, then rated specialists, staffing, research/manufacturing and intelligence as justified. Later expand factions/world events, facilities/geography and persistent multiplayer.
+The closed tactical beta remains independent. First strategic vertical slice: accessible isolated command center, campaign save/resume, simulated clock/event queue, credits/ledger, replenishing routine contracts, briefing, deployment to existing combat, validated debrief/settlement, equipment purchase and repeat. Use existing catalog and scenario capabilities; preserve sandbox. Include a mock-result path for isolated strategic tests. Add recurring costs and simple repairs with balance fixtures; do not require a complete personnel system for this slice. Authored story/special contracts arrived in 0.38.0. Next address squad expansion with pilot recruitment, assignments and complete mech procurement (section 13); then minimal research/manufacturing, with rated specialists, staffing and intelligence deferred until justified. Later expand factions/world events, facilities/geography and persistent multiplayer.
 
-Proposed engineering acceptance: deterministic seeded contracts and clock tests, no duplicate settlement or expenses after reload, validated versioned mission handoff, accessible keyboard/screen-reader navigation and text-equivalent reports, no hidden-intel leakage, existing tactical regression suite intact. Keep campaign saves separate from device preferences and sandbox data. Do not change combat rules merely to enable strategic UI. No implementation or numerical balance is approved by this documentation update alone.
+Proposed engineering acceptance: deterministic seeded contracts and clock tests, no duplicate settlement or expenses after reload, validated versioned mission handoff, accessible keyboard/screen-reader navigation and text-equivalent reports, no hidden-intel leakage, existing tactical regression suite intact. Keep campaign saves separate from device preferences and sandbox data. Do not change combat rules merely to enable strategic UI. These section 10 proposals do not by themselves approve implementation or numerical balance. The later section 13 records the separately approved pilot/procurement design and initial test values.
 
 ## 11. First playable campaign slice (0.37.4)
 
@@ -154,4 +156,139 @@ Main missions unlock sequentially on victory: First Contract (eliminate a single
 
 Successful authored contracts are marked completed and cannot pay out again. Defeat, draw or abandonment leaves them available for a new attempt while preserving time, armor and ammo costs. Job rotation is unchanged. Existing v1 saves missing completedMissions and nextAttempt default to no progress; active authored attempts carry a unique serial, preventing stale results from a failed prior attempt. Pending battle resume still restarts from stored deployment conditions.
 
-Research and engineering remain the next independent strategic slice: shop purchases already-existing equipment immediately; research unlocks technology/blueprints; engineering consumes time and credits to manufacture into existing spare inventory. Ownership and blueprint knowledge are separate. Start with one project/order per department; defer raw materials, recruitment and dynamic market simulation. No research or engineering runtime shipped in 0.38.0.
+Research and engineering remain a subsequent independent strategic slice, after the approved pilot recruitment and mech procurement slice (section 13): shop purchases already-existing equipment immediately; research unlocks technology/blueprints; engineering consumes time and credits to manufacture into existing spare inventory. Ownership and blueprint knowledge are separate. Start with one project/order per department; defer raw materials, specialist recruitment and dynamic market simulation. No research or engineering runtime shipped in 0.38.0.
+
+## 13. Approved next campaign slice — pilot recruitment, assignments and mech procurement (December 19, 2026)
+
+**Status: approved design; not implemented in 0.38.0.** This is the next high-value strategic slice, not a closed tactical beta gate. Anthony's Operation Blackout playtest with Atlas and Viper revealed a real squad-expansion barrier. Give players a sustainable way to assemble three to five operational pilot/mech pairs before adding research and engineering. Preserve fixed mission threats, the existing tactical turn rules, and routine contracts as a recovery/progression path. Do not require personnel min-maxing to win. Names, backgrounds and callsigns generated by the game are procedural campaign content, not additions to shared Echo Protocol canon. All numerical starting balance values below are approved as initial test values, not final tuned values.
+
+### 13.1 Pilot identity and ownership
+
+- A pilot is a persistent individual with a stable ID, randomly generated first and last names, a randomly generated specialty-themed nickname (**callsign**), professional background, nine numerical skills, existing voice-profile ID, hiring fee, daily salary, status, assignment and service record. For example, Maya "Longshot" Reyes could be strong in Ballistics, and Jonah "Circuit" Hale strong in Electronic Warfare. Examples are illustrative, not fixed recruits.
+- Generate coherent professional backgrounds with affinities for related competencies (e.g. sharpshooter, artillery technician, energy weapons specialist, close-combat veteran, reconnaissance/skirmisher, systems technician, EW operator, generalist). A background suggests talent; it is not a hard class or restriction on which mech or weapon a pilot may use.
+- Select callsigns randomly from a curated pool corresponding to the pilot's strongest competency, with deterministic tie-breaking for equal scores. Generalized or leadership-themed callsigns may be used where appropriate. Make them short, pronounceable, and distinct in typed and spoken commands; exclude collisions (case/normalization included) with active roster and current candidates, and parser-reserved or ambiguous command words. Ensure enough alternatives or a deterministic unique fallback as the roster expands. Do not generate a new identity on every display or reload.
+- Keep the six existing recorded profiles (Atlas, Viper, Bravo, Charlie, Echo, Delta) independent of callsigns. Pick a stable voice once when generating a candidate, preferring variety; reuse profiles when necessary rather than imposing a six-pilot cap or recording new clips for every name. Voice profile follows the **pilot**, not the chassis or callsign string. Use the callsign in public unit naming, telemetry, radio attribution and typed/voice targeting; distinguish the actual pilot from the voice asset. In campaign battles, do not fall back to random reassignment merely because a callsign is new.
+- Keep Atlas and Viper as the starting pilots' callsigns and recorded profiles; generate their first and last names deterministically once, then persist them. Their current factory hulls (or existing modified owned hulls) remain separate assets.
+- Pilots remotely operate mechs. A destroyed/disabled hull does not kill, injure or otherwise permanently penalize its pilot; the pilot returns to reserve when the mission settles and can be assigned another operational owned mech. The disabled hull and installed parts remain owned and recoverable under the current repair policy. No permanent mech loss, salvage, pilot injury, fatigue or morale in this slice.
+
+### 13.2 Skill generation and interpretation
+
+Apply the universal numerical rating scale already selected in section 10. Each of the nine pilot competencies is an integer from 1 to 100, displayed as the numerical rating plus letter grade. Rating 50 is neutral. Letter grades are descriptive, not discrete modifiers.
+
+| Grade | Scores |
+|---|---|
+| F | 1–19 |
+| E | 20–34 |
+| D | 35–49 |
+| C | 50–64 |
+| B | 65–79 |
+| A | 80–94 |
+| S | 95–100 |
+
+Generate related competencies using a background profile, not nine unrelated uniform rolls. Starting profile ranges: primary 65–95; secondary 50–85; supporting 35–65; unrelated 15–50. Include affordable low-rated and generalist profiles, and rare exceptional S ratings (including rare 96–100 primary rolls). Exact background weights, probability distributions and name/callsign pools are implementation and balance details; keep them data-driven, seeded and auditable. Exceptional candidates must not be required for normal progression. Assess a pilot by fitness for the intended equipment and job, not by a single overall rank.
+
+| Competency | Rating 1 | Rating 50 | Rating 100 | What it affects |
+|---|---:|---:|---:|---|
+| Ballistics | −15 pp | 0 | +15 pp | Kinetic weapon accuracy |
+| Energy Weapons | −15 pp | 0 | +15 pp | Energy weapon accuracy |
+| Ordnance | −15 pp | 0 | +15 pp | Missile, rocket and artillery/explosive ordnance accuracy |
+| Melee Combat | −15 pp | 0 | +15 pp | Melee attack accuracy |
+| Piloting | −5 pp | 0 | +5 pp | Passive evasion |
+| Tactical Awareness | −10 pp | 0 | +10 pp | Overwatch attack accuracy, in addition to the applicable weapon competency |
+| Technical Operations | −20% | 0 | +20% | Relative amount restored by active tactical repair/recharge abilities |
+| Electronic Warfare | −1 square | 0 | +1 square | Applicable active scan/jam ability range |
+| Leadership | None | None | None | Recorded but reserved for later squad/management systems |
+
+pp = percentage points, not relative percent. A 60% base chance plus 10 pp becomes 70% before other factors; a 20-armor repair increased by 20% restores up to 24 armor. Use the operator's applicable skill, not the skill of the repair recipient or target. Weapon competency classification must be explicit and data-driven (exactly one applicable competency per attack, including melee precedence; rocket/missile/indirect artillery ordnance rather than treating every ammo-fed weapon as Ballistics). Do not infer it from damage type alone, displayed part name or callsign; classify every supported attack, including existing melee and square/object targeting. Tactical Awareness applies only to an actual overwatch reaction and must agree with the forecast, not to ordinary shots. Preserve the existing overwatch penalty.
+
+Implementation default for interpolation (provisional until tested): linear on each side of neutral, using (rating − 50)/49 for scores 1–50 and (rating − 50)/50 for scores 50–100, multiplied by the listed positive endpoint magnitude. Contract: 1, 50 and 100 must map exactly to the stated endpoints. Keep underlying accuracy/evasion precision; convert percentages to engine probability units at the boundary. Round whole-square range adjustments and support amounts to nearest integer (halves away from zero for signed modifiers) consistently in previews and effects. For support round the resulting amount, then clamp to actual missing resources. Do not round ratings to letter grades for effects.
+
+Apply accuracy to the existing pre-cover accuracy calculation, preserving range, Aim, cover, reaction penalty and final hit/evasion rules. Apply Piloting to effective passive evasion with nonnegative and existing overall limits; retain the equipment-derived passive/active caps and base build values, so a pilot cannot exceed existing legal evasion limits. EW changes applicable active ability range only, with legal nonnegative range and unchanged activation/targeting, fog and disclosure rules; it does not alter passive sensor statistics or invent an ability. Technical Operations changes only restored armor/Energy from existing active abilities, not regeneration, repair bills, AP/Energy costs, range, charge limits, capacity, or ability availability; no resurrection or free extra uses. No pilot skill changes AP, MP, weapon damage, critical chance, armor, resistance, installed equipment stats, weight, reactor capacity, ammo capacity, or enemy intelligence. No bonuses to enemy/autonomous or sandbox units in this slice. Ordinary units without a pilot rating remain at the neutral baseline.
+
+### 13.3 Starting pilots and compensation
+
+Preserve Atlas and Viper's established gameplay identities with these initial ratings:
+
+| Competency | Atlas | Viper |
+|---|---:|---:|
+| Ballistics | 75 | 80 |
+| Energy Weapons | 65 | 65 |
+| Ordnance | 75 | 45 |
+| Melee Combat | 50 | 45 |
+| Piloting | 60 | 75 |
+| Tactical Awareness | 65 | 70 |
+| Technical Operations | 50 | 50 |
+| Electronic Warfare | 45 | 70 |
+| Leadership | 50 | 50 |
+
+New recruit fee and daily salary tier are based on the arithmetic mean of the highest three of the nine competencies; compare the unrounded mean to grade thresholds (e.g. 79.9 remains B until 80). This reflects strong specialties rather than rewarding mediocrity across all disciplines. No negotiations or faction modifiers initially.
+
+| Fee/salary tier | Top-three rating average | One-time hire fee (CR) | Daily salary (CR) |
+|---|---|---:|---:|
+| Recruit | Below 50 (D or below) | 500 | 100 |
+| Competent | 50 to below 65 (C) | 1,500 | 200 |
+| Experienced | 65 to below 80 (B) | 3,000 | 350 |
+| Elite | 80 to below 95 (A) | 6,000 | 600 |
+| Exceptional | 95–100 (S) | 12,000 | 1,000 |
+
+**Starting contract exception (implementation default):** Atlas and Viper start employed, with no hire charge and their existing 200 CR/day contracts, despite B-tier top-three averages. This preserves the current 850 CR/day starting total (450 base + 400 pilots) and avoids unexpectedly increasing existing players' costs. This is a specific starter contract, not a general discount or a different competency formula. Their salary is shown explicitly; all new recruits use the table. Revisit starter compensation and tiers only after economy playtests.
+
+Charge the hiring fee once immediately on successful commitment; reject insufficient funds with no state mutation. Salary is earned by every employed pilot, assigned or in reserve, at existing 24-hour strategic day boundaries, not per deployment or real-world time. Do not prorate in the first slice. Show current daily payroll and next due time, and quote projected payroll before hiring. Preserve existing base upkeep, debt/repair policies and itemized accounting. Dismissal is immediate, free and confirmed; unassign the pilot, keep the mech and its parts, and stop future salary charges (no retroactive refund). No initial rehiring or retention negotiation. A dismissal must not change historical debrief or ledger records.
+
+### 13.4 Recruitment and strategic time
+
+- Six visible candidates are generated when a campaign is founded/migrated. Each advertises their name, callsign, background, skill ratings/strongest talent, voice identity (where useful), fee and wage; compare detail before hiring.
+- Generate a new six-candidate pool at each 72-hour strategic refresh boundary. Hiring removes that candidate from the pool immediately; leave the others available until refresh. Refresh replaces unhired candidates, never employed pilots. No free reroll on closing the screen, saving, reloading, hiring or changing tabs. A hired record cannot be acquired twice, and a dismissed pilot is not reinserted as an available candidate.
+- Use a persistent recruitment seed/counter independent from combat and contract RNG; identities, scores, voice and prices are stable within a pool. A deterministic refresh through multiple boundaries must give the same final state as equivalent incremental advances. Persist refresh timestamp and pool/counters with ledger transactions.
+- Strategic time remains player-controlled; deployment settlement and explicit time advancement process due payroll and recruitment events in chronological order, with payroll processed before recruitment refresh at the same hour (implementation default). No offline waiting or real-world timer. Allow a text indication of hours/date until refresh; reuse existing advance controls rather than requiring a new time engine. No automatic spending on refresh.
+
+### 13.5 Roster, assignments and deployment
+
+- Pilots and owned mechs have independent stable IDs and independent records. Maintain one-to-one assignment: a pilot can control at most one owned operational mech, and a mech can have at most one assigned pilot. Pilot is either employed and assigned, employed and in reserve, deployed (derived from accepted snapshot), or no longer employed. Hull is owned, assigned/unassigned, operational/damaged or disabled; no pilot is permanently bound to a hull type. Unassigned operational hulls stay in garage. An assigned hull retains parts and condition when the pilot changes. Assign only an operational hull; successful recovery returns it to the garage for optional reassignment.
+- Hiring places a pilot in reserve; assignment and unassignment are free strategic actions outside an active deployment. Show both current and proposed assignment before commitment. Moving to an occupied mech requires explicit confirmation of the reassignment/unassignment and results in a valid one-to-one relation. Do not silently displace a different pilot.
+- No gameplay hard cap on the roster or owned mech inventory initially; credits, wages, repair and purchase costs are the constraints. Campaign deployments may include up to five distinct operational assigned pilot/mech pairs (existing engine maximum); mission data may specify a lower cap. Choose the squad explicitly at acceptance, confirm available equipment/condition and prevent missing, duplicate, unassigned, disabled or over-cap selections. Only selected pilots and their mechs participate. Unselected crew and hulls remain owned. Lock personnel and loadout/economy changes during an accepted deployment, as with current active-mission policy.
+- Each mission can advertise a recommended squad size and an enforceable maximum only where appropriate; recommendation is not a minimum. Operation Blackout should recommend four to five mechs because of its five defending enemies. Do not automatically scale threat or change the three-object demolition goal, reward, or force elimination. Re-evaluate its intended challenge with three, four and five mechs including reasonable skill/equipment combinations.
+- Keep a durable service record (at least missions participated in and victories, with non-victory outcomes represented consistently, including abandonment). Increment once per settled sortie for each deployed pilot, never reserve crew or duplicate settlement. Do not fabricate historical sortie statistics from a partial legacy ledger. For this release there is no experience gain, level, manual skill points or on-the-job rating change. Future learn-by-doing can improve particular used skills, with lower skills generally growing faster, without allocating points manually.
+
+### 13.6 Complete mech procurement and relationship to the shop
+
+Hiring alone cannot expand a two-hull company. Add a Garage procurement subtab for ready-to-operate builds using the existing legal catalog and loadout presets, rather than a new chassis design system. Start with a modest selection covering combined-arms/assault, scout/skirmisher, heavy defensive, long-range/sniper, and close-range/brawler roles, using validated preset builds and existing slots, ammo and equipment rules. These roles are use cases, not mandatory pilot classes. Purchase creates a fresh independently owned hull with a new stable ID, independent mounted parts/instance IDs, legal magazine/reserve load and full armor; there is no lead time or automatic hire. The newly owned hull remains unassigned until a pilot is assigned. Multiple copies of a preset are distinct assets.
+
+Show complete equipment, current build stats, full price, starting condition, and purchase eligibility. Derive the package price consistently from its installed parts and the existing pricing model (count each distinct installed part once, even if two-handed). Exact package formula, any hull/package premium or discount, and ammunition treatment are **provisional balance decisions** for implementation and economy testing; quote an affordable legal entry-level mech, not a sum that makes a third deployment practically unreachable. Test starting 10,000 CR, current job payouts and costs, starting payroll and repair, hire fee and purchase quote together. Target: the player can afford a competent third pilot and usable third mech after a few successful ordinary missions with reasonable expenses, and work toward a squad of four or five without compulsory grinding or waiting. Do not quietly change existing rewards, shop prices or repair rates to hit this target; assess and present tuning if needed.
+
+The individual parts shop remains distinct: buy already-existing parts immediately into spare inventory or install through the current validated refit path; owned spares remain usable. Purchased hulls use the same part and damage/repair mechanisms and shop previews as existing hulls. No selling, custom fabrication, duplicate inventory accounting, rare loot or new equipment class is required to make this loop work. Research later unlocks knowledge/blueprints; engineering later spends time/credits producing unlocked equipment into inventory. Neither replaces hiring, ready-made procurement, or the immediate parts shop. Unlocks/ownership remain separate.
+
+### 13.7 Strategic interface and accessibility
+
+Add a primary Personnel tab to the fixed-viewport strategic command center with Roster, Recruitment and Assignments subtabs. Roster lists full name, callsign, status, assignment, strongest talent, salary and service summary; recruitment lists six offers and refresh time; assignments clearly pair stable crew identities with owned hull name/type and condition. Use meaningful native tables, labeled buttons and form controls, per-row actions, text/number/grade comparisons and accessible detail/confirm dialogs with focus restoration. Show exact skill numbers and effects in detail, not grade/color alone. Expose fee, daily cost, next payroll, insufficient credits and disallowed assignment reasons in text before confirmation. After a hire/dismiss/purchase/assignment, announce the result once and preserve predictable focus. Include a clear empty state for reserves, candidates and garage availability. No drag/drop-only assignment or icon-only controls.
+
+Garage procurement is separate from individual part shopping; all owned hulls, including newly purchased ones, remain available to existing inspection, repairs and refit controls. Readouts distinguish unmodified equipment stats from pilot-specific effective accuracy, evasion and relevant utility effects; mission previews show the assigned pilot and the same skill-adjusted calculations used in battle. No forecast may expose hidden enemy stats. Keep squad selection and briefing accessible with keyboard/screen reader and responsive layout; include textual mission recommendation and maximum. In combat keep stable friendly callsigns, the established tactical keyboard/typed/native voice command path, and the six existing audio assets and priority behavior. No new recorded audio prerequisite.
+
+### 13.8 Persistence and implementation boundary
+
+This is a schema-changing feature; implement explicit validated migration before replacing the old hardcoded Atlas/Viper loops. Keep the existing campaign storage key and use an explicit new schema version or equivalent versioned migration, never silently clear a legacy or invalid save. Generate deterministic legacy identities and map the previous mech keys to stable hull IDs and starting pilot IDs without regenerating installed parts, ammo, damage, credits, ledger rows, clock, board/progress, authored retry counters or most recent debrief. Preserve old ledger labels and results. If a 0.38.0 mission is already accepted, preserve its original selected hulls/pilots, seed, objective, attempt identity and neutral skill behavior until settled/abandoned; new pilot modifiers apply to newly accepted missions. Maintain existing reload semantics (restart from accepted battle start, not an invented mid-battle checkpoint). Persist only fully validated successful migrations; report unsupported/corrupt saves and preserve original data. Test idempotence including stale-tab protection.
+
+Campaign model owns generated recruit/contract identities, payroll, financial transactions, assignments, stable owned-hull/part IDs and service records. Extend the save validator for unique references, nonorphan assignments, ranges, legal builds, recruitment timing and affordability. At acceptance, persist a versioned immutable deployment snapshot keyed by mission/attempt, with mappings from battle unit IDs to pilot and hull IDs, approved pilot ratings/voice profile/callsign and starting loadout/condition. Existing tactical engine builds validated units from snapshot, owns skill-aware forecasts/resolution using one shared modifier calculation, and never mutates campaign state or consumes recruitment RNG. Radio uses explicit profile metadata for campaign pilots; sandbox keeps current profile assignment and independent presets/storage.
+
+At debrief, validate mission ID, attempt/result version and unit mapping, apply condition/ammo to the correct hulls and service record to the correct pilot IDs, release assignments for disabled mechs and retain their owned assets. Apply reward, expenses, condition, service increments, elapsed strategic time, payroll, pool refresh and mission rotation/progress together in one persisted transition. Duplicate or stale outcomes must not pay, cost, increment service, or rotate a board/pool twice. Keep public reports free of hidden enemy data. UI is not a second authority for skills, price, compatibility or accounting.
+
+### 13.9 Implementation order and acceptance criteria
+
+Implement this as a small integrated campaign upgrade, independent of the closed tactical beta. No new procedural story, enemy AI, deep staffing or economy infrastructure is required.
+
+1. Define validated pilot identities, skills/background generation, recruitment pool/time and wages; migrate existing saves and implement hiring/dismissal and service-record model with deterministic tests.
+2. Separate owned hull records and assignments, add legal complete build procurement and dynamic repair/refit/selection paths, and replace the fixed two-pilot array through the accepted deployment/result mapping. Ensure an operational third pair can actually deploy and settle.
+3. Add the shared tactical pilot modifier path, explicit campaign radio profiles, accurate forecasts and accessible Personnel/Procurement views, and integrate dynamic strategic squad choice. Keep fallback baseline for sandbox/unrated units. Verify end-to-end, not isolated mock UI only.
+4. Playtest the economy, story missions and Operation Blackout with expanded squads; adjust provisional balance deliberately after evidence. Only then proceed to the small research/engineering loop.
+
+Required verification before calling the feature implemented:
+- Seeded generation survives reload; names/callsigns, grades and talent associations, nonuniform profiles, unique IDs, rare S, profile reuse and candidate refresh are valid. Test two refresh boundaries, hiring removal, same-hour payroll/refresh and equivalent stepped versus combined time.
+- Exact grading/fee thresholds, starter salary exception, insufficient credits, no duplicate hire/part purchase, reserve wages, dismissal, assignment collisions, disabled hull release, prices/legal preset builds, and one-to-five deployment capacity. Verify repair and refit of any purchased hull.
+- Migrate a fresh and an old 0.38.0 save, including changed loadouts, damaged/disabled hulls, active generated and authored contracts, prior reports/progress, and invalid-save rejection. Reload active missions deterministically; old pending fight remains baseline. Test stale/duplicate results, payroll and service record once, distinct pilot and hull consequences after reassignment.
+- For all active competency effects test 1, 50, 100 and intermediate values, weapon classification, cover and evasion caps, direct and overwatch forecasts, repair/recharge range/cost/charge limits, EW range and fog, Leadership no-op, enemy/sandbox baseline and actual engine outcome versus preview. Preserve armor/damage/ammo/energy use and all existing tactical/objective regressions.
+- Browser integration: create/load company, inspect and compare recruits, hire, purchase complete hull, assign, accept and finish real three-plus-unit battle; reload and inspect ledger, crew and hull condition; repeat with disabled hull and non-victory. Check five-unit cap, rejection states, keyboard tab order/native dialogs/focus, narrow viewport, typed and mocked native-voice commands and correct radio identity. Real NVDA/VoiceOver, microphone and live audio checks remain separate from automated coverage.
+- Evidence of economy accessibility: track net credits after several representative routine/main contracts, time and daily wages, purchase/repair prices, and deployable pair count. Compare Blackout completion/attrition at expanded squad sizes using fixed seeds; do not equate ability to field five with guaranteed victory.
+
+### 13.10 Deliberate deferrals
+
+Defer learn-by-doing rating growth, training, manual leveling, personality traits, injury/death, fatigue/morale, retention/rehiring, prestige/gated recruitment, faction reputation effects on hiring, rated rival/enemy pilots, Leadership effects, specialist recruitment, executives, staff headcounts, department throughput, research/manufacturing and larger economy/world simulation. The universal competency foundation in section 10 still applies to future specialists; their discipline catalog and departmental formulas remain proposals. This slice is specifically recruitment, ownership, meaningful skill differences, deployment and sustainable squad expansion. The sandbox remains developer-only and independent, and no narrative faction or character canon is finalized here.
