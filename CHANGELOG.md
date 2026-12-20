@@ -1,5 +1,8 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.4 — December 20, 2026
+- Company financial dashboard, categorized ledger migration, period filters, charts and accessible tables; complete transaction history and existing strategic clock. No economy rebalance.
+
 ## 0.38.3 — December 19, 2026
 
 Player-accessible pilot callsign and owned-mech rename dialogs, entered from Personnel Roster and the Garage selected-mech card. Validated labels, reserved/duplicate callsign protection, subsequent recruit collision avoidance, explicit stable ID priority in developer commands, immediate persistence and focus restoration. No economy, combat mechanics, historical records, voice profile or save schema changes.

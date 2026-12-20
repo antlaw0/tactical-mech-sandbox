@@ -11,10 +11,10 @@ const fresh=()=>C.newCampaign('Squad expansion',2);
 const win=s=>{
  const g=C.createBattle(s);E.forceBattleOutcome(g,'win');return C.settleContract(s,C.battleResult(s,g));
 }; // deterministic settlement fixture
-const funds=s=>({...s,credits:s.credits+100000,ledger:[...s.ledger,{hour:s.hour,label:'Test capital',amount:100000,reference:'test'}]}); // fixture only
+const funds=s=>C.developerCampaignEdit(s,{type:'credits',amount:100000},true); // validated fixture only
 function legacy(s){
  const old=JSON.parse(JSON.stringify(s));
- old.version=1;delete old.pilots;delete old.recruitment;delete old.nextMech;
+ old.version=1;delete old.financeVersion;old.ledger=old.ledger.map(({hour,label,amount,reference})=>({hour,label,amount,reference}));delete old.pilots;delete old.recruitment;delete old.nextMech;
  for(const m of Object.values(old.mechs)){delete m.name;delete m.chassis;} // original hull schema
  if(old.active){delete old.active.pairs;if(!C.contractById(old,old.active.id).category){delete old.active.attempt;delete old.nextAttempt;}} // original job handoff
  return old;
@@ -85,7 +85,7 @@ test('legacy saves migrate atomically and accepted legacy jobs/story attempts re
   old.mechs.atlas.hp-=5;
   const disk=new Map([[C.campaignKey,JSON.stringify(old)]]),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
   const migrated=C.readCampaign(storage).state;
-  assert.equal(migrated.version,2);assert.equal(migrated.credits,old.credits);assert.deepEqual(migrated.ledger,old.ledger);
+  assert.equal(migrated.version,2);assert.equal(migrated.credits,old.credits);assert.deepEqual(migrated.ledger.map(({hour,label,amount,reference})=>({hour,label,amount,reference})),old.ledger);
   assert.equal(migrated.mechs.atlas.hp,old.mechs.atlas.hp);assert.deepEqual(migrated.mechs.atlas.loadout,old.mechs.atlas.loadout);
   assert.equal(C.createBattle(migrated).units[0].pilotRatings,undefined);
   assert.deepEqual(C.readCampaign(storage).state,migrated);

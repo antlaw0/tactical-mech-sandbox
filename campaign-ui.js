@@ -1,10 +1,11 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=383';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=384';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=383';
+import * as C from './campaign.js?v=384';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
+import {initFinance} from './finance-ui.js?v=384';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
@@ -77,6 +78,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const selectMissionTab=initTabs('campaignMissionTabs');
  const selectGarageTab=initTabs('campaignGarageTabs');
  const selectCompanyTab=initTabs('campaignCompanyTabs');
+ const renderFinance=initFinance($);
  const selectPersonnelTab=initTabs('campaignPersonnelTabs');
  const settingsIds=['accessibilitySettings','commandHelp','audioSettings'];
  function moveSettings(host){
@@ -407,7 +409,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    renderShop();
   } // between missions
   renderReport();
-  lines($('campaignLedger'),state.ledger.slice(-20).reverse().map(r=>C.clockText(r.hour)+': '+r.label+' '+signed(r.amount)));
+  renderFinance(state);
  } // render
  function act(operation,message,cues=[]){
   try{
@@ -547,7 +549,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   }catch(error){state=null;usable=false;status('Campaign could not be opened: '+error.message+'. Existing save has not been changed.');} // no destructive reset
   selectMissionTab($('missionTabMain'));
   selectGarageTab($('campaignMaintenanceTab'));
-  selectCompanyTab($('campaignClockTab'));
+  selectCompanyTab($('campaignOverviewTab'));
   selectPersonnelTab($('campaignRosterTab'));
   selectPrimaryTab($(debrief&&state?.lastReport&&!state.active?'campaignReportsTab':'campaignMissionsTab'));
   $('campaignPageViewport').scrollTop=0;
