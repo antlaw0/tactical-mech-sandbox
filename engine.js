@@ -1,5 +1,5 @@
-import {accuracyBonus,reactionBonus,effectiveEvasion,supportAmount,ewRange} from './personnel.js?v=381';
-import {scenarioById,validateScenario} from './scenarios.js?v=381';
+import {accuracyBonus,reactionBonus,effectiveEvasion,supportAmount,ewRange} from './personnel.js?v=382';
+import {scenarioById,validateScenario} from './scenarios.js?v=382';
 import {bodySlam,deriveBuild,presetBuild,presets,movementFor,makeInstance} from './equipment.js?v=330';
 export const weapons = [
  {id:'autocannon',type:'kinetic',apCost:1,accuracy:.9,name:'Autocannon', min:1,max:4,damage:22,kind:'gun'}, // weapon

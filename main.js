@@ -1,19 +1,19 @@
-import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=381';
-import * as E from './engine.js?v=381';
+import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=382';
+import * as E from './engine.js?v=382';
 import * as A from './audio.js?v=375';
 import {createMusic} /* music factory */ from './music.js?v=364';
 import {bindAudioPreferences} /* preference binding */ from './audio-preferences.js?v=364';
 import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=375';
-import * as G from './garage.js?v=381';
-import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=381';
+import * as G from './garage.js?v=382';
+import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=382';
 import {partById} from './equipment.js?v=330';
 import {gridSize,revealOffset,panOffset,maxZoom} from './mission-layout.js?v=363';
 import {createCombatLog} /* public telemetry view */ from './combat-log.js?v=369';
 import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* shared command metadata */ from './tactical-commands.js?v=375';
 import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=375';
-import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=381';
+import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=382';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
-import {initCampaign} from './campaign-ui.js?v=381';
+import {initCampaign} from './campaign-ui.js?v=382';
 const $=id=>document.getElementById(id);
 const developerMode=true; // Set false before shipping; never enable from URL, voice or user settings.
 let campaignBattle=false; // campaign battle flag remains set until exit
@@ -512,7 +512,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,pilotId:u.pilotId,mechId:u.mechId,voiceProfile:u.voiceProfile,pilotRatings:u.pilotRatings,effectiveEvasion:E.pilotEvasion(u),tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.38.1',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.38.2',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];

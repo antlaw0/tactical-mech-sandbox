@@ -277,3 +277,17 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 #campaignSquad{display:flex;flex-wrap:wrap;gap:.3rem .8rem} /* owned hull selection */
 #campaignSquad label{display:inline-flex;align-items:center;gap:.2rem} /* individually labelled native checkboxes */
 #campaignAssignmentsPanel select,#campaignProcurementPanel select{max-width:100%} /* responsive native selections */
+
+/* Developer-only, top-anchored terminal: native modal, independent scroll, high contrast. */
+.campaignDeveloperTools{display:flex;gap:.3rem;flex-wrap:wrap} /* header commands */
+#campaignDeveloperDialog{position:fixed;inset:0 0 auto;margin:0 auto;width:min(72rem,calc(100vw - 1rem));max-height:72dvh;height:min(35rem,72dvh);border:2px solid #cce9d6;box-sizing:border-box;background:#0b1310;color:#e9ffed;overflow:hidden;padding:.65rem;border-radius:0 0 .5rem .5rem}
+#campaignDeveloperDialog[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.4rem}
+#campaignDeveloperDialog::backdrop{background:rgb(0 0 0 / 45%)}
+.developerConsoleHeader{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.developerConsoleHeader h3,#campaignDeveloperHint{margin:0}
+#campaignDeveloperOutput{overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;padding:.5rem;border:1px solid #829f8b;background:#050906;min-height:0}
+#campaignDeveloperOutput p{margin:.2rem 0 .45rem}
+.developerCommandEcho{color:#b5f1c1;font-weight:bold}
+.developerConsoleEntry{display:flex;gap:.4rem;align-items:center}
+#campaignDeveloperInput{flex:1;min-width:0;width:100%;font-family:ui-monospace,Consolas,monospace}
+#campaignDeveloperDialog button{margin:0}

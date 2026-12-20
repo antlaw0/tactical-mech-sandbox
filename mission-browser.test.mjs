@@ -847,3 +847,69 @@ test('recruit, purchase, assign and deploy third mech through accessible campaig
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // release browser
 }); // real browser expansion
+
+test('strategic developer terminal: backtick, spoken output, history, mission edits, durable undo and release gate',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const enabled of [true,false]){
+   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   page.on('dialog',dialog=>dialog.accept()); // approve explicit developer confirmations
+   await page.route('https://tactical.test/**',async route=>{
+    const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+    if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+    if(!enabled&&path===resolve(root,'main.js'))return route.fulfill({contentType:'application/javascript',body:readFileSync(path,'utf8').replace('const developerMode=true;','const developerMode=false;')});
+    await route.fulfill({path});
+   }); // test both release flag states with exact checkout
+   await page.goto('https://tactical.test/');
+   await page.locator('#audioSettings summary').click();
+   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+   await page.locator('#campaignName').fill('Developer terminal test');
+   await page.locator('#campaignNew button[type=submit]').click();
+   await page.locator('#campaignMissionsTab').focus();
+   await page.keyboard.press('`');
+   const modal=page.locator('#campaignDeveloperDialog'),input=page.locator('#campaignDeveloperInput');
+   if(!enabled){
+    assert.equal(await modal.isVisible(),false);assert.equal(await page.locator('#campaignDeveloperOpen').isVisible(),false);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('tactical-mech.campaign.debug.history.v1')),null);
+    await page.close();continue;
+   } // disabled release has no console or persisted history
+   assert.equal(await modal.evaluate(el=>el.matches(':modal')),true);
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDeveloperInput');
+   const live=page.locator('#campaignDeveloperAnnouncement');
+   assert.equal(await live.getAttribute('role'),'status');
+   assert.equal(await live.getAttribute('aria-live'),'polite');
+   const issue=async command=>{await input.fill(command);await input.press('Enter');};
+   await issue('lookup missions blackout');
+   assert.match(await live.textContent(),/Operation Blackout.*special-blackout/);
+   await issue('add credits 4500');
+   assert.equal(await page.locator('#campaignBalance').textContent(),'14,500 CR');assert.match(await live.textContent(),/Added 4,500 CR/);
+   assert.equal(await input.inputValue(),'');
+   await input.fill('unfinished');await input.press('ArrowUp');assert.equal(await input.inputValue(),'add credits 4500');
+   await input.press('ArrowUp');assert.equal(await input.inputValue(),'lookup missions blackout');
+   await input.press('ArrowDown');await input.press('ArrowDown');assert.equal(await input.inputValue(),'unfinished');
+   await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignMissionsTab');
+   await page.reload();await page.locator('#campaignDeveloperOpen').click();
+   await input.press('ArrowUp');assert.equal(await input.inputValue(),'add credits 4500');
+   await issue('undo');assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
+   await issue('complete mission special-blackout');assert.match(await live.textContent(),/marked complete without payment/);
+   await issue('reopen mission blackout');assert.match(await live.textContent(),/made available/);
+   await issue('add part railgun 2');assert.match(await live.textContent(),/Added 2 spare Railgun/);
+   await issue('remove part railgun 1');assert.match(await live.textContent(),/Removed 1 spare Railgun/);
+   await issue('remove mission blackout');assert.match(await live.textContent(),/hidden from board/);
+   await page.keyboard.press('`');await modal.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDeveloperOpen');
+   await page.locator('#missionTabSpecial').click();assert.equal(await page.locator('[data-accept-mission="special-blackout"]').count(),0);
+   await page.locator('#campaignDeveloperOpen').click();await issue('add mission special-blackout');
+   await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+   assert.equal(await page.locator('[data-accept-mission="special-blackout"]').isEnabled(),true);
+   await page.locator('#missionTabJobs').click();await page.locator('#missionRowsJobs [data-accept-mission]').first().click();
+   await page.keyboard.press('`');assert.equal(await modal.isVisible(),false); // separate tactical screen
+   await page.reload();await page.locator('#campaignDeveloperOpen').click();await issue('add credits 1');
+   assert.match(await live.textContent(),/Complete or abandon/);
+   assert.deepEqual(errors,[]);
+   await page.close();
+  } // enabled / disabled scenarios
+ }finally{await browser.close();} // release browser
+}); // strategic developer console integration

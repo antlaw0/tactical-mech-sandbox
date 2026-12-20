@@ -1,15 +1,15 @@
 // First campaign slice. Balance values are provisional and separate from combat rules.
-import * as E from './engine.js?v=381';
-import {authoredMissions,factions} from './authored-missions.js?v=381';
-export {objectiveDescription,factions} from './authored-missions.js?v=381';
+import * as E from './engine.js?v=382';
+import {authoredMissions,factions} from './authored-missions.js?v=382';
+export {objectiveDescription,factions} from './authored-missions.js?v=382';
 import {catalog,deriveBuild,makeInstance,slotNames} from './equipment.js?v=330';
-import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=381';
+import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2;
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
-import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName} from './personnel.js?v=381';
-import {loadoutPresets} from './loadout-presets.js?v=381';
+import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName} from './personnel.js?v=382';
+import {loadoutPresets} from './loadout-presets.js?v=382';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
 export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
@@ -105,7 +105,9 @@ function validatePersonnel(s){
  const assigned=roster.map(p=>p.mechId).filter(Boolean);
  check(new Set(assigned).size===assigned.length,'Duplicate mech assignment.');
  check(r&&integer(r.cycle)&&r.cycle===Math.floor(s.hour/72)+1&&r.nextRefresh===(Math.floor(s.hour/72)+1)*72&&Array.isArray(r.candidates)&&r.candidates.length<=6,'Invalid recruitment clock or pool.');
- check(r.candidates.every(p=>validPilot(p,p?.id,true)&&!s.pilots[p.id]&&Number(p.id.split('-').at(-1))>(r.cycle-1)*6&&Number(p.id.split('-').at(-1))<=r.cycle*6),'Invalid recruitment candidate.');
+ const generation=r.generation??r.cycle;
+ check(integer(generation)&&generation>=r.cycle&&generation<=Math.floor(Number.MAX_SAFE_INTEGER/6),'Invalid recruitment generation.');
+ check(r.candidates.every(p=>validPilot(p,p?.id,true)&&!s.pilots[p.id]&&Number(p.id.split('-').at(-1))>(generation-1)*6&&Number(p.id.split('-').at(-1))<=generation*6),'Invalid recruitment candidate.');
  const people=[...roster,...r.candidates];
  check(new Set(people.map(p=>p.id)).size===people.length&&new Set(people.map(p=>p.callsign.toLowerCase())).size===people.length,'Duplicate pilot identity or callsign.');
 } // validatePersonnel
@@ -121,6 +123,10 @@ export function validateCampaign(s){
  // Legacy v1 saves did not carry authored mission progress; absence means none completed.
  const completed=s.completedMissions??[];
  check(Array.isArray(completed)&&new Set(completed).size===completed.length&&completed.every(id=>authoredMissions.some(m=>m.id===id&&(!m.requires||completed.includes(m.requires)))),'Invalid authored mission progress.');
+ const debug=s.debugMissionStates;
+ if(debug!==undefined){
+  check(debug&&typeof debug==='object'&&!Array.isArray(debug)&&Object.entries(debug).every(([id,value])=>authoredMissions.some(m=>m.id===id)&&['hidden','available','completed'].includes(value)||s.board.some(m=>m.id===id)&&value==='hidden'),'Invalid developer mission override.');
+ } // optional backward-compatible fields
  check(Array.isArray(s.spares)&&s.spares.every(id=>catalog.some(p=>p.id===id)),'Invalid spare parts.');
  check(s.mechs&&typeof s.mechs==='object'&&!Array.isArray(s.mechs)&&pilotIds.every(id=>s.mechs[id]),'Invalid owned hulls.');
  const mountedIds=new Set();
@@ -182,14 +188,19 @@ export function advanceClock(state,hours){
 export function nextPayroll(state){return 24-state.hour%24;} // hours to next event
 export function clockText(hour){return 'Day '+(Math.floor(hour/24)+1)+', '+String(hour%24).padStart(2,'0')+':00';} // simulated hours
 export function missionStatus(state,c){
+ const override=state.debugMissionStates?.[c.id];
+ if(override==='hidden')return 'Hidden';
+ if(override==='available')return 'Available';
+ if(override==='completed')return 'Completed (developer)';
  const completed=state.completedMissions??[];
  if(completed.includes(c.id))return 'Completed';
  if(c.requires&&!completed.includes(c.requires))return 'Locked — complete '+authoredMissions.find(m=>m.id===c.requires).title;
  return 'Available';
 } // missionStatus
-export function allContracts(state){return [...authoredMissions,...state.board];} // display includes completed and locked story missions
+export function missionCatalog(state){return [...authoredMissions,...state.board];} // includes developer-hidden missions for lookup
+export function allContracts(state){return missionCatalog(state).filter(c=>missionStatus(state,c)!=='Hidden');} // visible main, special and jobs
 export function availableContracts(state){return allContracts(state).filter(c=>missionStatus(state,c)==='Available');} // deployable only
-export function contractById(state,id){return allContracts(state).find(c=>c.id===id);} // pending mission lookup
+export function contractById(state,id){return missionCatalog(state).find(c=>c.id===id);} // pending mission lookup
 export function contractTitle(c){if(c.title)return c.title;return tiers[c.tier].name+' — '+scenarioById(c.map).name;} // public information
 export function acceptContract(state,id,pilots){
  const s=copy(state);idle(s);
@@ -272,7 +283,16 @@ export function settleContract(state,result){
  advance(s,c.hours);
  s.lastReport={id:c.id,...(c.title?{title:c.title,objective:result.objective??objectiveDescription(c)}:{}),outcome:result.outcome,rows,net:sum(rows),condition,upkeep:before-s.credits}; // separate scheduled expenses
  if(c.category){
-  if(result.outcome==='victory')(s.completedMissions??=[]).push(c.id);
+  if(result.outcome==='victory'){
+   const completed=s.completedMissions??=[];
+   if(!c.requires||completed.includes(c.requires)){
+    if(!completed.includes(c.id))completed.push(c.id);
+    if(s.debugMissionStates)delete s.debugMissionStates[c.id];
+   }else{
+    // A debug-bypassed prerequisite must not fabricate normal story completions.
+    (s.debugMissionStates??={})[c.id]='completed';
+   } // debug-only completion, without unlocking the story chain
+  } // victory only
  }else s.board=s.board.map(v=>v.id===c.id?generate(s,v.tier):v); // only jobs rotate; authored missions retry after failure
  s.active=null;
  return validateCampaign(s);
@@ -383,10 +403,10 @@ export function mechOffers(){
   return {id,name:preset.name,chassis:preset.chassis,purpose:preset.purpose,price,loadout,armor:built.max}; // quoted factory package
  }); // legal build catalog
 } // mechOffers
-export function purchaseMech(state,offerId){
+function acquireMech(state,offerId,free=false){
  const s=copy(state);idle(s);
  const offer=mechOffers().find(o=>o.id===offerId);
- check(offer,'Unknown mech package.');check(s.credits>=offer.price,'Insufficient credits to purchase mech.');
+ check(offer,'Unknown mech package.');check(free||s.credits>=offer.price,'Insufficient credits to purchase mech.');
  const id='mech-'+s.nextMech++,loadout=copy(offer.loadout);
  const oldMagazines=loadout.magazines;
  loadout.magazines={};
@@ -396,6 +416,72 @@ export function purchaseMech(state,offerId){
   return instance;
  }); // new independent mounted part instances
  s.mechs[id]={name:offer.name+' '+id.slice(5),chassis:offer.chassis,loadout,hp:offer.armor};
- post(s,'Purchase '+s.mechs[id].name,-offer.price,'purchase-'+id);
+ post(s,(free?'Developer grant: ':'Purchase ')+s.mechs[id].name,free?0:-offer.price,(free?'developer-':'purchase-')+id);
  return validateCampaign(s);
-} // purchaseMech
+} // acquireMech
+export function purchaseMech(state,offerId){return acquireMech(state,offerId);} // normal paid purchase
+
+// Explicit developer edits only. The caller must pass the trusted release flag; none of
+// these operations is exposed through native voice, the tactical console, or regular shop controls.
+export function developerCampaignEdit(state,edit,developerMode=false){
+ check(developerMode,'Developer mode is disabled.');
+ validateCampaign(state);idle(state);
+ const s=copy(state);
+ if(edit.type==='credits'){
+  check(integer(edit.amount)&&edit.amount!==0&&integer(s.credits+edit.amount),'Invalid credit adjustment.');
+  post(s,'Developer credit adjustment',edit.amount,'developer-credits');
+ }else if(edit.type==='part'){
+  check(catalog.some(p=>p.id===edit.id)&&integer(edit.amount)&&edit.amount!==0&&Math.abs(edit.amount)<=1000,'Invalid spare part adjustment (maximum 1000).');
+  if(edit.amount>0)s.spares.push(...Array(edit.amount).fill(edit.id));
+  else{
+   check(s.spares.filter(id=>id===edit.id).length>=-edit.amount,'Not enough spare copies; mounted equipment is not removed.');
+   for(let n=0;n<-edit.amount;n++)s.spares.splice(s.spares.indexOf(edit.id),1);
+  } // adjustment affects spare inventory only
+ }else if(edit.type==='mission'){
+  const c=contractById(s,edit.id);
+  check(c&&['add','remove','complete'].includes(edit.action),'Unknown mission or action.');
+  const overrides=s.debugMissionStates??={},completed=s.completedMissions??=[];
+  if(edit.action==='remove')overrides[c.id]='hidden';
+  else if(edit.action==='complete'){
+   check(c.category,'Only authored missions can be marked complete.');
+   check(!c.requires||completed.includes(c.requires),'Complete the prerequisite first, or use add mission to play a locked mission.');
+   if(!completed.includes(c.id))completed.push(c.id);
+   delete overrides[c.id]; // no reward or service record
+  }else if(!c.category)delete overrides[c.id]; // restore hidden generated job
+  else{
+   const dependent=authoredMissions.some(m=>m.requires===c.id&&completed.includes(m.id));
+   if(!dependent)s.completedMissions=completed.filter(id=>id!==c.id); // ordinary reopen clears completion flag
+   overrides[c.id]='available'; // allow testing locked/replayed story missions, preserving downstream progress
+  } // authored add/reopen
+ }else if(edit.type==='refresh-jobs'){
+  const ids=new Set(s.board.map(c=>c.id));
+  for(const key of Object.keys(s.debugMissionStates??{}))if(ids.has(key))delete s.debugMissionStates[key];
+  s.board=tiers.map((_,i)=>generate(s,i));
+ }else if(edit.type==='repair'){
+  const ids=edit.id==='all'?Object.keys(s.mechs):[edit.id];
+  check(ids.every(id=>Object.hasOwn(s.mechs,id)),'Unknown owned mech.');
+  for(const id of ids)s.mechs[id].hp=deriveBuild(s.mechs[id].loadout.items).armor;
+ }else if(edit.type==='refresh-recruits'){
+  refreshRecruits(s,true); // no time or wage changes, no reused identities
+ }else if(edit.type==='pilot-skill'){
+  const p=s.pilots[edit.id];check(p&&Object.hasOwn(p.ratings,edit.skill)&&integer(edit.rating)&&edit.rating>=1&&edit.rating<=100,'Unknown pilot/skill or rating outside 1–100.');
+  p.ratings[edit.skill]=edit.rating;
+  if(!p.starter){
+   const pay=compensation(p.ratings);p.salary=pay.salary;p.fee=pay.fee;
+  } // ordinary quoted salary tier, no retroactive payroll
+ }else if(edit.type==='grant-mech'){
+  return acquireMech(s,edit.id,true);
+ }else if(edit.type==='hire'){
+  const index=s.recruitment.candidates.findIndex(p=>p.id===edit.id);check(index>=0,'Recruit is no longer available.');
+  const p=s.recruitment.candidates[index];s.recruitment.candidates.splice(index,1);s.pilots[p.id]=p;
+  post(s,'Developer hire: '+pilotName(p),0,'developer-hire-'+p.id); // waive fee, normal future salary
+ }else if(edit.type==='assign'){
+  return assignPilot(s,edit.id,edit.mechId,edit.replace===true);
+ }else if(edit.type==='dismiss'){
+  return dismissPilot(s,edit.id);
+ }else if(edit.type==='time'){
+  check(integer(edit.hours)&&edit.hours>=1&&edit.hours<=720,'Advance 1–720 hours per command.');
+  for(let remaining=edit.hours;remaining>0;remaining-=24)advance(s,Math.min(24,remaining));
+ }else throw Error('Unsupported developer edit.');
+ return validateCampaign(s);
+} // developerCampaignEdit

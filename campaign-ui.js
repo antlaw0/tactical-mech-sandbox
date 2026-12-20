@@ -1,12 +1,13 @@
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=382';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=381';
+import * as C from './campaign.js?v=382';
 import {partById,slotNames} from './equipment.js?v=330';
-import {scenarioById} from './scenarios.js?v=381';
-import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=381';
+import {scenarioById} from './scenarios.js?v=382';
+import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=382';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
-import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=381';
+import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=382';
 export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
@@ -152,7 +153,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   event.preventDefault();close.focus();
  }); // explicit keyboard containment; native modal makes background inert
  function renderMissions(){
-  const boardKey=JSON.stringify([state.board,state.completedMissions??[]]);
+  const boardKey=JSON.stringify([state.board,state.completedMissions??[],state.debugMissionStates??{}]);
   if(renderedBoard!==boardKey){
    for(const id of ['missionRowsMain','missionRowsSpecial','missionRowsJobs'])$(id).replaceChildren();
    for(const c of C.allContracts(state)){
@@ -176,6 +177,13 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     }; // save accepted contract before flight
     actions.append(info,accept);row.append(actions);rows.append(row);
    } // native table rows with contextual action names
+   for(const id of ['missionRowsMain','missionRowsSpecial','missionRowsJobs']){
+    const rows=$(id);
+    if(!rows.children.length){
+     const row=document.createElement('tr'),cell=document.createElement('td');
+     cell.colSpan=5;cell.textContent='No missions on this board.';row.append(cell);rows.append(row);
+    } // explicit empty board after developer hide
+   } // mission categories
    renderedBoard=boardKey;
   } // preserve controls and focus across unrelated campaign updates
   updateMissionActions();
@@ -402,6 +410,79 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   }
   catch(error){status(error.message);return false;} // never silently fail or overwrite
  } // act
+ // Developer console lives within the strategic screen; no tactical or voice input path.
+ const devDialog=$('campaignDeveloperDialog'),devInput=$('campaignDeveloperInput'),devOpen=$('campaignDeveloperOpen');
+ devOpen.hidden=!developerMode;
+ if(developerMode){
+  const history=createDeveloperHistory(storage),output=$('campaignDeveloperOutput'),live=$('campaignDeveloperAnnouncement');
+  let invoker=null;
+  function respond(command,message,announce=message){
+   const line=document.createElement('div'),heading=document.createElement('p'),result=document.createElement('p');
+   heading.className='developerCommandEcho';heading.textContent='Command: '+command;result.textContent=message;
+   line.append(heading,result);output.append(line);
+   while(output.children.length>60)output.firstElementChild.remove(); // bounded transcript
+   output.scrollTop=output.scrollHeight;
+   live.replaceChildren(document.createTextNode(announce)); // one polite spoken result, transcript remains navigable
+  } // respond
+  function openDeveloper(){
+   if(section.hidden||devDialog.open||document.querySelector('dialog[open]'))return;
+   invoker=document.activeElement;devDialog.showModal();history.reset();devInput.focus();
+  } // openDeveloper
+  function syncDeveloperShortcut(){
+   devOpen.setAttribute('aria-keyshortcuts',$('singleKeyShortcuts').checked?'`':'Control+`');
+  } // reflect keyboard preference
+  syncDeveloperShortcut();
+  $('singleKeyShortcuts').addEventListener('change',syncDeveloperShortcut);
+  devOpen.onclick=openDeveloper;
+  $('campaignDeveloperClose').onclick=()=>devDialog.close();
+  devDialog.addEventListener('close',()=>{
+   if(section.hidden)return;
+   if(invoker?.isConnected&&!invoker.disabled)invoker.focus();
+   if(document.activeElement!==invoker||invoker===document.body)devOpen.focus();
+   invoker=null;
+  }); // focus returns to shortcut origin or explicit button
+  document.addEventListener('keydown',event=>{
+   if(section.hidden||event.repeat||event.key!=='`'||event.altKey||event.metaKey||event.shiftKey)return;
+   if(devDialog.open){
+    event.preventDefault();event.stopPropagation();devDialog.close();return;
+   } // close from anywhere inside console
+   const target=event.target;
+   if(target?.closest?.('input,textarea,select,[contenteditable="true"]')||document.querySelector('dialog[open]'))return;
+   if(!$('singleKeyShortcuts').checked&&!event.ctrlKey)return;
+   event.preventDefault();event.stopPropagation();openDeveloper();
+  },true); // only strategic, respect single-key preference and text entry
+  devDialog.addEventListener('keydown',event=>{
+   if(event.key!=='Tab')return;
+   const items=[$('campaignDeveloperClose'),output,devInput,$('campaignDeveloperForm').querySelector('button')],i=items.indexOf(document.activeElement);
+   event.preventDefault();items[i<0?(event.shiftKey?items.length-1:0):(i+(event.shiftKey?-1:1)+items.length)%items.length].focus();
+  }); // explicit native modal focus containment
+  devInput.addEventListener('keydown',event=>{
+   if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;
+   event.preventDefault();devInput.value=history.navigate(event.key==='ArrowUp'?-1:1,devInput.value);
+   devInput.setSelectionRange(devInput.value.length,devInput.value.length);
+  }); // keyboard recall with draft restoration
+  $('campaignDeveloperForm').onsubmit=event=>{
+   event.preventDefault();const command=devInput.value.trim();
+   if(!command)return;
+   history.record(command);devInput.value='';
+   try{
+    const parsed=parseDeveloperCommand(usable?state:null,command,developerMode);
+    if(parsed.kind==='clear'){output.replaceChildren();live.textContent='Console output cleared.';devInput.focus();return;} // display-only
+    if(parsed.kind==='read'){respond(command,parsed.message,parsed.announce);devInput.focus();return;} // no save
+    if(state?.active)throw Error('Complete or abandon the current deployment before developer changes.');
+    if(parsed.confirm&&!confirm(parsed.confirm)){respond(command,'Cancelled. No campaign change.');devInput.focus();return;} // destructive confirmation
+    const previous=state;
+    const committed=parsed.kind==='undo'?undoDeveloperEdit(storage,state,raw,developerMode):commitDeveloperEdit(storage,state,raw,parsed.edit,developerMode);
+    state=committed.state;raw=committed.raw; // persistence succeeded before UI update
+    render();
+    const message=(parsed.kind==='undo'?'Last developer change undone.':parsed.message)+' Balance '+number(state.credits)+'. Saved.';
+    respond(command,message);
+    const cues=campaignCues(previous,state);
+    if(cues.length)playCues(cues);
+   }catch(error){respond(command,'Error: '+error.message);} // errors never silently mutate state
+   devInput.focus();
+  }; // clear submitted line, maintain input focus, announce only result
+ } // developer release gate
  function open({debrief=false}={}){
   $('setup').hidden=true;$('garage').hidden=true;section.hidden=false;
   moveSettings($('campaignSettingsHost'));

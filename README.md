@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.1**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.2**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=381)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=382)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -47,6 +47,10 @@ On desktop (wide, tall viewport with a fine pointer), Combat telemetry stays ben
 
 ## Audio
 Open **Settings – audio** on the menu/garage or in the combat Mission panel. Music, effects, assistant voice and pilot radio have separate enable and volume controls; preferences save on this browser/device. The cash register cue plays once per successful campaign operation that transfers credits, including settlement, payroll and purchases; repairs and new equipment installations use their dedicated effects. Buying a part or paying for repairs sequences the cash cue before the service cue. Music loops across menu screens and changes to combat music until you leave the battlefield. Music lowers automatically during pilot dialogue and assistant speech by default. Audio starts after a browser-accepted click/key activation; hidden tabs pause music. Sequential Tactical presentation is the default. Enable **Always announce pilot hits and misses** (on by default) for protected confirmed result calls. Confirmed destruction has its own cue after weapon impact; unavailable audio, mute and other playback conditions still apply. Use Copy battle report for a diagnostic record including action and pilot playback details. Export again after a transmission finishes to capture its latest status.
+
+## Strategic developer console
+
+While developer mode is enabled, press backtick (`), or use the Developer console button in the strategic header. Enter `help`, `lookup missions`, or `reopen mission blackout`. Up/Down recall the last 20 commands; Escape closes the modal. See [DEVELOPER_COMMANDS.md](DEVELOPER_COMMANDS.md) for the full command reference, local save safety, IDs and examples.
 
 ## Developer entry points
 - [AGENTS.md](AGENTS.md): standing development and documentation policy.

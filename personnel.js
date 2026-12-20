@@ -65,13 +65,16 @@ export function starterPilots(seed){
   return [p.id,p];
  })); // named pilots distinct from hull keys
 } // starterPilots
-export function refreshRecruits(state){
- const cycle=state.recruitment.cycle++,r=rng(state.seed^Math.imul(cycle+1,0x7f4a7c15));
+export function refreshRecruits(state,early=false){
+ const pool=state.recruitment,generation=pool.generation??pool.cycle;
+ if(!early)pool.cycle++;
+ if(early||pool.generation!==undefined)pool.generation=generation+1; // debug rerolls use a separate monotonic identity sequence
+ const r=rng(state.seed^Math.imul(generation+1,0x7f4a7c15));
  const used=new Set(Object.values(state.pilots).map(p=>p.callsign.toLowerCase()));
  const voiceUse=Object.fromEntries(voices.map(v=>[v,Object.values(state.pilots).filter(p=>p.voice===v).length]));
  const candidates=[];
  for(let i=0;i<6;i++){
-  const n=cycle*6+i+1,id='pilot-recruit-'+n,profile=pick(r,backgrounds),general=r()<.22,exceptional=!general&&r()<.025;
+  const n=generation*6+i+1,id='pilot-recruit-'+n,profile=pick(r,backgrounds),general=r()<.22,exceptional=!general&&r()<.025;
   const ratings=Object.fromEntries(skills.map(([key])=>{
    const j=profile.indexOf(key);
    return [key,general?roll(r,20,60):j===1?(exceptional?roll(r,96,100):roll(r,65,95)):j===2?roll(r,50,85):j===3?roll(r,35,65):roll(r,15,50)];
