@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=385"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.6 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.7 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -72,23 +72,24 @@
 </div>
 <fieldset><legend>Deployment squad (up to five)</legend><div id="campaignSquad"></div></fieldset>
 <p id="campaignSquadHint">Select one or more operational mechs before accepting a mission.</p>
+<p id="campaignMissionFinanceHint"></p>
 <div id="missionPanelMain" role="tabpanel" aria-labelledby="missionTabMain" hidden class="missionPanel">
 <div class="missionTableScroll" role="region" aria-label="Main missions table" tabindex="0">
 <table class="missionTable"><caption class="sr-only">Main missions</caption>
-<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
-<tbody id="missionRowsMain"><tr><td colspan="5">No main missions available.</td></tr></tbody>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Gross CR/hour</th><th scope="col">Payroll deadline</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsMain"><tr><td colspan="7">No main missions available.</td></tr></tbody>
 </table></div></div>
 <div id="missionPanelSpecial" role="tabpanel" aria-labelledby="missionTabSpecial" hidden class="missionPanel">
 <div class="missionTableScroll" role="region" aria-label="Special missions table" tabindex="0">
 <table class="missionTable"><caption class="sr-only">Special missions</caption>
-<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
-<tbody id="missionRowsSpecial"><tr><td colspan="5">No special missions available.</td></tr></tbody>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Gross CR/hour</th><th scope="col">Payroll deadline</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsSpecial"><tr><td colspan="7">No special missions available.</td></tr></tbody>
 </table></div></div>
 <div id="missionPanelJobs" role="tabpanel" aria-labelledby="missionTabJobs" class="missionPanel">
 <div class="missionTableScroll" role="region" aria-label="Mission / job board table" tabindex="0">
 <table class="missionTable"><caption class="sr-only">Mission / job board</caption>
-<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Actions</th></tr></thead>
-<tbody id="missionRowsJobs"><tr><td colspan="5">No jobs available.</td></tr></tbody>
+<thead><tr><th scope="col">Mission name / risk</th><th scope="col">Sponsor</th><th scope="col">Victory reward</th><th scope="col">Duration</th><th scope="col">Gross CR/hour</th><th scope="col">Payroll deadline</th><th scope="col">Actions</th></tr></thead>
+<tbody id="missionRowsJobs"><tr><td colspan="7">No jobs available.</td></tr></tbody>
 </table></div></div>
 </div>
 </div>
@@ -206,6 +207,7 @@
 <section><h4 id="companyDailyIncomeHeading">Today's income sources</h4><table class="financeTable" aria-labelledby="companyDailyIncomeHeading"><thead><tr><th scope="col">Source</th><th scope="col">Income (CR)</th></tr></thead><tbody id="companyDailyIncome"></tbody></table></section>
 <section><h4 id="companyDailyExpenseHeading">Today's expense sources</h4><table class="financeTable" aria-labelledby="companyDailyExpenseHeading"><thead><tr><th scope="col">Source</th><th scope="col">Expense (CR)</th></tr></thead><tbody id="companyDailyExpense"></tbody></table></section>
 </div>
+<section><h4>Recent daily averages — last 7 completed days</h4><p id="companyAveragePeriod"></p><dl id="companyDailyAverages" class="mechStatList"></dl></section>
 <details><summary>Operational readiness</summary><dl id="companyReadiness" class="mechStatList"></dl></details>
 </div>
 <div id="campaignFinancesPanel" role="tabpanel" aria-labelledby="campaignFinancesTab" hidden class="campaignPage">
@@ -214,6 +216,12 @@
 <div class="financeGrid">
 <section><h4>Income sources</h4><div id="financeIncomeBars" aria-hidden="true"></div><table class="financeTable"><caption>Income by category</caption><thead><tr><th scope="col">Category</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead><tbody id="financeIncome"></tbody></table></section>
 <section><h4>Expenses</h4><div id="financeExpenseBars" aria-hidden="true"></div><table class="financeTable"><caption>Expenses by category</caption><thead><tr><th scope="col">Category</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead><tbody id="financeExpense"></tbody></table></section></div>
+<section aria-labelledby="financeDailyHeading"><h4 id="financeDailyHeading">Daily financial comparison</h4>
+<label for="financeDailyPeriod">Completed days to compare</label> <select id="financeDailyPeriod"><option value="7">Last 7 completed days</option><option value="30">Last 30 completed days</option><option value="90">Last 90 completed days</option></select>
+<p id="financeDailyStatus" role="status" aria-atomic="true"></p><dl id="financeDailyAverages" class="mechStatList"></dl>
+<div id="financeDailyChart" aria-hidden="true"></div>
+<div class="financeScroll"><table class="financeTable" aria-labelledby="financeDailyHeading"><thead><tr><th scope="col">Day</th><th scope="col">Income</th><th scope="col">Expenses</th><th scope="col">Profit / loss</th></tr></thead><tbody id="financeDailyRows"></tbody></table></div>
+</section>
 <section><h4>Financial performance over time</h4><div id="financeTrendChart" aria-hidden="true"></div><details><summary>Financial trend data table</summary><div class="financeScroll"><table class="financeTable"><caption>Cumulative totals within selected period</caption><thead><tr><th scope="col">Through</th><th scope="col">Income</th><th scope="col">Expenses</th><th scope="col">Net earnings</th></tr></thead><tbody id="financeTrend"></tbody></table></div></details></section>
 </div>
 <div id="campaignClockPanel" role="tabpanel" aria-labelledby="campaignClockTab" hidden class="campaignPage">
@@ -350,7 +358,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=386"></script></body></html>
+<script type="module" src="main.js?v=387"></script></body></html>
 
 
 

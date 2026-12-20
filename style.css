@@ -319,3 +319,8 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 #campaignOverviewPanel .financeTable th,#campaignOverviewPanel .financeTable td{padding:.22rem .35rem}
 #companyOverviewFinances div:nth-child(-n+5) dd,#companyPayrollPlan div:nth-child(n+3) dd{font-size:1.05em}
 #companyPayrollNote{font-size:.9em;margin:.5rem 0 0}
+
+/* Comparative mission estimates remain readable in the existing scroll region. */
+#campaignOperations .missionTable{min-width:47rem}
+#campaignMissionFinanceHint{margin:.35rem 0;font-size:.95em}
+#companyDailyAverages,#financeDailyAverages{max-width:42rem}

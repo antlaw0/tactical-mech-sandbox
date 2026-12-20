@@ -1,11 +1,12 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=385';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=387';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=385';
+import * as C from './campaign.js?v=387';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initFinance} from './finance-ui.js?v=386';
+import {initFinance} from './finance-ui.js?v=387';
+import {missionProjection} from './finance.js?v=387';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
@@ -114,6 +115,12 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   } // enforce each contract cap
   $('campaignSquadHint').textContent=count>5?'Select at most five operational assigned mechs.':count===0?'No operational assigned mechs selected. Assign a pilot or recover a hull.':count+' operational mech'+(count===1?'':'s')+' selected. Select up to five; accepting deploys immediately.';
  } // keep row actions in sync
+ function payrollWarning(c){
+  const projection=missionProjection(state.hour,c);
+  if(projection.remaining===0)return 'Payroll due on return';
+  if(projection.payrollDue)return 'Payroll due during mission';
+  return projection.remaining+' h before payroll';
+ } // recompute against the current strategic clock
  function showMissionDetails(c,invoker){
   const map=scenarioById(c.map),title=C.contractTitle(c);
   missionInvoker=invoker;
@@ -128,15 +135,16 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    ...(c.objects?c.objects.map(o=>o.name+': '+String.fromCharCode(65+o.y)+(o.x+1)+', '+o.hp+' armor.'):[]),
    'Sponsor: '+c.sponsor,
    'Battlefield: '+map.name+', '+map.width+' columns by '+map.height+' rows.',
-   'Operational duration: '+c.hours+' strategic hours.',
+   'Operational duration: '+c.hours+' strategic hours. Estimated return: '+C.clockText(missionProjection(state.hour,c).returnHour)+'.',
    'Visibility: '+(map.fog?'Fog of war; locate contacts using sensors and visual reconnaissance.':'Full battlefield visibility once deployed.')
   ]);
   $('campaignMissionIntel').textContent='Estimated force: '+c.enemies.length+' hostile mech'+(c.enemies.length===1?'':'s')+'. Exact types, equipment and positions have not been disclosed in the briefing.';
   lines($('campaignMissionRewards'),[
    'Victory payment: '+number(c.reward)+'.',
+   'Gross victory reward per strategic hour: '+number(Math.round(missionProjection(state.hour,c).grossPerHour))+'/hour (before bonuses and expenses).',
    'Defeat, draw or abandonment: no contract payment.',
    'Ammunition consumption is deducted at settlement: '+Object.entries(C.ammoPrices).map(([type,price])=>type+' '+number(price)+' per round').join('; ')+'. Energy weapons have no per-shot charge.',
-   'Scheduled daily payroll and upkeep: '+number(C.payroll(state))+', if due during the operation.',
+   'Payroll deadline if deployed now: '+payrollWarning(c)+'. Scheduled payroll and upkeep '+number(C.payroll(state))+'; due charges apply even without a victory.',
    'Armor damage persists. Repairs and recovery are paid separately if authorized.'
   ]);
   $('campaignMissionBonus').textContent=c.bonuses?'All deployed mechs survive: '+number(c.bonuses.survivors)+'. Complete within '+c.bonuses.roundLimit+' rounds: '+number(c.bonuses.early)+'. Bonus payments require victory.':'No bonus objectives or bonus payments are assigned to this contract.';
@@ -163,9 +171,10 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const status=C.missionStatus(state,c);
     const row=document.createElement('tr'),title=C.contractTitle(c);
     const name=document.createElement('th');name.scope='row';name.textContent=title+(c.category?' — '+status:'')+(C.recommendedSquad(c)?' — recommended '+C.recommendedSquad(c):'');row.append(name);
-    for(const value of [c.sponsor,number(c.reward),c.hours+' h']){
+    for(const value of [c.sponsor,number(c.reward),c.hours+' h',Math.round(missionProjection(state.hour,c).grossPerHour).toLocaleString('en-US')]){
      const cell=document.createElement('td');cell.textContent=value;row.append(cell);
     } // public columns
+    const deadline=document.createElement('td');deadline.dataset.payrollMission=c.id;row.append(deadline); // clock-dependent cell updated below
     const actions=document.createElement('td');
     const info=document.createElement('button');info.type='button';info.textContent='More info';
     info.setAttribute('aria-label','More info: '+title);info.setAttribute('aria-haspopup','dialog');
@@ -183,11 +192,15 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const rows=$(id);
     if(!rows.children.length){
      const row=document.createElement('tr'),cell=document.createElement('td');
-     cell.colSpan=5;cell.textContent='No missions on this board.';row.append(cell);rows.append(row);
+     cell.colSpan=7;cell.textContent='No missions on this board.';row.append(cell);rows.append(row);
     } // explicit empty board after developer hide
    } // mission categories
    renderedBoard=boardKey;
   } // preserve controls and focus across unrelated campaign updates
+  $('campaignMissionFinanceHint').textContent='Next payroll: '+number(C.payroll(state))+' in '+C.nextPayroll(state)+' hours. Gross CR/hour assumes victory, excluding costs and bonuses.';
+  for(const cell of section.querySelectorAll('[data-payroll-mission]')){
+   const mission=C.contractById(state,cell.dataset.payrollMission);cell.textContent=payrollWarning(mission);
+  } // update deadlines without recreating mission buttons or losing focus
   updateMissionActions();
  } // renderMissions
  function mechRows(id,mech){

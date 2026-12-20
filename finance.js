@@ -91,6 +91,27 @@ export function dailyPlan(state,nextCost){
  const afterPayroll=state.credits-nextCost;
  return {today,hoursLeft,nextCost,afterPayroll,breakEvenGap:Math.max(0,-today.net),payrollGap:Math.max(0,-afterPayroll)}; // assumes no further transactions or roster changes
 } // dailyPlan
+// Compare completed calendar days, including quiet days, without mixing in a partial current day.
+export function dailyHistory(state,maxDays=7){
+ const endDay=Math.floor(state.hour/24),firstDay=Math.max(0,endDay-maxDays);
+ const days=Array.from({length:endDay-firstDay},(_,i)=>({day:firstDay+i+1,hour:(firstDay+i+1)*24-1,income:0,expense:0,net:0})); // day numbering matches clockText
+ let income=0,expense=0;
+ for(const row of state.ledger){
+  const index=Math.floor(row.hour/24)-firstDay;
+  if(index<0||index>=days.length)continue;
+  const day=days[index];
+  if(row.classification==='income'){day.income+=row.amount;income+=row.amount;} // realized income
+  if(row.classification==='expense'){day.expense-=row.amount;expense-=row.amount;} // realized expenses
+  day.net=day.income-day.expense;
+ } // midnight transactions belong to the new day; no capital or developer adjustments
+ const count=days.length;
+ return {days,count,average:count?{income:income/count,expense:expense/count,net:(income-expense)/count}:null}; // no invented average before a full day
+} // dailyHistory
+// All values are conditional estimates if the mission launches now.
+export function missionProjection(hour,contract){
+ const hoursLeft=24-hour%24,remaining=hoursLeft-contract.hours;
+ return {grossPerHour:contract.reward/contract.hours,returnHour:hour+contract.hours,hoursLeft,remaining,payrollDue:remaining<=0}; // gross base victory reward only
+} // missionProjection
 export function history(rows,{type='all',category='all',sort='newest'}={}){
  const filtered=rows.filter(r=>(type==='all'||r.classification===type)&&(category==='all'||r.category===category));
  if(sort==='newest')return filtered.reverse();

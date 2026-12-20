@@ -1,7 +1,8 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories,dailyPlan} from './finance.js?v=385';
-import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=385';
+import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=387';
+import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=387';
 const cr=n=>n.toLocaleString('en-US')+' CR';
+const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);
 const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node;}; // safe text
 function list(node,rows){
@@ -33,6 +34,7 @@ function breakdown(bars,body,values,total,kind){
  table(body,entries.length?entries.map(([category,value])=>[categories[category],cr(value),(100*value/total).toFixed(1)+'%']):[['No recorded transactions',cr(0),'—']]);
 } // breakdown
 function chart(container,trend){
+ if(!trend.length){container.replaceChildren();return;} // no invented history
  const ns='http://www.w3.org/2000/svg';
  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 600 190');svg.setAttribute('class','financeTrend');
  const values=trend.flatMap(r=>[r.income,r.expense,r.net]),min=Math.min(0,...values),max=Math.max(1,...values),range=max-min;
@@ -56,6 +58,20 @@ function chart(container,trend){
 export function initFinance($){
  let state=null,page=0;
  const size=25;
+ function averageRows(result){
+  const a=result.average;
+  return [['Average daily income',a?averageCR(a.income):'Not available'],['Average daily expenses',a?averageCR(a.expense):'Not available'],['Average daily profit / loss',a?(a.net>0?'+':'')+averageCR(a.net):'Not available']];
+ } // completed-day averages
+ function averagePeriod(result){
+  return result.count?'Based on '+result.count+' completed strategic '+(result.count===1?'day':'days')+'; excludes today.':'No completed strategic days yet.';
+ } // explicit denominator
+ function renderDailyComparison(){
+  const daily=dailyHistory(state,Number($('financeDailyPeriod').value));
+  $('financeDailyStatus').textContent=averagePeriod(daily);
+  list($('financeDailyAverages'),averageRows(daily));
+  chart($('financeDailyChart'),daily.days);
+  table($('financeDailyRows'),daily.days.slice().reverse().map(row=>['Day '+row.day,cr(row.income),cr(row.expense),signed(row.net)]),true);
+ } // daily comparisons independent of transaction report period
  function renderOverview(){
   const plan=dailyPlan(state,payroll(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
@@ -68,6 +84,9 @@ export function initFinance($){
   } // keep active sources visible even on a quiet day
   table($('companyDailyIncome'),dailyRows(r.sources,['jobs','main','special']),true);
   table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire']),true);
+  const recent=dailyHistory(state,7);
+  $('companyAveragePeriod').textContent=averagePeriod(recent);
+  list($('companyDailyAverages'),averageRows(recent));
   list($('companyReadiness'),[['Operational hulls',hulls.filter(h=>h.hp>0).length+' of '+hulls.length],['Deployable pairs',String(deployable(state).length)],['Employed pilots',String(pilots.length)],['Reserve pilots',String(pilots.filter(p=>!p.mechId).length)],['Tracked settled missions',String(attempts.length)+' (since finance tracking began)'],['Tracked victories',String(wins)],['Tracked victory rate',attempts.length?(wins/attempts.length*100).toFixed(1)+'%':'Not yet available']]);
  } // overview
  function renderFinances(){
@@ -90,6 +109,7 @@ export function initFinance($){
   // Keep pagination controls focusable even at an endpoint; aria-disabled prevents activation.
   $('historyPrevious').setAttribute('aria-disabled',String(page===0));$('historyNext').setAttribute('aria-disabled',String(page>=pages-1));
  } // transaction history
+ $('financeDailyPeriod').onchange=()=>{if(state)renderDailyComparison();}; // historical selection
  $('financePeriod').onchange=()=>{if(state)renderFinances();}; // update in place
  for(const id of ['historyPeriod','historyType','historyCategory','historySort'])$(id).onchange=()=>{page=0;if(state)renderHistory();}; // reset page
  $('historyPrevious').onclick=()=>{if(state&&page>0){page--;renderHistory();}}; // previous page
@@ -98,6 +118,6 @@ export function initFinance($){
   const option=el('option',label);option.value=key;$('historyCategory').append(option);
  } // stable categories
  return next=>{
-  state=next;renderOverview();renderFinances();renderHistory();
+  state=next;renderOverview();renderFinances();renderDailyComparison();renderHistory();
  }; // update from committed state only
 } // initFinance

@@ -1,5 +1,8 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.7 — December 20, 2026
+- Gross reward/strategic hour and payroll deadline warnings in mission tables/briefings; completed-day financial comparisons and average income, expenses and net earnings. No gameplay or save-schema changes.
+
 ## 0.38.6 — December 20, 2026
 - Remove capital received and developer adjustments from the daily Overview only; preserve detailed reporting and ledger reconciliation.
 
