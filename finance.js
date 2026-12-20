@@ -1,10 +1,10 @@
 // Financial metadata and read-only reports; campaign.js remains the authority for mutations.
 export const categories=Object.freeze({
  capital:'Starting capital / opening balance',developer:'Developer adjustments',jobs:'Job board contracts',main:'Main mission rewards',special:'Special mission rewards',sales:'Equipment sales',
- parts:'Equipment / parts',mechs:'Mech procurement',repair:'Repair / recovery',ammo:'Ammunition',hire:'Pilot recruitment',salary:'Pilot salaries',upkeep:'Base upkeep',research:'Research',manufacturing:'Manufacturing',otherIncome:'Other / legacy income',otherExpense:'Other / legacy expense',info:'Other informational records'
+ parts:'Equipment / parts',mechs:'Mech procurement',repair:'Repair / recovery',ammo:'Ammunition',hire:'Pilot recruitment',salary:'Pilot salaries',scienceSalary:'Scientist salaries',scienceHire:'Scientist recruitment',upkeep:'Base upkeep',research:'Research',manufacturing:'Manufacturing',otherIncome:'Other / legacy income',otherExpense:'Other / legacy expense',info:'Other informational records'
 }); // stable category labels
 const incomes=new Set(['jobs','main','special','sales','otherIncome']);
-const expenses=new Set(['parts','mechs','repair','ammo','hire','salary','upkeep','research','manufacturing','otherExpense']);
+const expenses=new Set(['parts','mechs','repair','ammo','hire','salary','scienceSalary','scienceHire','upkeep','research','manufacturing','otherExpense']);
 export function classification(category,amount){
  if(category==='capital')return 'capital';
  if(category==='developer')return 'adjustment';

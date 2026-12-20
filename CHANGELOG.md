@@ -1,5 +1,10 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.8 — December 20, 2026
+- Optional R&D tab with Overview, Research, Engineering blueprints and Personnel; three provisional rated scientist offers, single active project, four connected technologies, paid-once funding, pause/reassign, estimated completion and completion announcements.
+- Research advances with the existing strategic clock, including mission settlement, with persistent progress, prototype ceramic plating and repair, parts and ammunition cost benefits. Scientist salaries and recruitment reconcile in company finances. Backward-compatible additive save migration; no new mandatory costs or tactical engine changes.
+- Manufacturing orders, staff headcounts, expanding recruitment pools and real-time persistence remain deferred.
+
 ## 0.38.7 — December 20, 2026
 - Gross reward/strategic hour and payroll deadline warnings in mission tables/briefings; completed-day financial comparisons and average income, expenses and net earnings. No gameplay or save-schema changes.
 

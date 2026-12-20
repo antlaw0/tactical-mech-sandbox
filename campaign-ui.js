@@ -1,12 +1,14 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=387';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=388';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=387';
+import * as C from './campaign.js?v=388';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initFinance} from './finance-ui.js?v=387';
-import {missionProjection} from './finance.js?v=387';
+import {initResearch} from './research-ui.js?v=388';
+import * as R from './research.js?v=388';
+import {initFinance} from './finance-ui.js?v=388';
+import {missionProjection} from './finance.js?v=388';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
@@ -44,7 +46,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignNoReport').hidden=!!report;
   if(!report)return;
   $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
-  $('campaignDebriefObjective').textContent=report.objective??'';
+  $('campaignDebriefObjective').textContent=(report.objective??'')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'');
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>(m.label??C.mechName(state,m.id))+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
@@ -81,6 +83,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const selectCompanyTab=initTabs('campaignCompanyTabs');
  const renderFinance=initFinance($);
  const selectPersonnelTab=initTabs('campaignPersonnelTabs');
+ const selectResearchTab=initTabs('researchTabs');
+ const renderResearch=initResearch($,{act,selectOptions,statList,lines,openRename});
  const settingsIds=['accessibilitySettings','commandHelp','audioSettings'];
  function moveSettings(host){
   for(const id of settingsIds)host.append($(id));
@@ -243,7 +247,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // renderComparison
  function renderShop(){
   if(!state)return;
-  const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech);
+  const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech,state);
   $('campaignRenameMech').setAttribute('aria-label','Rename mech: '+C.mechName(state,id));
   $('campaignMechSummary').textContent=C.mechName(state,id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
   renderMechStats(mechRows(id,mech));
@@ -361,7 +365,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // renderAssignments
  function renderPersonnel(){
   const roster=Object.values(state.pilots);
-  $('campaignPayroll').textContent='Pilot wages '+number(C.payroll(state)-450)+' per day; total with base upkeep '+number(C.payroll(state))+'. Next payroll in '+C.nextPayroll(state)+' hours.';
+  $('campaignPayroll').textContent='Pilot wages '+number(Object.values(state.pilots).reduce((n,p)=>n+p.salary,0))+' per day; total company payroll and upkeep '+number(C.payroll(state))+'. Next payroll in '+C.nextPayroll(state)+' hours.';
   $('campaignRecruitmentTime').textContent=state.recruitment.candidates.length+' candidates. Next refresh in '+(state.recruitment.nextRefresh-state.hour)+' strategic hours ('+C.clockText(state.recruitment.nextRefresh)+').';
   peopleRows($('campaignRosterRows'),roster,false);peopleRows($('campaignRecruitRows'),state.recruitment.candidates,true);
   selectOptions($('campaignAssignPilot'),roster.map(p=>[p.id,pilotName(p)]));
@@ -401,7 +405,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignCompanyName').textContent=state.name;
   $('campaignBalance').textContent=number(state.credits);
   $('campaignTime').textContent=C.clockText(state.hour)+' — paused';
-  $('campaignNextEvent').textContent='Next daily upkeep and pilot payroll in '+C.nextPayroll(state)+' hours: '+number(C.payroll(state))+'.';
+  $('campaignNextEvent').textContent='Next daily upkeep and personnel payroll in '+C.nextPayroll(state)+' hours: '+number(C.payroll(state))+'.';
   $('campaignPending').hidden=!state.active;
   $('campaignOperations').hidden=!!state.active;
   $('campaignGarageContent').hidden=!!state.active;
@@ -423,11 +427,16 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   } // between missions
   renderReport();
   renderFinance(state);
+  renderResearch(state);
  } // render
+ function researchAnnouncement(previous,next){
+  const done=R.completedBetween(previous,next);
+  return done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' ') :'';
+ } // one completion announcement per committed transition
  function act(operation,message,cues=[]){
   try{
-   const focus=document.activeElement;save(operation(state),cues);render();
-   status(message+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
+   const focus=document.activeElement,previous=state;save(operation(state),cues);render();
+   status(message+researchAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
    if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
@@ -437,13 +446,13 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const renameDialog=$('campaignRenameDialog'),renameInput=$('campaignRenameInput'),renameError=$('campaignRenameError');
  let renameTarget=null,renameResult='';
  function openRename(kind,id,invokerId){
-  const pilot=kind==='pilot',owner=pilot?state.pilots[id]:state.mechs[id];
+  const pilot=kind==='pilot',scientist=kind==='scientist',person=pilot||scientist,owner=pilot?state.pilots[id]:scientist?R.employedScientists(state).find(p=>p.id===id):state.mechs[id];
   if(state.active||!owner||renameDialog.open)return;
   renameTarget={kind,id,invokerId};renameResult='';
-  $('campaignRenameHeading').textContent=pilot?'Rename callsign: '+pilotName(owner):'Rename mech: '+owner.name;
-  $('campaignRenameLabel').textContent=pilot?'New callsign':'New mech name';
-  $('campaignRenameHint').textContent=pilot?'1–40 characters. Start with a letter. Use letters, numbers, spaces, hyphens or apostrophes. Choose a distinct callsign for tactical orders.':'1–80 printable characters. Choose a distinct name for this owned hull.';
-  renameInput.maxLength=pilot?40:80;renameInput.value=pilot?owner.callsign:owner.name;
+  $('campaignRenameHeading').textContent=person?'Rename callsign: '+(scientist?R.scientistName(owner):pilotName(owner)):'Rename mech: '+owner.name;
+  $('campaignRenameLabel').textContent=person?'New callsign':'New mech name';
+  $('campaignRenameHint').textContent=person?'1–40 characters. Start with a letter. Use letters, numbers, spaces, hyphens or apostrophes. Choose a distinct callsign.':'1–80 printable characters. Choose a distinct name for this owned hull.';
+  renameInput.maxLength=person?40:80;renameInput.value=person?owner.callsign:owner.name;
   renameError.textContent='';renameInput.removeAttribute('aria-invalid');
   renameDialog.showModal();renameInput.focus();renameInput.select();
  } // openRename
@@ -457,9 +466,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(!renameTarget)return;
   const {kind,id} /* target identity */=renameTarget,pilot=kind==='pilot';
   try{
-   const next=pilot?C.renamePilot(state,id,renameInput.value):C.renameMech(state,id,renameInput.value);
+   const next=pilot?C.renamePilot(state,id,renameInput.value):kind==='scientist'?C.renameScientist(state,id,renameInput.value):C.renameMech(state,id,renameInput.value);
    save(next);render();
-   renameResult=(pilot?'Callsign changed to '+next.pilots[id].callsign:'Mech renamed to '+C.mechName(next,id))+'. Campaign saved.';
+   renameResult=(pilot?'Callsign changed to '+next.pilots[id].callsign:kind==='scientist'?'Callsign changed to '+next.research.scientists[id].callsign:'Mech renamed to '+C.mechName(next,id))+'. Campaign saved.';
    renameDialog.close();
   }catch(error){
    renameInput.setAttribute('aria-invalid','true');renameInput.focus();
@@ -545,7 +554,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const committed=parsed.kind==='undo'?undoDeveloperEdit(storage,state,raw,developerMode):commitDeveloperEdit(storage,state,raw,parsed.edit,developerMode);
     state=committed.state;raw=committed.raw; // persistence succeeded before UI update
     render();
-    const message=(parsed.kind==='undo'?'Last developer change undone.':parsed.message)+' Balance '+number(state.credits)+'. Saved.';
+    const message=(parsed.kind==='undo'?'Last developer change undone.':parsed.message)+researchAnnouncement(previous,state)+' Balance '+number(state.credits)+'. Saved.';
     respond(command,message);
     const cues=campaignCues(previous,state);
     if(cues.length)playCues(cues);
@@ -564,6 +573,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   selectGarageTab($('campaignMaintenanceTab'));
   selectCompanyTab($('campaignOverviewTab'));
   selectPersonnelTab($('campaignRosterTab'));
+  selectResearchTab($('researchOverviewTab'));
   selectPrimaryTab($(debrief&&state?.lastReport&&!state.active?'campaignReportsTab':'campaignMissionsTab'));
   $('campaignPageViewport').scrollTop=0;
   render();
@@ -605,8 +615,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  function finish(game,abandon=false){
   if(!state?.active)return true; // already settled during this battle
   try{
-   save(C.settleContract(state,C.battleResult(state,game,abandon)));
-   $('campaignBattleStatus').textContent='Campaign result saved. Return to command center to review the debrief.';
+   const previous=state;save(C.settleContract(state,C.battleResult(state,game,abandon)));
+   $('campaignBattleStatus').textContent='Campaign result saved.'+researchAnnouncement(previous,state)+' Return to command center to review the debrief.';
    return true;
   }catch(error){
    $('campaignBattleStatus').textContent='Campaign result not saved: '+error.message+'. Retry returning to command center; do not reload.';

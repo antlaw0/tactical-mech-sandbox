@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.7 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.8 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -52,6 +52,7 @@
 <button type="button" id="campaignMissionsTab" role="tab" aria-selected="true" aria-controls="campaignMissionsPanel" tabindex="0">Missions</button>
 <button type="button" id="campaignGarageTab" role="tab" aria-selected="false" aria-controls="campaignGaragePanel" tabindex="-1">Garage</button>
 <button type="button" id="campaignPersonnelTab" role="tab" aria-selected="false" aria-controls="campaignPersonnelPanel" tabindex="-1">Personnel</button>
+<button type="button" id="campaignResearchTab" role="tab" aria-selected="false" aria-controls="campaignResearchPanel" tabindex="-1">R&amp;D</button>
 <button type="button" id="campaignAdministrationTab" role="tab" aria-selected="false" aria-controls="campaignAdministrationPanel" tabindex="-1">Company</button>
 <button type="button" id="campaignReportsTab" role="tab" aria-selected="false" aria-controls="campaignReportsPanel" tabindex="-1">Debrief</button>
 <button type="button" id="campaignSettingsTab" role="tab" aria-selected="false" aria-controls="campaignSettingsPanel" tabindex="-1">Settings</button>
@@ -192,6 +193,41 @@
 <button id="campaignRenameCancel" type="button">Cancel</button>
 </form>
 </dialog>
+<div id="campaignResearchPanel" role="tabpanel" aria-labelledby="campaignResearchTab" hidden class="campaignPage">
+<p id="researchLocked" hidden>Research operations are unavailable during an accepted deployment. Research progresses when mission time is settled.</p>
+<div id="researchContent">
+<div id="researchTabs" class="campaignTabs" role="tablist" aria-label="Research and development sections">
+<button type="button" id="researchOverviewTab" role="tab" aria-selected="true" aria-controls="researchOverviewPanel" tabindex="0">Overview</button>
+<button type="button" id="researchProjectsTab" role="tab" aria-selected="false" aria-controls="researchProjectsPanel" tabindex="-1">Research</button>
+<button type="button" id="researchEngineeringTab" role="tab" aria-selected="false" aria-controls="researchEngineeringPanel" tabindex="-1">Engineering</button>
+<button type="button" id="researchPersonnelTab" role="tab" aria-selected="false" aria-controls="researchPersonnelPanel" tabindex="-1">Personnel</button>
+</div>
+<div id="researchOverviewPanel" role="tabpanel" aria-labelledby="researchOverviewTab" class="campaignPage">
+<h3>R&amp;D overview</h3><dl id="researchOverviewStats" class="mechStatList"></dl>
+<h4>Completed technologies</h4><ul id="researchUnlocked"></ul>
+</div>
+<div id="researchProjectsPanel" role="tabpanel" aria-labelledby="researchProjectsTab" hidden class="campaignPage">
+<h3>Research projects</h3><p id="researchActive"></p>
+<p>Work on one funded project at a time and assign an employed scientist. Switching or pausing retains paid progress; salaries continue until dismissal. Research progresses as strategic time passes, including during missions.</p>
+<label for="researchProject">Project</label><select id="researchProject"></select>
+<label for="researchScientist">Assigned scientist</label><select id="researchScientist"></select>
+<p id="researchSelection" role="status" aria-atomic="true"></p>
+<button type="button" id="researchAssign">Fund and start research</button>
+<button type="button" id="researchPause">Pause active research</button>
+<button type="button" id="researchHour">Advance 1 hour</button>
+<button type="button" id="researchUntilComplete">Advance to research completion</button>
+<div class="missionTableScroll" role="region" aria-label="Research project table" tabindex="0">
+<table class="missionTable"><caption>Research catalog</caption><thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Cost</th><th scope="col">Disciplines</th><th scope="col">Work completed / required</th><th scope="col">Estimated time</th><th scope="col">Unlock / benefit</th></tr></thead><tbody id="researchProjectRows"></tbody></table>
+</div></div>
+<div id="researchEngineeringPanel" role="tabpanel" aria-labelledby="researchEngineeringTab" hidden class="campaignPage">
+<h3>Engineering blueprints</h3><p>Research can unlock manufacturing knowledge and prototype stock. Production queues are not yet available. Existing equipment remains purchasable in the Garage.</p><ul id="researchBlueprints"></ul>
+</div>
+<div id="researchPersonnelPanel" role="tabpanel" aria-labelledby="researchPersonnelTab" hidden class="campaignPage">
+<h3>Scientists</h3><p>Hire only the specialists you need. Ratings from 1 to 100 determine research speed using the project's listed disciplines. Employed scientists receive daily wages whether assigned or idle.</p>
+<div class="missionTableScroll" role="region" aria-label="Scientist personnel table" tabindex="0">
+<table class="missionTable"><caption>Scientist roster and recruitment</caption><thead><tr><th scope="col">Scientist</th><th scope="col">Status</th><th scope="col">Materials Science</th><th scope="col">Mechanical Engineering</th><th scope="col">Computer Science</th><th scope="col">Logistics</th><th scope="col">Weapons Systems</th><th scope="col">Hire fee</th><th scope="col">Daily salary</th><th scope="col">Actions</th></tr></thead><tbody id="researchPersonnelRows"></tbody></table>
+</div></div>
+</div></div>
 <div id="campaignAdministrationPanel" role="tabpanel" aria-labelledby="campaignAdministrationTab" hidden class="campaignPage">
 <div id="campaignCompanyTabs" class="campaignTabs" role="tablist" aria-label="Company sections">
 <button type="button" id="campaignOverviewTab" role="tab" aria-selected="true" aria-controls="campaignOverviewPanel" tabindex="0">Overview</button>
@@ -358,7 +394,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=387"></script></body></html>
+<script type="module" src="main.js?v=388"></script></body></html>
 
 
 
