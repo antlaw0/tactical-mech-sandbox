@@ -1,6 +1,6 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories} from './finance.js?v=384';
-import {clockText,payroll,dailyCosts,nextPayroll,deployable} from './campaign.js?v=384';
+import {report,history,categories,dailyPlan} from './finance.js?v=385';
+import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=385';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+cr(n);
 const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node;}; // safe text
@@ -9,9 +9,15 @@ function list(node,rows){
   const line=el('div','');line.append(el('dt',key),el('dd',value));return line;
  })); // one statistic per aligned row
 } // definition list
-function table(node,rows){
+function table(node,rows,rowHeaders=false){
  node.replaceChildren(...rows.map(values=>{
-  const tr=el('tr','');for(const value of values)tr.append(el('td',value));return tr;
+  const tr=el('tr','');
+  for(const [index,value] of values.entries()){
+   const cell=el(rowHeaders&&index===0?'th':'td',value);
+   if(rowHeaders&&index===0)cell.scope='row';
+   tr.append(cell);
+  } // category names are row headers in daily tables
+  return tr;
  })); // table body
 } // table
 function breakdown(bars,body,values,total,kind){
@@ -51,10 +57,18 @@ export function initFinance($){
  let state=null,page=0;
  const size=25;
  function renderOverview(){
-  const r=report(state),hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
+  const plan=dailyPlan(state,payroll(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
-  list($('companyOverviewFinances'),[['Available credits',cr(state.credits)],['Gameplay income',cr(r.income)],['Gameplay expenses',cr(r.expense)],['Net earnings',signed(r.net)],['Starting capital',cr(r.capital)],['Developer adjustments',signed(r.adjustment)]]);
-  list($('companyReadiness'),[['Operational hulls',hulls.filter(h=>h.hp>0).length+' of '+hulls.length],['Deployable pairs',String(deployable(state).length)],['Employed pilots',String(pilots.length)],['Reserve pilots',String(pilots.filter(p=>!p.mechId).length)],['Tracked settled missions',String(attempts.length)+' (since finance tracking began)'],['Tracked victories',String(wins)],['Tracked victory rate',attempts.length?(wins/attempts.length*100).toFixed(1)+'%':'Not yet available'],['Daily pilot salaries',cr(payroll(state)-dailyCosts(state)[0][1])],['Daily base upkeep',cr(dailyCosts(state)[0][1])],['Next payroll',nextPayroll(state)+' hours']]);
+  $('companyDay').textContent=clockText(state.hour)+' — '+plan.hoursLeft+' strategic hours remaining until the next day.';
+  list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)],['Capital received today',signed(r.capital)],['Developer adjustments today',signed(r.adjustment)]]);
+  list($('companyPayrollPlan'),[['Next pilot salaries',cr(plan.nextCost-dailyCosts(state)[0][1])],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',plan.hoursLeft+' hours'],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
+  function dailyRows(values,known){
+   const keys=[...new Set([...known,...Object.keys(values)])];
+   return keys.map(key=>[categories[key],cr(values[key]??0)]);
+  } // keep active sources visible even on a quiet day
+  table($('companyDailyIncome'),dailyRows(r.sources,['jobs','main','special']),true);
+  table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire']),true);
+  list($('companyReadiness'),[['Operational hulls',hulls.filter(h=>h.hp>0).length+' of '+hulls.length],['Deployable pairs',String(deployable(state).length)],['Employed pilots',String(pilots.length)],['Reserve pilots',String(pilots.filter(p=>!p.mechId).length)],['Tracked settled missions',String(attempts.length)+' (since finance tracking began)'],['Tracked victories',String(wins)],['Tracked victory rate',attempts.length?(wins/attempts.length*100).toFixed(1)+'%':'Not yet available']]);
  } // overview
  function renderFinances(){
   const r=report(state,$('financePeriod').value);

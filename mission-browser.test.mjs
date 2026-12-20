@@ -491,10 +491,17 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#campaignAdministrationTab').click();
    assert.equal(await page.locator('#campaignOverviewPanel').isVisible(),true);
    assert.match(await page.locator('#companyOverviewFinances').textContent(),/10,000 CR/);
+   assert.match(await page.locator('#companyOverviewFinances').textContent(),/Today's profit \/ loss0 CR — Break even/);
+   assert.match(await page.locator('#companyPayrollPlan').textContent(),/Projected cash after next payroll\+9,150 CR/);
+   assert.match(await page.locator('#companyDay').textContent(),/24 strategic hours remaining/);
+   assert.match(await page.locator('#companyDailyIncome').textContent(),/Job board contracts0 CR/);
+   assert.match(await page.locator('#companyDailyExpense').textContent(),/Pilot salaries0 CR/);
    await page.locator('#campaignOverviewTab').focus();
    await page.keyboard.press('ArrowRight');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignFinancesTab');
    assert.match(await page.locator('#financeSummary').textContent(),/Closing balance10,000 CR/);
+   await page.locator('#financePeriod').selectOption('today');
+   assert.equal(await page.locator('#financePeriod').inputValue(),'today');
    await page.locator('#financePeriod').selectOption('7');
    assert.match(await page.locator('#financeStatus').textContent(),/Income 0 CR/);
    await page.locator('#campaignClockTab').click();

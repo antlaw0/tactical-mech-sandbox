@@ -1,11 +1,11 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=384';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=385';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=384';
+import * as C from './campaign.js?v=385';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initFinance} from './finance-ui.js?v=384';
+import {initFinance} from './finance-ui.js?v=385';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';

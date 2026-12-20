@@ -59,6 +59,7 @@ export function validLedger(rows,credits,hour){
  })&&balance===credits; // reconcile all records
 } // validLedger
 export function periodStart(hour,period){
+ if(period==='today')return Math.floor(hour/24)*24;
  return period==='all'?0:Math.max(0,hour-Number(period)*24);
 } // strategic hours
 export function report(state,period='all'){
@@ -84,6 +85,12 @@ export function report(state,period='all'){
  } // up to approximately 30 buckets
  return {start,rows,opening,income,expense,net:income-expense,capital,adjustment,closing:opening+income-expense+capital+adjustment,sources,costs,trend}; // reconciled
 } // report
+// Payroll at midnight belongs to the new day. Do not subtract it from today's actual profit.
+export function dailyPlan(state,nextCost){
+ const today=report(state,'today'),hoursLeft=24-state.hour%24;
+ const afterPayroll=state.credits-nextCost;
+ return {today,hoursLeft,nextCost,afterPayroll,breakEvenGap:Math.max(0,-today.net),payrollGap:Math.max(0,-afterPayroll)}; // assumes no further transactions or roster changes
+} // dailyPlan
 export function history(rows,{type='all',category='all',sort='newest'}={}){
  const filtered=rows.filter(r=>(type==='all'||r.classification===type)&&(category==='all'||r.category===category));
  if(sort==='newest')return filtered.reverse();

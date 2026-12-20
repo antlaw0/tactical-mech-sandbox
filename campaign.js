@@ -7,7 +7,7 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2; // tactical result protocol unchanged
-import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=384';
+import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=385';
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
 import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=383';
 import {loadoutPresets} from './loadout-presets.js?v=383';

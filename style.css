@@ -312,3 +312,10 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 .financeFilters{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .financeFilters label{font-weight:bold}
 #campaignTransactionsPanel button[aria-disabled=true]{opacity:.6;cursor:default}
+
+/* Prioritize the decision-critical daily figures in the overview. */
+#campaignOverviewPanel .financeGrid section{padding:.55rem}
+#campaignOverviewPanel h4{margin:.15rem 0 .4rem}
+#campaignOverviewPanel .financeTable th,#campaignOverviewPanel .financeTable td{padding:.22rem .35rem}
+#companyOverviewFinances div:nth-child(-n+5) dd,#companyPayrollPlan div:nth-child(n+3) dd{font-size:1.05em}
+#companyPayrollNote{font-size:.9em;margin:.5rem 0 0}

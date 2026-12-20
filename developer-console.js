@@ -1,5 +1,5 @@
 // Strategic developer command grammar, read-only lookups and validated save transactions.
-import * as C from './campaign.js?v=384';
+import * as C from './campaign.js?v=385';
 import {catalog} from './equipment.js?v=330';
 import {skills,pilotName} from './personnel.js?v=383';
 

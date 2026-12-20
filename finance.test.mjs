@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from './campaign.js';
 import * as E from './engine.js';
-import {report,history} from './finance.js';
+import {report,history,dailyPlan} from './finance.js';
 const fresh=()=>C.newCampaign('Finance',2);
 test('capital is not income; adjustments, salaries and upkeep reconcile by period',()=>{
  let s=fresh();assert.equal(report(s).income,0);assert.equal(report(s).capital,10000);
@@ -37,3 +37,23 @@ test('reject damaged metadata and preserve negative adjustment and informational
  assert.equal(s.ledger.find(r=>r.outcome==='abandoned').classification,'information');
  assert.equal(report(s).income,0);assert.equal(report(s).closing,s.credits);
 }); // zero reward and no invented income
+
+test('today starts at strategic midnight; next payroll projection stays separate from actual daily profit',()=>{
+ let s=fresh();
+ s=C.developerCampaignEdit(s,{type:'credits',amount:-9500},true);
+ s=C.advanceClock(s,23);
+ let p=dailyPlan(s,C.payroll(s));
+ assert.equal(p.today.start,0);assert.equal(p.today.income,0);assert.equal(p.today.expense,0);
+ assert.equal(p.today.net,0);assert.equal(p.hoursLeft,1);assert.equal(p.afterPayroll,-350);assert.equal(p.payrollGap,350);
+ s=C.advanceClock(s,1);p=dailyPlan(s,C.payroll(s));
+ assert.equal(p.today.start,24);assert.equal(p.today.opening,500);assert.equal(p.today.expense,850);
+ assert.equal(p.today.costs.salary,400);assert.equal(p.today.costs.upkeep,450);
+ assert.equal(p.today.net,-850);assert.equal(p.breakEvenGap,850);
+ assert.equal(p.hoursLeft,24);assert.equal(p.afterPayroll,-1200);
+ assert.equal(p.today.capital,0);assert.equal(p.today.adjustment,0);
+ assert.equal(report(s,'1').start,0);assert.equal(report(s,'1').adjustment,-9500);
+ const accepted=C.acceptContract(s,s.board[0].id,['atlas']),g=C.createBattle(accepted);E.forceBattleOutcome(g,'win');
+ s=C.settleContract(accepted,C.battleResult(accepted,g));p=dailyPlan(s,C.payroll(s));
+ assert.equal(p.today.sources.jobs,4000);assert.equal(p.today.net,3150);assert.equal(p.breakEvenGap,0);
+ assert.equal(p.payrollGap,0);assert.equal(p.hoursLeft,21);
+}); // daily cash decisions without changing settlement rules

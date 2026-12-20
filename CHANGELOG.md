@@ -1,5 +1,8 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.5 — December 20, 2026
+- Daily strategic operating overview: realized income, expenses and profit/loss, source breakdowns, cash reserve, remaining hours and next-payroll projection; Today and Last 24 hours report filters. No balance or save-schema changes.
+
 ## 0.38.4 — December 20, 2026
 - Company financial dashboard, categorized ledger migration, period filters, charts and accessible tables; complete transaction history and existing strategic clock. No economy rebalance.
 

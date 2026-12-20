@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=384"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.4 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=385"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.5 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -199,11 +199,17 @@
 <button type="button" id="campaignClockTab" role="tab" aria-selected="false" aria-controls="campaignClockPanel" tabindex="-1">Strategic time</button>
 </div>
 <div id="campaignOverviewPanel" role="tabpanel" aria-labelledby="campaignOverviewTab" class="campaignPage">
-<h3>Company Overview</h3><div class="financeGrid"><section><h4>Financial summary — all time</h4><dl id="companyOverviewFinances" class="mechStatList"></dl></section>
-<section><h4>Operational readiness</h4><dl id="companyReadiness" class="mechStatList"></dl></section></div>
+<h3>Company Overview — Daily operations</h3><p id="companyDay"></p>
+<div class="financeGrid">
+<section><h4>Today's financial summary</h4><dl id="companyOverviewFinances" class="mechStatList"></dl></section>
+<section><h4>Next payroll and cash reserves</h4><dl id="companyPayrollPlan" class="mechStatList"></dl><p id="companyPayrollNote">Next payroll is charged at 00:00 on the new day, not included in today's recorded expenses. Projection assumes no other transactions or roster changes.</p></section>
+<section><h4 id="companyDailyIncomeHeading">Today's income sources</h4><table class="financeTable" aria-labelledby="companyDailyIncomeHeading"><thead><tr><th scope="col">Source</th><th scope="col">Income (CR)</th></tr></thead><tbody id="companyDailyIncome"></tbody></table></section>
+<section><h4 id="companyDailyExpenseHeading">Today's expense sources</h4><table class="financeTable" aria-labelledby="companyDailyExpenseHeading"><thead><tr><th scope="col">Source</th><th scope="col">Expense (CR)</th></tr></thead><tbody id="companyDailyExpense"></tbody></table></section>
+</div>
+<details><summary>Operational readiness</summary><dl id="companyReadiness" class="mechStatList"></dl></details>
 </div>
 <div id="campaignFinancesPanel" role="tabpanel" aria-labelledby="campaignFinancesTab" hidden class="campaignPage">
-<h3>Finances</h3><label for="financePeriod">Reporting period</label> <select id="financePeriod"><option value="all">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+<h3>Finances</h3><label for="financePeriod">Reporting period</label> <select id="financePeriod"><option value="today">Today</option><option value="1">Last 24 hours</option><option value="all">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
 <p id="financeStatus" role="status" aria-atomic="true"></p><dl id="financeSummary" class="mechStatList"></dl>
 <div class="financeGrid">
 <section><h4>Income sources</h4><div id="financeIncomeBars" aria-hidden="true"></div><table class="financeTable"><caption>Income by category</caption><thead><tr><th scope="col">Category</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead><tbody id="financeIncome"></tbody></table></section>
@@ -222,7 +228,7 @@
 <div id="campaignTransactionsPanel" role="tabpanel" aria-labelledby="campaignTransactionsTab" hidden class="campaignPage">
 <h3>Transaction History</h3>
 <div class="financeFilters">
-<label for="historyPeriod">Reporting period</label><select id="historyPeriod"><option value="all">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
+<label for="historyPeriod">Reporting period</label><select id="historyPeriod"><option value="all">All time</option><option value="today">Today</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>
 <label for="historyType">Transaction type</label><select id="historyType"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option><option value="capital">Capital</option><option value="adjustment">Developer adjustments</option><option value="information">Informational</option></select>
 <label for="historyCategory">Category</label><select id="historyCategory"><option value="all">All categories</option></select>
 <label for="historySort">Sort transactions</label><select id="historySort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="amount-high">Amount, highest first</option><option value="amount-low">Amount, lowest first</option><option value="category">Category, A to Z</option></select>
@@ -344,7 +350,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=384"></script></body></html>
+<script type="module" src="main.js?v=385"></script></body></html>
 
 
 
