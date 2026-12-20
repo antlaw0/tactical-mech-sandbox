@@ -5,6 +5,7 @@ import * as E from './engine.js';
 import * as P from './personnel.js';
 import {catalog} from './equipment.js';
 import {assignPilots} from './pilot-radio.js';
+import {parseOrder} from './tactical-console.js';
 
 const fresh=()=>C.newCampaign('Squad expansion',2);
 const win=s=>{
@@ -133,3 +134,53 @@ test('active repair and recharge use skilled amounts without changing equipment 
  a.pilotRatings={technical:1};const recharge=E.utilityPreview(g,a,a,a.abilities[1]);assert.equal(recharge.amount,16);
  assert.equal(E.resolveAction(g,a,{type:'utility',ability:a.abilities[1],target:a}).amount,16);
 }); // active support
+
+
+test('rename pilot and mech between deployments, preserve every other field and use new callsign in combat',()=>{
+ const original=fresh(),pilotId='pilot-atlas',hullId='atlas';
+ const next=C.renameMech(C.renamePilot(original,pilotId,' Night Hawk '),hullId,' Iron Vanguard ');
+ const expected=structuredClone(original);expected.pilots[pilotId].callsign='Night Hawk';expected.mechs[hullId].name='Iron Vanguard';
+ assert.deepEqual(next,expected);assert.deepEqual(original,fresh());
+ const disk=new Map(),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
+ C.writeCampaign(storage,next,null);
+ const loaded=C.readCampaign(storage).state;assert.deepEqual(loaded,expected);
+ const accepted=C.acceptContract(loaded,loaded.board[0].id,[hullId]);
+ assert.throws(()=>C.renamePilot(accepted,pilotId,'Nomad'),/current contract/);
+ assert.throws(()=>C.renameMech(accepted,hullId,'New hull'),/current contract/);
+ const game=C.createBattle(accepted),unit=game.units.find(u=>u.team==='friendly');
+ assert.equal(unit.name,'Night Hawk');assert.equal(unit.pilotId,pilotId);assert.equal(unit.mechId,hullId);assert.equal(unit.voiceProfile,original.pilots[pilotId].voice);
+ assert.equal(assignPilots(game.units).get(unit.id),unit.voiceProfile);
+ const order=parseOrder('Night Hawk status',{units:[unit],activeId:unit.id,width:game.width,height:game.height});
+ assert.equal(order.ok,true);assert.equal(order.unitId,unit.id);
+ const done=win(accepted);
+ assert.match(done.lastReport.condition[0].label,/Night Hawk — Iron Vanguard/);
+ const renamed=C.renameMech(C.renamePilot(done,pilotId,'Nomad'),hullId,'Guardian');
+ assert.deepEqual(renamed.lastReport,done.lastReport);assert.deepEqual(renamed.ledger,done.ledger);
+}); // saved identity, accepted mapping and historical records
+
+test('rename validation covers reserve pilots, aliases, refresh and independent purchased hulls',()=>{
+ let s=funds(fresh()),p=s.recruitment.candidates[0];
+ for(const value of ['', ' ', 'Viper','Vi-per','help','Read scout','A'.repeat(41),'<script>',p.callsign]){
+  assert.throws(()=>C.renamePilot(s,'pilot-atlas',value),/callsign/i);
+ } // no collision, reserved command or unparseable name
+ for(const value of ['','Viper','viper','X'.repeat(81),'a\x01b']){
+  assert.throws(()=>C.renameMech(s,'atlas',value),/mech/i);
+ } // no duplicate or invalid hull label
+ assert.throws(()=>C.renamePilot(s,p.id,'Nomad'),/Unknown pilot/);
+ assert.throws(()=>C.renameMech(s,'missing','Nomad'),/Unknown mech/);
+ s=C.hirePilot(s,p.id);s=C.renamePilot(s,p.id,'Night Hawk');
+ assert.equal(s.pilots[p.id].mechId,null);
+ assert.throws(()=>C.renamePilot(s,'pilot-atlas','Night-Hawk'),/conflicts/);
+ assert.throws(()=>C.renamePilot(s,'pilot-atlas','Night'),/conflicts/);
+ const offer=C.mechOffers()[0];s=C.renameMech(s,'atlas',offer.name+' 1');
+ s=C.purchaseMech(s,offer.id);assert.notEqual(s.mechs['mech-1'].name,s.mechs.atlas.name);
+ s=C.renameMech(s,'mech-1','Wayfarer');assert.equal(s.mechs['mech-1'].name,'Wayfarer');
+ assert.equal(C.assignedPilot(s,'mech-1'),undefined);assert.equal(s.pilots[p.id].callsign,'Night Hawk');
+ let later=s;for(let i=0;i<3;i++)later=C.advanceClock(later,24);
+ const future=later.recruitment.candidates.find(q=>!s.recruitment.candidates.some(r=>r.callsign===q.callsign));
+ assert.ok(future);
+ s=C.renamePilot(s,'pilot-atlas',future.callsign+' Prime');
+ for(let i=0;i<3;i++)s=C.advanceClock(s,24);
+ const aliases=[...Object.values(s.pilots),...s.recruitment.candidates].flatMap(q=>P.callsignAliases(q.callsign));
+ assert.equal(new Set(aliases).size,aliases.length);
+}); // roster, hull and recruitment label safety

@@ -34,6 +34,20 @@ export function compensation(ratings){
 } // compensation
 export const strongest=ratings=>skills.reduce((a,b)=>ratings[b[0]]>ratings[a[0]]?b:a);
 export const pilotName=p=>p?p.first+' "'+p.callsign+'" '+p.last:'Unassigned';
+// Match tactical console identity rules: compact full name and first-word alias.
+export function callsignAliases(value){
+ const words=value.toLowerCase().trim().replace(/[^a-z0-9]+/g,' ').trim().split(' ');
+ return [...new Set([words.join(''),words[0]])].filter(Boolean);
+} // callsignAliases
+export function validateCallsign(value,people,id){
+ const name=typeof value==='string'?value.trim().replace(/ +/g,' '):'';
+ if(!/^[a-z][a-z0-9]*(?:[ '-][a-z0-9]+)*$/i.test(name)||name.length>40)throw Error('Enter a callsign of 1–40 characters, starting with a letter. Use letters, numbers, spaces, hyphens or apostrophes.');
+ const aliases=callsignAliases(name);
+ const reserved=new Set('help read inspect examine go scan end finish skip repeat undo squad weapons autoresolve autowin autolose enemy friendly radar unidentified move advance reposition proceed send attack engage fire shoot reload report status aim brace evade select focus switch overwatch contacts targets position ap'.split(' '));
+ if(aliases.some(alias=>reserved.has(alias)))throw Error('Choose a callsign that does not conflict with a tactical command or contact label.');
+ if(people.some(p=>p.id!==id&&callsignAliases(p.callsign).some(alias=>aliases.includes(alias))))throw Error('That callsign conflicts with an employed pilot or recruitment candidate. Choose a distinct callsign.');
+ return name;
+} // validateCallsign
 export const validRatings=r=>r&&Object.keys(r).length===skills.length&&skills.every(([id])=>Number.isInteger(r[id])&&r[id]>=1&&r[id]<=100);
 export function modifier(rating,max){
  const n=(rating??50)-50;
@@ -70,7 +84,7 @@ export function refreshRecruits(state,early=false){
  if(!early)pool.cycle++;
  if(early||pool.generation!==undefined)pool.generation=generation+1; // debug rerolls use a separate monotonic identity sequence
  const r=rng(state.seed^Math.imul(generation+1,0x7f4a7c15));
- const used=new Set(Object.values(state.pilots).map(p=>p.callsign.toLowerCase()));
+ const used=new Set(Object.values(state.pilots).flatMap(p=>callsignAliases(p.callsign)));
  const voiceUse=Object.fromEntries(voices.map(v=>[v,Object.values(state.pilots).filter(p=>p.voice===v).length]));
  const candidates=[];
  for(let i=0;i<6;i++){
@@ -83,8 +97,8 @@ export function refreshRecruits(state,early=false){
   if(exceptional&&r()<.18)for(const key of profile.slice(1))ratings[key]=roll(r,95,100);
   const pool=pools[strongest(ratings)[0]],available=pool.filter(name=>!used.has(name.toLowerCase()));
   let callsign=available.length?pick(r,available):pick(r,pool)+n;
-  while(used.has(callsign.toLowerCase()))callsign+='X';
-  used.add(callsign.toLowerCase());
+  while(callsignAliases(callsign).some(alias=>used.has(alias)))callsign+='X';
+  for(const alias of callsignAliases(callsign))used.add(alias);
   const low=Math.min(...Object.values(voiceUse)),voice=pick(r,voices.filter(v=>voiceUse[v]===low));voiceUse[voice]++;
   const {fee,salary}=compensation(ratings);
   candidates.push({id,...identity(r),callsign,background:general?'Generalist':profile[0],voice,ratings,fee,salary,mechId:null,missions:0,victories:0,starter:false}); // offer

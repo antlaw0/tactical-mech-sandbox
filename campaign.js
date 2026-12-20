@@ -1,5 +1,5 @@
 // First campaign slice. Balance values are provisional and separate from combat rules.
-import * as E from './engine.js?v=382';
+import * as E from './engine.js?v=383';
 import {authoredMissions,factions} from './authored-missions.js?v=382';
 export {objectiveDescription,factions} from './authored-missions.js?v=382';
 import {catalog,deriveBuild,makeInstance,slotNames} from './equipment.js?v=330';
@@ -8,8 +8,8 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2;
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
-import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName} from './personnel.js?v=382';
-import {loadoutPresets} from './loadout-presets.js?v=382';
+import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=383';
+import {loadoutPresets} from './loadout-presets.js?v=383';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
 export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
@@ -367,6 +367,25 @@ export function equipPart(state,id,definitionId,mountIndex,useSpare=false){
  return validateCampaign(s);
 } // equipPart
 
+// Player-owned labels are mutable; identities and accepted deployments are not.
+export function renamePilot(state,id,value){
+ const s=copy(state);idle(s);
+ check(Object.hasOwn(s.pilots,id),'Unknown pilot.');
+ const p=s.pilots[id];
+ p.callsign=validateCallsign(value,[...Object.values(s.pilots),...s.recruitment.candidates],id);
+ return validateCampaign(s);
+} // renamePilot
+const hullNameKey=name=>name.trim().normalize('NFKC').toLowerCase();
+export function renameMech(state,id,value){
+ const s=copy(state);idle(s);
+ check(Object.hasOwn(s.mechs,id),'Unknown mech.');
+ const name=typeof value==='string'?value.trim():'';
+ check(name.length>=1&&name.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(name),'Enter a mech name of 1–80 printable characters.');
+ check(!Object.entries(s.mechs).some(([other,m])=>other!==id&&hullNameKey(m.name)===hullNameKey(name)),'A different owned mech already has that name.');
+ s.mechs[id].name=name;
+ return validateCampaign(s);
+} // renameMech
+
 export function hirePilot(state,id){
  const s=copy(state);idle(s);
  const index=s.recruitment.candidates.findIndex(p=>p.id===id);
@@ -415,7 +434,9 @@ function acquireMech(state,offerId,free=false){
   if(oldMagazines[item.id]!==undefined)loadout.magazines[instance.id]=oldMagazines[item.id];
   return instance;
  }); // new independent mounted part instances
- s.mechs[id]={name:offer.name+' '+id.slice(5),chassis:offer.chassis,loadout,hp:offer.armor};
+ const baseName=offer.name+' '+id.slice(5);let name=baseName,suffix=2;
+ while(Object.values(s.mechs).some(m=>hullNameKey(m.name)===hullNameKey(name)))name=baseName+' ('+(suffix++)+')'; // a previous custom hull name may match the factory label
+ s.mechs[id]={name,chassis:offer.chassis,loadout,hp:offer.armor};
  post(s,(free?'Developer grant: ':'Purchase ')+s.mechs[id].name,free?0:-offer.price,(free?'developer-':'purchase-')+id);
  return validateCampaign(s);
 } // acquireMech

@@ -126,3 +126,14 @@ test('twenty command history persists, bounded arrows and draft restoration',()=
  assert.equal(value,'unfinished');assert.equal(h.navigate(1,value),'unfinished');
  assert.equal(JSON.parse(disk.getItem(D.debugHistoryKey)).length,20);
 }); // history
+
+test('custom labels are searchable while an exact stable hull ID still wins',()=>{
+ let s=C.renameMech(fresh(),'atlas','Iron Vanguard');
+ s=C.renameMech(s,'viper','Atlas');
+ s=C.renamePilot(s,'pilot-atlas','Night Hawk');
+ assert.match(D.parseDeveloperCommand(s,'lookup pilots Night Hawk',true).message,/pilot-atlas/);
+ assert.match(D.parseDeveloperCommand(s,'lookup mechs Iron Vanguard',true).message,/atlas/);
+ assert.equal(D.parseDeveloperCommand(s,'repair atlas',true).edit.id,'atlas');
+ assert.equal(D.parseDeveloperCommand(s,'repair viper',true).edit.id,'viper');
+ assert.equal(D.parseDeveloperCommand(s,'repair Iron Vanguard',true).edit.id,'atlas');
+}); // stable ID precedence

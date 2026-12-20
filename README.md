@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.2**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.3**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=382)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=383)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -12,11 +12,12 @@ The game launches directly into the **Strategic command center**. Create a compa
 
 - Credits, equipment ownership, spare parts, armor, jobs and the simulated clock save automatically in this browser, separately from sandbox garage builds.
 - Hire persistent procedurally named pilots in Personnel → Recruitment (six candidates refresh every 72 strategic hours). Inspect numerical skills and salaries, then hire. Purchase a ready-made mech in Garage → Mech procurement, and assign a pilot in Personnel → Assignments. Choose up to five assigned operational mechs in Missions. Reserve pilots are paid; dismissed pilots stop future wages. A disabled mech releases its pilot to reserve, and the recovered hull remains owned. Operation Blackout recommends four to five mechs.
+- Rename an employed pilot (including reserves) from Personnel → Roster using **Rename callsign**. In Garage, select any owned mech and choose **Rename mech**. Enter saves; Escape or Cancel discards. The old name is prefilled and selected. Renames are free and saved immediately between missions. Use the pilot’s new callsign for tactical orders; the separate hull name appears in strategic management. Existing voice profiles, identities, condition, skills, assignments and historical reports do not change.
 - Ammo consumption is charged on settlement (energy weapons incur no per-shot fee); armor repair/recovery is charged only when purchased. Daily salaries and base upkeep are charged when time advances across payroll.
 - Shop purchases can add compatible parts to spare inventory or install them immediately; removed parts become owned spares. Damaged mechs can refit without repairs: the same number of missing armor points carries forward, and a refit that would reduce current armor to zero is blocked. Destroyed mechs can browse and buy spares but must recover before fitting equipment. A destroyed chassis can be recovered for credits, including an overdraft if no other mech is operational.
 - Three main missions: First Contract (elimination), Broken Signal (designated Wraith command mech), and Hold the Line (survive three hostile phases or clear enemies early). Operation Blackout is an optional demolition special: destroy all three arrays against five hostile mechs. Mission objects have public names, coordinates and armor. Open their grid-square action menu to attack, or use typed/voice orders such as "Atlas laser Array One". Review objective progress in the Mission panel, battle announcements or contact commands.
 - Time advances in explicit steps or through operations; no offline progression. Reloading while a mission is in progress lets you resume from the saved deployment start, **not** the last combat turn. Save-policy enforcement is deferred. Use one campaign tab at a time.
-- All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Story and special missions, personnel ratings, research and multiplayer are not implemented.
+- All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Research, engineering and multiplayer are not implemented.
 
 ## Controls
 Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode intercepts commands). Native buttons provide mobile and keyboard equivalents.

@@ -1,8 +1,8 @@
-import * as E from './engine.js?v=382';
+import * as E from './engine.js?v=383';
 import * as P from './equipment.js?v=330';
-import {loadoutPresets} from './loadout-presets.js?v=382';
-import {partText,inspectLoadout,summary} from './loadout-stats.js?v=382';
-export {inspectLoadout} from './loadout-stats.js?v=382';
+import {loadoutPresets} from './loadout-presets.js?v=383';
+import {partText,inspectLoadout,summary} from './loadout-stats.js?v=383';
+export {inspectLoadout} from './loadout-stats.js?v=383';
 const $=id=>document.getElementById(id);
 const KEY='tactical-mech-sandbox.garage.v1';
 const ids=['atlas','viper'],names={atlas:'Atlas',viper:'Viper'};

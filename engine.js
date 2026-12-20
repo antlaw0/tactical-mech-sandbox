@@ -1,4 +1,4 @@
-import {accuracyBonus,reactionBonus,effectiveEvasion,supportAmount,ewRange} from './personnel.js?v=382';
+import {accuracyBonus,reactionBonus,effectiveEvasion,supportAmount,ewRange} from './personnel.js?v=383';
 import {scenarioById,validateScenario} from './scenarios.js?v=382';
 import {bodySlam,deriveBuild,presetBuild,presets,movementFor,makeInstance} from './equipment.js?v=330';
 export const weapons = [

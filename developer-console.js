@@ -1,7 +1,7 @@
 // Strategic developer command grammar, read-only lookups and validated save transactions.
-import * as C from './campaign.js?v=382';
+import * as C from './campaign.js?v=383';
 import {catalog} from './equipment.js?v=330';
-import {skills,pilotName} from './personnel.js?v=382';
+import {skills,pilotName} from './personnel.js?v=383';
 
 export const debugUndoKey='tactical-mech.campaign.debug.undo.v1';
 export const debugHistoryKey='tactical-mech.campaign.debug.history.v1';
@@ -35,6 +35,8 @@ function matches(list,query){
 function resolve(s,kind,query){
  const list=entries(s,kind),key=norm(quote(query));
  check(key,'Specify a name or ID. Use lookup '+kind+'.');
+ const byId=list.find(e=>e.id.toLowerCase()===quote(query).toLowerCase());
+ if(byId)return byId; // explicit stable IDs take precedence over custom display labels
  const exact=list.filter(e=>e.aliases.some(v=>norm(v)===key));
  const found=exact.length?exact:matches(list,query);
  check(found.length>0,'No matching '+kind+' for "'+query+'". Use lookup '+kind+'.');

@@ -147,3 +147,8 @@ See [strategic design sections 13–14](STRATEGIC_DESIGN.md#13-approved-next-cam
 ## Strategic developer console (0.38.2)
 
 Developer-only native strategic modal; `developer-console.js` owns command parsing, catalog lookups, bounded persisted history and pre-save undo backup. The same trusted `developerMode` flag gates both UI and model dispatcher. `campaign.js: developerCampaignEdit` applies only explicit validated operations to a draft; the existing campaign write/stale-tab path remains authoritative. Developer mission availability overrides and recruitment generation counters are optional version-2 fields. Normal story prerequisite validation is preserved; developer-only completion cannot fabricate missing prior story completions. Undo requires exact current serialized save equality, is one-level and is unavailable during an accepted mission. No remote patch inbox or arbitrary JS. See [DEVELOPER_COMMANDS.md](DEVELOPER_COMMANDS.md).
+
+
+## Player-owned rename interface (0.38.3)
+
+`campaign.js: renamePilot, renameMech` clone, enforce idle deployment state, validate names and return a validated state without changing IDs or account history. `personnel.js: callsignAliases, validateCallsign` use tactical command-compatible compact/first-word aliases and recruitment avoids these aliases. The shared strategic modal in `campaign-ui.js: openRename` persists through the existing save path, renders new labels and restores focus using the stable record ID. Historical label snapshots remain unchanged; no save schema migration or tactical parser change.

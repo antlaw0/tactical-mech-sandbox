@@ -190,8 +190,8 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 .missionTable thead{background:#15232a} /* column headers */
 .missionTable td:last-child{min-width:7rem} /* row controls */
 .missionTable td button{display:block;width:100%;white-space:nowrap} /* accessible touch targets */
-#campaignMissionDialog,#campaignPilotDialog{width:min(42rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:2px solid white} /* viewport-contained modal */
-#campaignMissionDialog::backdrop,#campaignPilotDialog::backdrop{background:rgb(0 0 0 / 75%)} /* visually isolate modal */
+#campaignMissionDialog,#campaignPilotDialog,#campaignRenameDialog{width:min(42rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:2px solid white} /* viewport-contained modal */
+#campaignMissionDialog::backdrop,#campaignPilotDialog::backdrop,#campaignRenameDialog::backdrop{background:rgb(0 0 0 / 75%)} /* visually isolate modal */
 #campaignMissionDialog h3{margin-top:1.2rem} /* briefing groups */
 #campaignMissionDialog li{margin:.35rem 0} /* readable detail */
 
@@ -291,3 +291,6 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 .developerConsoleEntry{display:flex;gap:.4rem;align-items:center}
 #campaignDeveloperInput{flex:1;min-width:0;width:100%;font-family:ui-monospace,Consolas,monospace}
 #campaignDeveloperDialog button{margin:0}
+
+#campaignRenameInput{width:100%;min-height:48px;padding:.6rem;border-radius:.35rem} /* accessible name input */
+#campaignRenameError{color:#ffb5b5;overflow-wrap:anywhere} /* readable validation feedback */

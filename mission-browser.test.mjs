@@ -913,3 +913,68 @@ test('strategic developer terminal: backtick, spoken output, history, mission ed
   } // enabled / disabled scenarios
  }finally{await browser.close();} // release browser
 }); // strategic developer console integration
+
+test('player rename dialogs: keyboard focus, spoken validation and success, cancellation, reload and tactical callsign',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('https://tactical.test/**',async route=>{
+   const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
+   if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
+   await route.fulfill({path});
+  }); // exact checkout
+  await page.goto('https://tactical.test/');
+  await page.locator('#audioSettings summary').click();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+  await page.locator('#campaignName').fill('Renaming test');await page.locator('#campaignNew button[type=submit]').click();
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')));
+  const old=await saved();
+  await page.locator('#campaignPersonnelTab').click();
+  const pilot=page.getByRole('button',{name:'Rename callsign: Atlas'}),modal=page.locator('#campaignRenameDialog'),input=page.locator('#campaignRenameInput');
+  await pilot.focus();await pilot.press('Enter');
+  assert.equal(await modal.isVisible(),true);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignRenameInput');
+  assert.equal(await input.inputValue(),'Atlas');
+  assert.equal(await input.evaluate(e=>e.selectionEnd-e.selectionStart),5);
+  await page.keyboard.press('Shift+Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignRenameCancel');
+  await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignRenameInput');
+  await input.fill('Viper');await input.press('Enter');
+  assert.equal(await modal.isVisible(),true);assert.match(await page.locator('#campaignRenameError').textContent(),/conflicts/);
+  assert.equal(await page.locator('#campaignRenameError').getAttribute('role'),'alert');
+  assert.deepEqual(await saved(),old);
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>document.activeElement.id==='campaignRenamePilot-pilot-atlas');
+  assert.equal(await modal.isVisible(),false);assert.deepEqual(await saved(),old);
+  await pilot.click();await input.fill('Night Hawk');await input.press('Enter');
+  await page.waitForFunction(()=>document.activeElement.id==='campaignRenamePilot-pilot-atlas'&&!document.getElementById('campaignRenameDialog').open);
+  assert.equal(await page.getByRole('button',{name:'Rename callsign: Night Hawk'}).count(),1);
+  assert.match(await page.locator('#campaignStatus').textContent(),/Callsign changed to Night Hawk/);
+  assert.equal(await page.locator('#campaignStatus').getAttribute('role'),'status');
+  await page.locator('#campaignGarageTab').click();await page.locator('#campaignMech').selectOption('viper');
+  const mech=page.getByRole('button',{name:'Rename mech: Viper'});
+  await mech.click();assert.equal(await input.inputValue(),'Viper');
+  await input.fill('Atlas');await input.press('Enter');
+  assert.match(await page.locator('#campaignRenameError').textContent(),/already has that name/);
+  await input.fill('Iron Vanguard');await page.locator('#campaignRenameSave').click();
+  await page.waitForFunction(()=>document.activeElement.id==='campaignRenameMech'&&!document.getElementById('campaignRenameDialog').open);
+  assert.equal(await page.locator('#campaignMech').inputValue(),'viper');
+  assert.match(await page.locator('#campaignMechSummary').textContent(),/Iron Vanguard/);
+  assert.match(await page.locator('#campaignStatus').textContent(),/Mech renamed to Iron Vanguard/);
+  const expected=structuredClone(old);expected.pilots['pilot-atlas'].callsign='Night Hawk';expected.mechs.viper.name='Iron Vanguard';
+  assert.deepEqual(await saved(),expected);
+  await page.reload();assert.deepEqual(await saved(),expected);
+  assert.match(await page.locator('#campaignSquad').textContent(),/Night Hawk — Atlas/);
+  assert.match(await page.locator('#campaignSquad').textContent(),/Viper — Iron Vanguard/);
+  await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignAssignmentsTab').click();
+  assert.match(await page.locator('#campaignAssignPilot').textContent(),/Night Hawk/);
+  assert.match(await page.locator('#campaignAssignMech').textContent(),/Iron Vanguard/);
+  await page.locator('#campaignMissionsTab').click();await page.locator('#missionTabJobs').click();
+  await page.locator('#missionRowsJobs [data-accept-mission]').first().click();
+  const command=page.locator('#commandInput');await command.fill('Night Hawk position');await command.press('Enter');
+  await page.waitForFunction(()=>document.getElementById('consoleResult').textContent.includes('Night Hawk'));
+  assert.match(await page.locator('#consoleResult').textContent(),/Night Hawk/);
+  assert.doesNotMatch(await page.locator('#consoleResult').textContent(),/Unknown order|Unknown unit|Ambiguous/);
+  assert.equal((await saved()).active.pairs.find(p=>p.mechId==='atlas').callsign,'Night Hawk');
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();} // release browser
+}); // normal player rename flow

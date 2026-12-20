@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=382"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.2 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=383"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.3 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -98,6 +98,7 @@
 <div class="campaignMechCard"><h3>Selected mech</h3>
 <label for="campaignMech">Mech</label>
 <select id="campaignMech"><option value="atlas">Atlas</option><option value="viper">Viper</option></select>
+<button id="campaignRenameMech" type="button" aria-haspopup="dialog">Rename mech</button>
 <p id="campaignMechSummary"></p>
 <h4>Current mech statistics</h4><dl id="campaignMechStats" class="mechStatList"></dl>
 </div>
@@ -178,6 +179,17 @@
 <h3 id="campaignPilotHeading" tabindex="-1"></h3><p id="campaignPilotDetails"></p>
 <dl id="campaignPilotSkills" class="mechStatList"></dl>
 <p id="campaignPilotFinance"></p><button type="button" id="campaignPilotAction"></button><button type="button" id="campaignPilotClose">Close</button>
+</dialog>
+<dialog id="campaignRenameDialog" aria-labelledby="campaignRenameHeading">
+<h3 id="campaignRenameHeading"></h3>
+<form id="campaignRenameForm" novalidate>
+<label id="campaignRenameLabel" for="campaignRenameInput">New name</label>
+<input id="campaignRenameInput" type="text" aria-describedby="campaignRenameHint" autocomplete="off" spellcheck="false" required>
+<p id="campaignRenameHint"></p>
+<p id="campaignRenameError" role="alert" aria-atomic="true"></p>
+<button id="campaignRenameSave" type="submit">Save name</button>
+<button id="campaignRenameCancel" type="button">Cancel</button>
+</form>
 </dialog>
 <div id="campaignAdministrationPanel" role="tabpanel" aria-labelledby="campaignAdministrationTab" hidden class="campaignPage">
 <div id="campaignCompanyTabs" class="campaignTabs" role="tablist" aria-label="Company sections">
@@ -310,7 +322,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=382"></script></body></html>
+<script type="module" src="main.js?v=383"></script></body></html>
 
 
 

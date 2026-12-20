@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.3 — December 19, 2026
+
+Player-accessible pilot callsign and owned-mech rename dialogs, entered from Personnel Roster and the Garage selected-mech card. Validated labels, reserved/duplicate callsign protection, subsequent recruit collision avoidance, explicit stable ID priority in developer commands, immediate persistence and focus restoration. No economy, combat mechanics, historical records, voice profile or save schema changes.
+
 ## 0.38.2 — December 19, 2026
 
 Developer-only strategic terminal with backtick shortcut, native modal/focus restoration, 20 persistent commands, spoken results, built-in help and DEVELOPER_COMMANDS.md. Explicit validated mission visibility/reopen/complete, credit ledger, spare inventory, crew/hull grant and assignment, repairs, recruitment and simulated-time commands. Backup-first one-level undo guarded against active deployments, normal gameplay edits and stale tabs. Optional validated mission overrides and recruitment generation counters preserve schema version 2, normal missions and sandbox behavior. No network edit channel or arbitrary code execution.

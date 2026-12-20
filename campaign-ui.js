@@ -1,13 +1,13 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=382';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=383';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=382';
+import * as C from './campaign.js?v=383';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
-import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=382';
+import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
-import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=382';
+import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
 export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
@@ -229,6 +229,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  function renderShop(){
   if(!state)return;
   const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech);
+  $('campaignRenameMech').setAttribute('aria-label','Rename mech: '+C.mechName(state,id));
   $('campaignMechSummary').textContent=C.mechName(state,id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
   renderMechStats(mechRows(id,mech));
   lines($('campaignEquipment'),mech.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
@@ -324,7 +325,14 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    } // compare offers and roster
    const td=document.createElement('td'),button=document.createElement('button');
    button.type='button';button.textContent=offer?'Details / hire':'Details / dismiss';button.setAttribute('aria-label',button.textContent+': '+p.callsign);button.setAttribute('aria-haspopup','dialog');
-   button.onclick=()=>showPilot(p,offer,button);td.append(button);row.append(td);holder.append(row);
+   button.onclick=()=>showPilot(p,offer,button);td.append(button);
+   if(!offer){
+    const rename=document.createElement('button');
+    rename.type='button';rename.id='campaignRenamePilot-'+p.id;rename.textContent='Rename callsign';
+    rename.setAttribute('aria-label','Rename callsign: '+p.callsign);rename.setAttribute('aria-haspopup','dialog');
+    rename.onclick=()=>openRename('pilot',p.id,rename.id);td.append(rename);
+   } // employed pilots only, including reserves
+   row.append(td);holder.append(row);
   } // native table rows
  } // peopleRows
  function renderAssignments(reset=false){
@@ -410,6 +418,53 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   }
   catch(error){status(error.message);return false;} // never silently fail or overwrite
  } // act
+ // Shared native rename dialog; identify the owner by stable ID, not by the mutable display name.
+ const renameDialog=$('campaignRenameDialog'),renameInput=$('campaignRenameInput'),renameError=$('campaignRenameError');
+ let renameTarget=null,renameResult='';
+ function openRename(kind,id,invokerId){
+  const pilot=kind==='pilot',owner=pilot?state.pilots[id]:state.mechs[id];
+  if(state.active||!owner||renameDialog.open)return;
+  renameTarget={kind,id,invokerId};renameResult='';
+  $('campaignRenameHeading').textContent=pilot?'Rename callsign: '+pilotName(owner):'Rename mech: '+owner.name;
+  $('campaignRenameLabel').textContent=pilot?'New callsign':'New mech name';
+  $('campaignRenameHint').textContent=pilot?'1–40 characters. Start with a letter. Use letters, numbers, spaces, hyphens or apostrophes. Choose a distinct callsign for tactical orders.':'1–80 printable characters. Choose a distinct name for this owned hull.';
+  renameInput.maxLength=pilot?40:80;renameInput.value=pilot?owner.callsign:owner.name;
+  renameError.textContent='';renameInput.removeAttribute('aria-invalid');
+  renameDialog.showModal();renameInput.focus();renameInput.select();
+ } // openRename
+ $('campaignRenameMech').onclick=()=>openRename('mech',$('campaignMech').value,'campaignRenameMech');
+ $('campaignRenameCancel').onclick=()=>renameDialog.close();
+ renameInput.addEventListener('input',()=>{
+  renameError.textContent='';renameInput.removeAttribute('aria-invalid');
+ }); // clear previous validation feedback while editing
+ $('campaignRenameForm').onsubmit=event=>{
+  event.preventDefault();
+  if(!renameTarget)return;
+  const {kind,id} /* target identity */=renameTarget,pilot=kind==='pilot';
+  try{
+   const next=pilot?C.renamePilot(state,id,renameInput.value):C.renameMech(state,id,renameInput.value);
+   save(next);render();
+   renameResult=(pilot?'Callsign changed to '+next.pilots[id].callsign:'Mech renamed to '+C.mechName(next,id))+'. Campaign saved.';
+   renameDialog.close();
+  }catch(error){
+   renameInput.setAttribute('aria-invalid','true');renameInput.focus();
+   renameError.replaceChildren(document.createTextNode(error.message));
+  } // invalid or stale save stays in the modal; nothing is committed on validation failure
+ }; // submit rename
+ renameDialog.addEventListener('close',()=>{
+  const target=renameTarget,message=renameResult;
+  renameTarget=null;renameResult='';
+  if(section.hidden)return;
+  const invoker=target&&$(target.invokerId);
+  (invoker??$('campaignStatus')).focus(); // roster rows are rebuilt after save, find the new button by stable ID
+  if(message)status(message);
+ }); // shared cancellation/success focus return and one live success message
+ renameDialog.addEventListener('keydown',event=>{
+  if(event.key!=='Tab')return;
+  const targets=[renameInput,$('campaignRenameSave'),$('campaignRenameCancel')],i=targets.indexOf(document.activeElement);
+  event.preventDefault();targets[(i<0?(event.shiftKey?targets.length-1:0):(i+(event.shiftKey?-1:1)+targets.length)%targets.length)].focus();
+ }); // wrap modal keyboard focus; Escape uses native cancellation
+
  // Developer console lives within the strategic screen; no tactical or voice input path.
  const devDialog=$('campaignDeveloperDialog'),devInput=$('campaignDeveloperInput'),devOpen=$('campaignDeveloperOpen');
  devOpen.hidden=!developerMode;

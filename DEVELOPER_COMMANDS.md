@@ -1,6 +1,6 @@
 # Strategic developer console — command reference
 
-Available in prototype 0.38.2 while the single compile-time `developerMode` release flag is true. This is a local QA utility, not a player feature or a security boundary for the public prototype. It cannot execute JavaScript, access another origin, download remote patches, or modify the independent sandbox. Do not upload personal data. Setting developerMode false disables the console, including its shortcut and history access. Already committed developer edits remain in that local campaign save.
+Available since prototype 0.38.2 while the single compile-time `developerMode` release flag is true. This is a local QA utility, not a player feature or a security boundary for the public prototype. It cannot execute JavaScript, access another origin, download remote patches, or modify the independent sandbox. Do not upload personal data. Setting developerMode false disables the console, including its shortcut and history access. Already committed developer edits remain in that local campaign save. Player renames are available in Personnel and Garage without developer mode. Lookups use current labels; when resolving a mutation, an exact stable ID takes precedence over a matching display name.
 
 ## Open, navigate and close
 
