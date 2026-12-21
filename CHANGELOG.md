@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.14 — December 21, 2026
+- Display actual cumulative facility investment, posted lifetime operating profit/loss, unrecovered capital, and the projected midnight cash break-even under unchanged staffing. Compare fresh one-worker and fully staffed operating payback and marginal recruitment payback; no direct credit return is assumed for R&D facilities.
+- No economy, clock, tactical or save-schema changes. Document multi-base strategic geography as a deferred proposal.
+
 ## 0.38.13 — December 21, 2026
 - Add optional Commercial Operations, Research Laboratory and Engineering Workshop facilities with funded timed construction, direct worker recruitment/dismissal, staffing-scaled effects and full-staff bonuses.
 - Accrue facility payments and operating costs per simulated minute, post whole credits at midnight and carry fractional credits; include scheduled income and cost forecasts in Company Overview and separate income from debrief expenses.

@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.13**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.14**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=3813)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=3814)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -21,9 +21,9 @@ The game launches directly into the **Strategic command center**. Create a compa
 - Time advances in explicit steps or through operations; no offline progression. Reloading while a mission is in progress lets you resume from the saved deployment start, **not** the last combat turn. Save-policy enforcement is deferred. Use one campaign tab at a time.
 - All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Research, staffing and manufacturing are optional; multiplayer is not implemented.
 
-### Base facilities (0.38.13)
+### Base facilities (0.38.14)
 
-Open the Base tab, select a facility, construct it, and advance time to completion. Hire workers directly into the completed facility, up to capacity; dismiss workers when needed. Commercial Operations earns passive credits; the Research Laboratory and Engineering Workshop improve existing research and manufacturing work rates. A facility with no workers has no benefit, while full staffing adds a small bonus. Construction and recruitment fees are immediate; completed facility upkeep, worker wages and passive income accrue per simulated minute and settle at midnight. Company Overview shows projected next-midnight income and expenses alongside actual daily transactions. Existing companies start with no facilities or extra costs. All balance values are provisional; base geography, defenses, intelligence, upgrades and demolition are deferred.
+Open the Base tab, select a facility, construct it, and advance time to completion. Hire workers directly into the completed facility, up to capacity; dismiss workers when needed. Commercial Operations earns passive credits; the Research Laboratory and Engineering Workshop improve existing research and manufacturing work rates. A facility with no workers has no benefit, while full staffing adds a small bonus. Construction and recruitment fees are immediate; completed facility upkeep, worker wages and passive income accrue per simulated minute and settle at midnight. Company Overview shows projected next-midnight income and expenses alongside actual daily transactions. Existing companies start with no facilities or extra costs. Select a facility to see cumulative construction and recruitment spending, posted lifetime operating profit or loss, unrecovered investment, projected midnight cash break-even at current staffing, and estimated operating payback for one worker, full staffing and the next worker. Estimates exclude construction time; laboratories and workshops have indirect benefits, not direct credit income. All balance values are provisional; base geography, defenses, intelligence, upgrades and demolition are deferred.
 
 ### Research and development (0.38.12)
 
