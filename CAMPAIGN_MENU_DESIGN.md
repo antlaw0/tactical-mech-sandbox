@@ -86,7 +86,7 @@ Initial implementation uses a single versioned localStorage registry to preserve
 
 ## 9. Implementation order and acceptance criteria
 
-Documentation only for this update; no source, runtime version, URL, title asset or audio change. Then implement a small vertical slice with existing code/tests, sequencing work to keep every change testable:
+The original design update was documentation-only. The 0.39.0 implementation candidate follows the small vertical slice below; the deployment URL and audio assets remain unchanged:
 1. Persistence/lifecycle: audit all storage callers, add scoped repository/registry with validation and migration; independent New/Continue/Load and legacy promotion. Write deterministic tests before changing startup routing.
 2. Main and in-game screens: accessible title/menu, campaign and save tables, existing settings, sandbox gate, modal focus, safe tactical Escape behavior. Include placeholder art in the implementation/polish step, not as a gate to functioning menus.
 3. Named snapshots, autosave/recovery, pre-mission checkpoints, import/export and failure paths; ship together as the agreed first menu release once acceptance checks pass. Add small audio/credits polish if assets exist. No change to mechanics or balance.

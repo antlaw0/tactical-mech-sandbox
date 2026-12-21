@@ -1441,7 +1441,7 @@ for(const dialog of document.querySelectorAll('dialog'))voiceDialogObserver.obse
 const titleSettings=[$('accessibilitySettings'),$('commandHelp'),$('audioSettings')];
 function clearForMenu(){
  if(!$('game').hidden){
-  pendingClarification=null;voiceControl?.stop();radio.stop('Mission closed');stopPhase();computer.clear();
+  pendingClarification=null;voiceControl?.stop();radio.stop('Mission closed');stopPhase();A.cancelVoice();computer.clear();
   if($('squareMenu').open)closeActions(false);
   keyboardLocked=false;$('cursorPad').hidden=true;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';
   $('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
@@ -1477,7 +1477,7 @@ $('strategicGameMenu').onclick=openGameMenu;
 $('tacticalGameMenu').onclick=openGameMenu;
 $('openCampaign').onclick=showTitle;
 document.addEventListener('keydown',event=>{
- if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]')||event.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+ if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]')||event.target.closest?.('dialog,input,textarea,select,[contenteditable=true]'))return;
  if(!$('campaign').hidden||(!$('game').hidden&&!keyboardLocked&&!phasePlaying)){event.preventDefault();openGameMenu();}
 }); // preserve existing command, battlefield and modal Escape handling
 showTitle();

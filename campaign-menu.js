@@ -52,9 +52,12 @@ export function initCampaignMenu($,store,actions){
  function row(body,values,buttons){
   const tr=el('tr');values.forEach((value,index)=>{const td=el(index===0?'th':'td',String(value));if(index===0)td.scope='row';tr.append(td);});const td=el('td');td.append(...buttons);tr.append(td);body.append(tr);
  } // row
- function exportFile(id,name){
-  const url=URL.createObjectURL(new Blob([store.exportCampaign(id)],{type:'application/json'})),a=el('a');a.href=url;a.download='echo-protocol-'+name.replace(/[^a-z0-9_-]+/gi,'-')+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Campaign backup exported.';
+ function download(json,name){
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  } // download
+ function exportFile(id,name){
+  download(store.exportCampaign(id),'echo-protocol-'+name.replace(/[^a-z0-9_-]+/gi,'-')+'.json');status.textContent='Campaign backup exported.';
+ } // exportFile
  function importFile(){
   page('Import campaign',()=>{
    const input=el('input'),label=el('label','Campaign JSON backup');input.id='campaignImportFile';label.htmlFor=input.id;input.type='file';input.accept='.json,application/json';
@@ -125,15 +128,16 @@ export function initCampaignMenu($,store,actions){
   });
  } // gameMenu
  function title(){
-  fromGame=false;let message='';
+  fromGame=false;let message='';$('titleRecovery').hidden=true;
   try{
    store.initialize();const list=store.list(),last=list.find(e=>e.id===store.lastPlayed());
    $('titleContinue').disabled=!last?.state;$('titleContinue').textContent=last?'Continue campaign — '+last.name:'Continue campaign';
    message=last?.state?'Continue resumes the latest autosave.':last?'Latest autosave is unavailable. Use Load campaign to inspect recovery saves.':'No saved campaigns yet.';
    $('titleNew').disabled=false;$('titleLoad').disabled=false;
-  }catch(error){message='Campaign storage unavailable: '+error.message+'. Existing data has not been changed.';$('titleContinue').disabled=true;$('titleNew').disabled=true;$('titleLoad').disabled=true;}
+  }catch(error){message='Campaign storage unavailable: '+error.message+'. Existing data has not been changed. Export raw recovery data for troubleshooting.';$('titleRecovery').hidden=false;$('titleContinue').disabled=true;$('titleNew').disabled=true;$('titleLoad').disabled=true;}
   $('titleStatus').textContent=message;
  } // title
+ $('titleRecovery').onclick=()=>{try{download(store.rawBackup(),'echo-protocol-recovery.json');$('titleStatus').textContent='Raw recovery data exported. Existing data is unchanged.';}catch(error){$('titleStatus').textContent=error.message;}}; // fail closed recovery
  $('titleContinue').onclick=()=>{try{store.select(store.lastPlayed());actions.enter();}catch(error){$('titleStatus').textContent=error.message;}};
  $('titleNew').onclick=()=>form('New campaign','Mercenary company name','',name=>{store.create(name);close();actions.enter();},null);
  $('titleLoad').onclick=campaigns;

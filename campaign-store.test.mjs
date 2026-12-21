@@ -20,7 +20,7 @@ test('legacy promotion preserves original and campaign mutations are independent
 }); // migration and snapshot lifecycle
 test('invalid legacy, invalid import and quota failure do not change stored records',()=>{
  const storage=memory();storage.setItem(C.campaignKey,'broken');const store=createCampaignStore(storage);
- assert.throws(()=>store.initialize());assert.equal(storage.getItem(registryKey),null);assert.equal(storage.getItem(C.campaignKey),'broken');
+ assert.throws(()=>store.initialize());assert.equal(storage.getItem(registryKey),null);assert.equal(storage.getItem(C.campaignKey),'broken');assert.equal(JSON.parse(store.rawBackup()).legacy,'broken');
  const next=memory(),safe=createCampaignStore(next);safe.initialize();safe.create('Safe');const raw=next.getItem(registryKey);
  assert.throws(()=>safe.importCampaign('{}'));assert.equal(next.getItem(registryKey),raw);
  next.fail();assert.throws(()=>safe.manual('Quota'));assert.equal(next.getItem(registryKey),raw);

@@ -134,5 +134,5 @@ export function createCampaignStore(storage,{idFactory=uid}={}){
   const copy={id:idFactory(),name:e.name,lastPlayed:now(),autosave:remap(e.autosave),recovery:remap(e.recovery),preMission:remap(e.preMission),manual:e.manual.map(remap)}; // import always as independent copy
   mutate(data=>{check(!Object.hasOwn(data.campaigns,copy.id),'Duplicate campaign ID.');data.campaigns[copy.id]=copy;});return copy.id;
  } // importCampaign
- return {initialize,list,select,create,getSelected,adapter,saves,manual,restore,rename,renameSave,remove,exportCampaign,importCampaign,lastPlayed:()=>get().lastPlayed}; // store interface
+ return {initialize,list,select,create,getSelected,adapter,saves,manual,restore,rename,renameSave,remove,exportCampaign,importCampaign,rawBackup:()=>JSON.stringify({format:'echo-protocol-recovery',registry:storage.getItem(registryKey),legacy:storage.getItem(campaignKey)},null,2),lastPlayed:()=>get().lastPlayed}; // store interface
 } // createCampaignStore

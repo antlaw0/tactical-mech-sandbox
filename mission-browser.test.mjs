@@ -486,7 +486,8 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#campaignPartPreview summary').click();
 
    await page.locator('#campaignSlot').selectOption('all');
-   await page.keyboard.press('Escape'); // native select dismissal if needed
+   await page.locator('#campaignSlot').focus();await page.keyboard.press('Escape'); // native select dismissal, not the game menu
+   assert.equal(await page.locator('#gameMenuDialog').isVisible(),false);
    await page.locator('#campaignInventoryTab').click();
    assert.match(await page.locator('#campaignInventoryPanel').textContent(),/No spare parts/);
    await page.locator('#campaignAdministrationTab').click();
