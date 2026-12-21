@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.10 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.11 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -220,10 +220,21 @@
 <table class="missionTable"><caption>Research catalog</caption><thead><tr><th scope="col">Project</th><th scope="col">Status</th><th scope="col">Cost</th><th scope="col">Scientists (employed / minimum)</th><th scope="col">Engineers (employed / minimum)</th><th scope="col">Prerequisite research</th><th scope="col">Disciplines</th><th scope="col">Work completed / required</th><th scope="col">Estimated time</th><th scope="col">Unlock / benefit</th></tr></thead><tbody id="researchProjectRows"></tbody></table>
 </div></div>
 <div id="researchEngineeringPanel" role="tabpanel" aria-labelledby="researchEngineeringTab" hidden class="campaignPage">
-<h3>Engineering department</h3><dl id="researchEngineeringStats" class="mechStatList"></dl><h4>Blueprints</h4><p>Engineers are required for certain research projects. Research can unlock manufacturing knowledge and prototype stock. Production queues are not yet available. Existing equipment remains purchasable in the Garage.</p><ul id="researchBlueprints"></ul>
+<h3>Engineering department</h3><dl id="researchEngineeringStats" class="mechStatList"></dl>
+<h4>Manufacturing order</h4><p id="manufacturingActive"></p><p id="manufacturingLast"></p>
+<p>Manufacture unlocked parts with one paid batch at a time. Each finished part enters spare inventory immediately. Research and production run concurrently as strategic time advances. Payroll is separate from production costs.</p>
+<label for="manufacturingBlueprint">Manufacturing blueprint</label><select id="manufacturingBlueprint"></select>
+<label for="manufacturingQuantity">Quantity to manufacture</label><input id="manufacturingQuantity" type="number" min="1" max="10" step="1" value="1" inputmode="numeric" aria-describedby="manufacturingQuote">
+<p id="manufacturingQuote" role="status" aria-atomic="true"></p>
+<button id="manufacturingStart" type="button">Fund and start manufacturing</button>
+<button id="manufacturingPause" type="button">Pause manufacturing</button>
+<button id="manufacturingResume" type="button">Resume manufacturing</button>
+<button id="manufacturingHour" type="button">Advance 1 strategic hour</button>
+<button id="manufacturingUntilComplete" type="button">Advance to production completion</button>
+<h4>Unlocked blueprints and spare inventory</h4><ul id="researchBlueprints"></ul>
 </div>
 <div id="researchPersonnelPanel" role="tabpanel" aria-labelledby="researchPersonnelTab" hidden class="campaignPage">
-<h3>General workforce</h3><p>Hire or dismiss unnamed employees by quantity. Scientists drive research progress; advanced research may require engineers, who will also produce equipment when manufacturing orders are implemented. Both receive daily wages even when idle.</p>
+<h3>General workforce</h3><p>Hire or dismiss unnamed employees by quantity. Scientists drive research progress; engineers run manufacturing and are required for some advanced research projects. Both receive daily wages even when idle.</p>
 <dl id="researchWorkforceStats" class="mechStatList"></dl>
 <label for="researchWorkforceKind">Department</label><select id="researchWorkforceKind"><option value="scientists">Scientists</option><option value="engineers">Engineers</option></select>
 <label for="researchWorkforceQuantity">Employee quantity</label><input id="researchWorkforceQuantity" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" aria-describedby="researchWorkforceQuote">
@@ -409,7 +420,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=3810"></script></body></html>
+<script type="module" src="main.js?v=3811"></script></body></html>
 
 
 

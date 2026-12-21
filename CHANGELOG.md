@@ -1,5 +1,10 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.11 — December 20, 2026
+- Initial manufacturing: fund one 1–10-unit ceramic armor plating batch after its blueprint is unlocked, compare cost with shop price, apply engineer headcount and Chief Engineer multiplier on the strategic clock, deliver each finished unit into spare inventory.
+- Production runs concurrently with research and advances during missions and developer time. Pause/resume and staffing shortages retain paid work. Manufacturing expenses reconcile in Company; readiness, debrief and live status show production and deliveries.
+- Add validated manufacturing schema v1 to older saves with empty order history and no extra costs. Initial R&D loop complete; defer larger strategic simulation and focus on playtesting.
+
 ## 0.38.10 — December 20, 2026
 - Research catalog and selection show explicit minimum scientist/engineer staffing, employed counts, required prior technologies and unmet prerequisites. Starting/resuming requires all gates, and cutting staffing below a minimum pauses an active project without any loss of paid progress.
 - Research schema v3 safely migrates v2 projects, pausing only underqualified active work without new hires, charges or revoked completed technologies. Existing research rates, financial bonuses, blueprint/prototype rewards and one-project workflow remain unchanged.

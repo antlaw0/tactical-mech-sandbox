@@ -1,14 +1,15 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3810';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3811';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=3810';
+import * as C from './campaign.js?v=3811';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=3810';
-import * as R from './research.js?v=3810';
-import {initFinance} from './finance-ui.js?v=3810';
-import {missionProjection} from './finance.js?v=3810';
+import {initResearch} from './research-ui.js?v=3811';
+import * as R from './research.js?v=3811';
+import * as M from './manufacturing.js?v=3811';
+import {initFinance} from './finance-ui.js?v=3811';
+import {missionProjection} from './finance.js?v=3811';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
@@ -46,7 +47,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignNoReport').hidden=!!report;
   if(!report)return;
   $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
-  $('campaignDebriefObjective').textContent=(report.objective??'')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'');
+  $('campaignDebriefObjective').textContent=(report.objective??'')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'')+(report.manufactured?.length?' Manufacturing during operation: '+report.manufactured.map(d=>M.productionDeliveryText(state,d)).join('; ')+'.':'');
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>(m.label??C.mechName(state,m.id))+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
@@ -429,14 +430,14 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   renderFinance(state);
   renderResearch(state);
  } // render
- function researchAnnouncement(previous,next){
-  const done=R.completedBetween(previous,next);
-  return done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' ') :'';
- } // one completion announcement per committed transition
+ function developmentAnnouncement(previous,next){
+  const done=R.completedBetween(previous,next),deliveries=M.producedBetween(previous,next);
+  return (done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' '):'')+(deliveries.length?' Manufacturing: '+deliveries.map(d=>M.productionDeliveryText(next,d)).join('; ')+'.':'');
+ } // announce research and new deliveries once per committed transition
  function act(operation,message,cues=[]){
   try{
    const focus=document.activeElement,previous=state;save(operation(state),cues);render();
-   status(message+researchAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
+   status(message+developmentAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
    if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
@@ -554,7 +555,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const committed=parsed.kind==='undo'?undoDeveloperEdit(storage,state,raw,developerMode):commitDeveloperEdit(storage,state,raw,parsed.edit,developerMode);
     state=committed.state;raw=committed.raw; // persistence succeeded before UI update
     render();
-    const message=(parsed.kind==='undo'?'Last developer change undone.':parsed.message)+researchAnnouncement(previous,state)+' Balance '+number(state.credits)+'. Saved.';
+    const message=(parsed.kind==='undo'?'Last developer change undone.':parsed.message)+developmentAnnouncement(previous,state)+' Balance '+number(state.credits)+'. Saved.';
     respond(command,message);
     const cues=campaignCues(previous,state);
     if(cues.length)playCues(cues);
@@ -616,7 +617,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(!state?.active)return true; // already settled during this battle
   try{
    const previous=state;save(C.settleContract(state,C.battleResult(state,game,abandon)));
-   $('campaignBattleStatus').textContent='Campaign result saved.'+researchAnnouncement(previous,state)+' Return to command center to review the debrief.';
+   $('campaignBattleStatus').textContent='Campaign result saved.'+developmentAnnouncement(previous,state)+' Return to command center to review the debrief.';
    return true;
   }catch(error){
    $('campaignBattleStatus').textContent='Campaign result not saved: '+error.message+'. Retry returning to command center; do not reload.';

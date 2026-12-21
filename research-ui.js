@@ -1,6 +1,8 @@
 // Native controls and tables; campaign UI provides validated save and live announcements.
-import * as C from './campaign.js?v=3810';
-import * as R from './research.js?v=3810';
+import * as C from './campaign.js?v=3811';
+import * as R from './research.js?v=3811';
+import * as M from './manufacturing.js?v=3811';
+import {initManufacturing} from './manufacturing-ui.js?v=3811';
 import {grade} from './personnel.js?v=383';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
@@ -19,6 +21,7 @@ function row(holder,heading,values){
 } // row
 export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  let state=null;
+ const renderManufacturing=initManufacturing($,{act,selectOptions});
  const projectSelect=$('researchProject'),kindSelect=$('researchWorkforceKind'),quantity=$('researchWorkforceQuantity');
  const leadershipControls=[['chiefScience',$('researchChiefScience'),$('researchAppointScience')],['chiefEngineering',$('researchChiefEngineering'),$('researchAppointEngineering')]];
  const activeProject=()=>R.projectById(state.research.active?.projectId);
@@ -70,9 +73,11 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   const kind=kindSelect.value,n=quantity.valueAsNumber;
   const project=activeProject(),minimum=project?(kind==='scientists'?project.minScientists:project.minEngineers):0;
   const pauses=!!project&&state.research.workforce[kind]-n<minimum;
-  const warning=pauses?' Active research will pause; funded work is retained.':'';
+  const order=M.openOrder(state);
+  const pausesProduction=kind==='engineers'&&order&&!order.paused&&state.research.workforce.engineers-n<M.recipeByPart(order.partId).minEngineers;
+  const warning=(pauses?' Active research will pause; funded work is retained.':'')+(pausesProduction?' Manufacturing will pause; funded work and delivered parts are retained.':'');
   if(!confirm('Dismiss '+n+' '+kind+'? Future wages stop.'+warning))return;
-  act(s=>C.changeWorkforce(s,kind,-n),'Dismissed '+n+' '+kind+'.'+(pauses?' Active research paused; funded work retained.':''));
+  act(s=>C.changeWorkforce(s,kind,-n),'Dismissed '+n+' '+kind+'.'+(pauses?' Active research paused; funded work retained.':'')+(pausesProduction?' Manufacturing paused; funded work retained.':''));
  }; // prevent accidental mass dismissal
  for(const [role,select,button] of leadershipControls){
   select.onchange=()=>{button.disabled=(select.value||null)===state.research.leaders[role];}; // explicitly commit changed selection
@@ -85,7 +90,7 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   const specialists=R.employedSpecialists(state),project=activeProject(),completed=R.researchProjects.filter(p=>R.hasResearch(state,p.id));
   const hours=project?R.researchHours(state,project):null;
   const activeText=project?project.name+' — '+state.research.workforce.scientists+' scientists and '+state.research.workforce.engineers+' engineers, Chief Science Officer: '+chiefName('chiefScience')+'; '+state.research.projects[project.id].work+' of '+project.work+' work units; '+hours+' hours remaining, estimated '+C.clockText(state.hour+hours)+'.':'No active research.';
-  statList($('researchOverviewStats'),[['Active project',activeText],['Completed projects',completed.length+' of '+R.researchProjects.length],['General scientists',String(state.research.workforce.scientists)],['General engineers',String(state.research.workforce.engineers)],['Chief Science Officer',chiefName('chiefScience')],['Chief Engineer',chiefName('chiefEngineering')],['R&D salaries per day',cr(R.workforcePay(state,'scientists')+R.workforcePay(state,'engineers')+R.specialistPay(state))],['Next total payroll',cr(C.payroll(state))+' in '+C.nextPayroll(state)+' hours']]);
+  statList($('researchOverviewStats'),[['Active project',activeText],['Manufacturing',M.orderSummary(state)],['Completed projects',completed.length+' of '+R.researchProjects.length],['General scientists',String(state.research.workforce.scientists)],['General engineers',String(state.research.workforce.engineers)],['Chief Science Officer',chiefName('chiefScience')],['Chief Engineer',chiefName('chiefEngineering')],['R&D salaries per day',cr(R.workforcePay(state,'scientists')+R.workforcePay(state,'engineers')+R.specialistPay(state))],['Next total payroll',cr(C.payroll(state))+' in '+C.nextPayroll(state)+' hours']]);
   statList($('researchWorkforceStats'),Object.keys(R.workforceRules).flatMap(kind=>[
    [R.workforceRules[kind].label,String(state.research.workforce[kind])],[R.workforceRules[kind].label+' daily wages',cr(R.workforcePay(state,kind))],[R.workforceRules[kind].label+' per-person hire fee / daily wage',cr(R.workforceRules[kind].fee)+' / '+cr(R.workforceRules[kind].salary)]
   ])); // no identities or individual ratings for general workforce
@@ -118,8 +123,9 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
    } // shared native rename modal
    row(roster,R.specialistName(p),[employed?(role??'Employed, unassigned'):'Available to hire',...R.disciplines.map(([id])=>p.ratings[id]+' ('+grade(p.ratings[id])+')'),employed?'—':cr(p.fee),cr(p.salary),actions]);
   } // all ratings have separate named columns and numerical/letter values
-  statList($('researchEngineeringStats'),[['General engineers',String(state.research.workforce.engineers)],['Chief Engineer',chiefName('chiefEngineering')],['Leadership multiplier',multiplier(R.engineeringMultiplier(state))],['Potential production work per hour',String(R.engineeringRate(state))],['Engineer daily salaries',cr(R.workforcePay(state,'engineers'))]]);
+  statList($('researchEngineeringStats'),[['General engineers',String(state.research.workforce.engineers)],['Chief Engineer',chiefName('chiefEngineering')],['Leadership multiplier',multiplier(R.engineeringMultiplier(state))],['Production work per hour',String(R.engineeringRate(state))],['Engineer daily salaries',cr(R.workforcePay(state,'engineers'))]]);
   const known=R.blueprints(state);
   lines($('researchBlueprints'),known.length?known.map(id=>partById(id).name+' — blueprint known; owned spare copies: '+state.spares.filter(part=>part===id).length+'.'):['No blueprints unlocked.']);
+  renderManufacturing(state);
  }; // render
 } // initResearch

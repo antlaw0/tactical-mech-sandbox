@@ -21,6 +21,10 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   await page.locator('#campaignPersonnelTab').focus();await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#campaignResearchTab').getAttribute('aria-selected'),'true');
   assert.equal(await page.locator('#researchOverviewPanel').isVisible(),true);
+  await page.locator('#researchEngineeringTab').click();
+  assert.match(await page.locator('#manufacturingQuote').textContent(),/Locked — complete Composite armor engineering/);
+  assert.equal(await page.locator('#manufacturingStart').isDisabled(),true);
+  await page.locator('#researchOverviewTab').click();
   assert.equal(await page.locator('#campaignPageViewport > [role="tabpanel"]:visible').count(),1);
   await page.locator('#researchOverviewTab').focus();await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#researchProjectsPanel').isVisible(),true);
@@ -109,6 +113,30 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   assert.match(await page.locator('#companyPayrollPlan').textContent(),/Next specialist salaries300 CR/);
   assert.match(await page.locator('#companyDailyExpense').textContent(),/Scientist recruitment500 CR/);
   assert.match(await page.locator('#companyDailyExpense').textContent(),/Engineer recruitment300 CR/);
+  await page.locator('#campaignResearchTab').click();await page.locator('#researchEngineeringTab').click();
+  await page.locator('#manufacturingQuantity').fill('2');
+  assert.match(await page.locator('#manufacturingQuote').textContent(),/Total production cost 2,800 CR; buy from shop 4,800 CR/);
+  assert.match(await page.locator('#manufacturingQuote').textContent(),/Estimated production time: 10 hours/);
+  await page.locator('#manufacturingStart').focus();await page.keyboard.press('Enter');
+  assert.match(await page.locator('#manufacturingActive').textContent(),/0 of 2 delivered/);
+  assert.match(await page.locator('#manufacturingQuote').textContent(),/Current batch already paid: 2,800 CR/);
+  for(let i=0;i<5;i++)await page.locator('#manufacturingHour').click();
+  assert.match(await page.locator('#manufacturingActive').textContent(),/1 of 2 delivered/);
+  assert.match(await page.locator('#campaignStatus').textContent(),/1 × Ceramic armor plating delivered to spare inventory/);
+  await page.locator('#manufacturingPause').click();
+  assert.match(await page.locator('#manufacturingActive').textContent(),/Paused/);
+  const paidBalance=await page.locator('#campaignBalance').textContent();
+  await page.reload();
+  await page.locator('#campaignResearchTab').click();await page.locator('#researchEngineeringTab').click();
+  assert.match(await page.locator('#manufacturingActive').textContent(),/Paused; 1 of 2 delivered/);
+  await page.locator('#manufacturingResume').click();
+  assert.equal(await page.locator('#campaignBalance').textContent(),paidBalance);
+  await page.locator('#manufacturingUntilComplete').click();
+  assert.match(await page.locator('#manufacturingLast').textContent(),/Last completed order: 2 × Ceramic armor plating/);
+  assert.match(await page.locator('#researchBlueprints').textContent(),/Ceramic armor plating.*owned spare copies: 3/);
+  await page.locator('#campaignAdministrationTab').click();
+  assert.match(await page.locator('#companyDailyExpense').textContent(),/Manufacturing2,800 CR/);
+
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
   await page.locator('#researchWorkforceKind').selectOption('engineers');
   await page.locator('#researchWorkforceQuantity').fill('2');
@@ -119,6 +147,8 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await page.locator('#researchSpecialistsTab').click();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.locator('#researchEngineeringTab').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(errors,[]);
  }finally{await browser.close();} // close browser

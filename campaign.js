@@ -7,11 +7,12 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2; // tactical result protocol unchanged
-import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=3810';
+import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=3811';
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
 import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=383';
 import {loadoutPresets} from './loadout-presets.js?v=383';
-import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles,missingRequirements} from './research.js?v=3810';
+import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles,missingRequirements} from './research.js?v=3811';
+import * as M from './manufacturing.js?v=3811';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
 export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...Object.keys(workforceRules).filter(kind=>s.research.workforce[kind]>0).map(kind=>[workforceRules[kind].label+' salaries',workforcePay(s,kind)]),...employedSpecialists(s).map(p=>[p.callsign+' specialist salary',p.salary])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
@@ -54,6 +55,7 @@ export function newCampaign(name,seed=Date.now()>>>0){
  } // initial company
  initializePersonnel(state);
  state.research=newResearch(); // no new staff or payroll on existing or new companies
+ state.manufacturing=M.newManufacturing();
  post(state,'Starting capital',10000,'initial','capital');
  state.completedMissions=[];
  state.board=tiers.map((_,i)=>generate(state,i));
@@ -74,7 +76,7 @@ function snapshot(s,ids,legacy=false){
  }); // snapshot
 } // snapshot
 export function migrateCampaign(old){
- if(old?.version===version)return validateCampaign(migrateResearch(migrateFinance(old)));
+ if(old?.version===version)return validateCampaign(migrateManufacturing(migrateResearch(migrateFinance(old))));
  check(old?.version===1,'Unsupported campaign save version.');
  const s=copy(old);
  check(integer(s.hour)&&s.hour>=0&&integer(s.seed)&&s.seed>=0&&s.seed<=4294967295,'Invalid legacy campaign clock or seed.');
@@ -92,8 +94,11 @@ export function migrateCampaign(old){
   s.nextAttempt=s.active.attempt;
  } // prior accepted deployment retains neutral ratings and exact original build
  if(s.lastReport)for(const row of s.lastReport.condition)row.label??=mechName(s,row.id);
- return validateCampaign(migrateResearch(migrateFinance(s)));
+ return validateCampaign(migrateManufacturing(migrateResearch(migrateFinance(s))));
 } // migrateCampaign
+function migrateManufacturing(state){
+ return state.manufacturing===undefined?{...state,manufacturing:M.newManufacturing()}:state; // additive, no retroactive orders or costs
+} // migrateManufacturing
 function migrateResearch(state){
  if(state.research===undefined)return {...state,research:newResearch()}; // no new expenses on pre-R&D saves
  if(state.research?.version===2){
@@ -176,6 +181,7 @@ export function validateCampaign(s){
  } // validate using the existing equipment rules
  validatePersonnel(s);
  check(validResearch(s),'Invalid research records.');
+ check(M.validManufacturing(s),'Invalid manufacturing records.');
  check(s.nextAttempt===undefined||integer(s.nextAttempt)&&s.nextAttempt>=0,'Invalid attempt counter.');
  if(s.active!==null){
   const a=s.active;
@@ -187,6 +193,10 @@ export function validateCampaign(s){
  if(s.lastReport!==null){
   const r=s.lastReport;
   check(r&&typeof r.id==='string'&&['victory','defeat','draw','abandoned'].includes(r.outcome)&&Array.isArray(r.rows)&&r.rows.every(row=>row&&typeof row.label==='string'&&integer(row.amount))&&integer(r.net)&&sum(r.rows)===r.net&&Array.isArray(r.condition)&&r.condition.every(m=>m&&!!s.mechs[m.id]&&integer(m.hp)&&integer(m.max)&&m.hp>=0&&m.hp<=m.max&&integer(m.repairCost))&&integer(r.upkeep)&&r.upkeep>=0,'Invalid debrief.');
+  if(r.manufactured!==undefined)check(Array.isArray(r.manufactured)&&new Set(r.manufactured.map(d=>d?.orderId)).size===r.manufactured.length&&r.manufactured.every(d=>{
+   const order=s.manufacturing.orders.find(o=>o.id===d?.orderId);
+   return order&&integer(d.quantity)&&d.quantity>0&&d.quantity<=M.produced(order);
+  }), 'Invalid debrief manufacturing deliveries.'); // receipt references are validated
   if(r.researchCompleted!==undefined)check(Array.isArray(r.researchCompleted)&&new Set(r.researchCompleted).size===r.researchCompleted.length&&r.researchCompleted.every(id=>projectById(id)&&hasResearch(s,id)),'Invalid debrief research completions.');
  } // report integrity
  return s;
@@ -195,7 +205,7 @@ export function readCampaign(storage){
  const raw=storage.getItem(campaignKey);
  if(raw===null)return {raw,state:null};
  const parsed=JSON.parse(raw),state=migrateCampaign(parsed);
- if(parsed.version!==version||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version){
+ if(parsed.version!==version||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version||parsed.manufacturing===undefined){
   const migratedRaw=writeCampaign(storage,state,raw);
   const count=parsed.research?.version===1?state.research.workforce.scientists:0;
   let migrationMessage=count?' R&D staffing updated: your named scientists are now specialists. '+count+' general scientists were added without a hire fee. Their '+workforcePay(state,'scientists')+' CR daily wages begin at the next payroll; adjust in R&D Workforce. Funded research is retained.':'';
@@ -217,6 +227,7 @@ function advance(s,hours){
  for(let step=0;step<hours;step++){
   s.hour++;
   progressResearch(s,s.hour); // research completes at the actual simulated hour
+  M.progressManufacturing(s,s.hour); // separate engineering workforce, same strategic clock
   if(s.hour%24!==0)continue;
   const due=s.hour;
   post(s,'Base upkeep',-dailyCosts(s)[0][1],'day-'+(due/24),'upkeep');
@@ -331,7 +342,7 @@ export function settleContract(state,result){
  const before=s.credits;
  advance(s,c.hours);
  for(const row of condition)row.repairCost=repairQuote(s.mechs[row.id],s); // quote includes completed research at return
- s.lastReport={id:c.id,...(c.title?{title:c.title,objective:result.objective??objectiveDescription(c)}:{}),outcome:result.outcome,rows,net:sum(rows),condition,upkeep:before-s.credits,researchCompleted:completedBetween(state,s).map(p=>p.id)}; // separate scheduled expenses
+ s.lastReport={id:c.id,...(c.title?{title:c.title,objective:result.objective??objectiveDescription(c)}:{}),outcome:result.outcome,rows,net:sum(rows),condition,upkeep:before-s.credits,researchCompleted:completedBetween(state,s).map(p=>p.id),manufactured:M.producedBetween(state,s)}; // separate scheduled expenses
  if(c.category){
   if(result.outcome==='victory'){
    const completed=s.completedMissions??=[];
@@ -452,6 +463,7 @@ export function changeWorkforce(state,kind,delta){
  } // dismissal has no fee or refund
  s.research.workforce[kind]=count;
  pauseUnqualifiedResearch(s); // preserve paid progress; explicit resume when requirements are met
+ M.pauseUnqualifiedProduction(s);
  return validateCampaign(s);
 } // changeWorkforce
 export function assignLeader(state,role,id){
@@ -514,6 +526,38 @@ export function pauseResearch(state){
  s.research.active=null;
  return validateCampaign(s);
 } // pauseResearch
+// Manufacturing orders are paid up front; finished units enter existing spare inventory.
+export function startManufacturing(state,partId,quantity){
+ const s=copy(state);idle(s);
+ const recipe=M.recipeByPart(partId);
+ check(recipe,'Select a valid manufacturing blueprint.');
+ check(!M.openOrder(s),'Finish the existing manufacturing order before starting another.');
+ check(integer(quantity)&&quantity>=1&&quantity<=M.maxQuantity,'Enter a whole quantity from 1 to '+M.maxQuantity+'.');
+ const missing=M.productionRequirements(s,recipe);
+ check(!missing.length,'Manufacturing requirements unmet: '+missing.join('; ')+'.');
+ const cost=quantity*recipe.unitCost;
+ check(s.credits>=cost,'Insufficient credits to manufacture this order.');
+ const id='manufacturing-'+(s.manufacturing.orders.length+1);
+ post(s,'Manufacture '+quantity+' × '+M.recipeName(recipe),-cost,id,'manufacturing',{entityId:partId}); // one funding receipt
+ s.manufacturing.orders.push({id,partId,quantity,work:0,startedHour:s.hour,completedHour:null,paused:false});
+ return validateCampaign(s);
+} // startManufacturing
+export function pauseManufacturing(state){
+ const s=copy(state);idle(s);
+ const order=M.openOrder(s);
+ check(order&&!order.paused,'No active manufacturing order to pause.');
+ order.paused=true;
+ return validateCampaign(s);
+} // pauseManufacturing
+export function resumeManufacturing(state){
+ const s=copy(state);idle(s);
+ const order=M.openOrder(s);
+ check(order&&order.paused,'No paused manufacturing order to resume.');
+ const missing=M.productionRequirements(s,M.recipeByPart(order.partId));
+ check(!missing.length,'Manufacturing requirements unmet: '+missing.join('; ')+'.');
+ order.paused=false; // no extra payment
+ return validateCampaign(s);
+} // resumeManufacturing
 export function hirePilot(state,id){
  const s=copy(state);idle(s);
  const index=s.recruitment.candidates.findIndex(p=>p.id===id);

@@ -42,7 +42,7 @@ export function leadershipMultiplier(s,role,keys){
  return 2.25;
 } // leadershipMultiplier
 export const engineeringMultiplier=s=>leadershipMultiplier(s,'chiefEngineering',['mechanical','logistics']);
-export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)); // ready for future production orders
+export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)); // production capacity for manufacturing orders
 export const hasResearch=(s,id)=>Number.isSafeInteger(s?.research?.projects?.[id]?.completedHour);
 export const blueprints=s=>researchProjects.filter(p=>p.blueprint&&hasResearch(s,p.id)).map(p=>p.blueprint);
 export const completedBetween=(previous,next)=>researchProjects.filter(p=>hasResearch(next,p.id)&&!hasResearch(previous,p.id));
