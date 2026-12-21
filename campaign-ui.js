@@ -1,3 +1,4 @@
+import {confirmAction,trapModalTab,restoreModalFocus} from './modal.js?v=3815';
 import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3813';
 // Accessible command center. All mutations persist before updating the screen.
 import * as C from './campaign.js?v=3813';
@@ -5,10 +6,10 @@ import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=3813';
+import {initResearch} from './research-ui.js?v=3815';
 import * as R from './research.js?v=3813';
 import * as M from './manufacturing.js?v=3813';
-import {initFacilities} from './facilities-ui.js?v=3813';
+import {initFacilities} from './facilities-ui.js?v=3815';
 import * as B from './facilities.js?v=3813';
 import {initFinance} from './finance-ui.js?v=3813';
 import {missionProjection} from './finance.js?v=3813';
@@ -45,14 +46,30 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // lines
  function renderReport(){
   const report=state.lastReport;
-  $('campaignDebrief').hidden=!report;
-  $('campaignNoReport').hidden=!!report;
+  $('campaignReviewDebrief').hidden=!report;
   if(!report)return;
+  $('campaignDebriefHeading').textContent='Mission debrief: '+(report.title??report.id);
   $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.'+(report.passiveIncome?' Passive facility income during operation: '+number(report.passiveIncome)+'.':'');
-  $('campaignDebriefObjective').textContent=(report.objective??'')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'')+(report.manufactured?.length?' Manufacturing during operation: '+report.manufactured.map(d=>M.productionDeliveryText(state,d)).join('; ')+'.':'');
+  $('campaignDebriefObjective').textContent=(report.objective||'No separate objective status recorded.')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'')+(report.manufactured?.length?' Manufacturing during operation: '+report.manufactured.map(d=>M.productionDeliveryText(state,d)).join('; ')+'.':'');
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>(m.label??C.mechName(state,m.id))+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
  } // renderReport
+ const debriefDialog=$('campaignDebrief');
+ let debriefInvoker=null;
+ function showDebrief(invoker){
+  if(!state?.lastReport||state.active||debriefDialog.open)return;
+  debriefInvoker=invoker;
+  renderReport();
+  debriefDialog.showModal();
+  $('campaignDebriefHeading').focus();
+ } // automatic mission return or explicit review
+ $('campaignReviewDebrief').onclick=event=>showDebrief(event.currentTarget);
+ $('campaignDebriefClose').onclick=()=>debriefDialog.close();
+ debriefDialog.addEventListener('close',()=>{
+  restoreModalFocus(debriefInvoker,$('campaignMissionsTab'));
+  debriefInvoker=null;
+ }); // tactical exit retires its original trigger; explicit review returns to the review button
+ trapModalTab(debriefDialog);
  const missionDialog=$('campaignMissionDialog');
  let missionInvoker=null,renderedBoard=null;
  function initTabs(id){
@@ -308,14 +325,15 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   return n+' ('+grade(n)+'); '+effect;
  } // exact effect details
  function showPilot(p,offer,invoker){
-  pilotInvoker=invoker;
+  pilotInvoker=invoker.id;
   $('campaignPilotHeading').textContent=pilotName(p);
   $('campaignPilotDetails').textContent=p.background+'. Voice profile: '+p.voice+'. '+(offer?'Candidate.':p.mechId?'Assigned to '+C.mechName(state,p.mechId):'Reserve.');
   statList($('campaignPilotSkills'),skills.map(([id,label])=>[label,pilotSkillText(p,id)]));
   $('campaignPilotFinance').textContent=offer?compensation(p.ratings).tier+'; hire '+number(p.fee)+', daily salary '+number(p.salary)+'. Projected total daily expenses '+number(C.payroll(state)+p.salary)+'. '+(state.credits<p.fee?'Insufficient credits.':''):'Daily salary '+number(p.salary)+'. Missions '+p.missions+', victories '+p.victories+'. Dismissing retains the mech and stops future wages.';
   const action=$('campaignPilotAction');action.textContent=offer?'Hire '+p.callsign:'Dismiss '+p.callsign;action.disabled=offer&&state.credits<p.fee;
-  action.onclick=()=>{
-   if(!offer&&!confirm('Dismiss '+pilotName(p)+'? This cannot be undone.'))return;
+  if(offer)action.removeAttribute('aria-haspopup');else action.setAttribute('aria-haspopup','dialog');
+  action.onclick=async event=>{
+   if(!offer&&!await confirmAction('Dismiss pilot?', 'Dismiss '+pilotName(p)+'? This cannot be undone.', 'Dismiss pilot',event.currentTarget))return;
    if(act(s=>offer?C.hirePilot(s,p.id):C.dismissPilot(s,p.id),offer?'Pilot hired into reserve.':'Pilot dismissed.')){
     pilotDialog.close();$('campaignStatus').focus();
    } // one successful committed transaction
@@ -325,8 +343,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  $('campaignPilotClose').onclick=()=>pilotDialog.close();
  pilotDialog.addEventListener('close',()=>{
   const previous=pilotInvoker;pilotInvoker=null;
-  if(previous?.isConnected&&!section.hidden)previous.focus();
-  else if(!section.hidden)$('campaignStatus').focus();
+  if(!section.hidden)restoreModalFocus($(previous),$('campaignStatus'));
  }); // focus restore, removed offers use status
  pilotDialog.addEventListener('keydown',event=>{
   if(event.key!=='Tab')return;
@@ -347,7 +364,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const td=document.createElement('td');td.textContent=value;row.append(td);
    } // compare offers and roster
    const td=document.createElement('td'),button=document.createElement('button');
-   button.type='button';button.textContent=offer?'Details / hire':'Details / dismiss';button.setAttribute('aria-label',button.textContent+': '+p.callsign);button.setAttribute('aria-haspopup','dialog');
+   button.type='button';button.id='campaignPilotDetails-'+p.id;button.textContent=offer?'Details / hire':'Details / dismiss';button.setAttribute('aria-label',button.textContent+': '+p.callsign);button.setAttribute('aria-haspopup','dialog');
    button.onclick=()=>showPilot(p,offer,button);td.append(button);
    if(!offer){
     const rename=document.createElement('button');
@@ -378,9 +395,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // renderPersonnel
  $('campaignAssignPilot').onchange=()=>renderAssignments(true);
  $('campaignAssignMech').onchange=()=>renderAssignments();
- $('campaignAssignButton').onclick=()=>{
+ $('campaignAssignButton').onclick=async event=>{
   const id=$('campaignAssignPilot').value,mechId=$('campaignAssignMech').value||null,other=C.assignedPilot(state,mechId),replace=!!other&&other.id!==id;
-  if(replace&&!confirm('Move '+other.callsign+' to reserve and assign this pilot?'))return;
+  if(replace&&!await confirmAction('Replace pilot assignment?', 'Move '+other.callsign+' to reserve and assign this pilot?', 'Replace assignment',event.currentTarget))return;
   act(s=>C.assignPilot(s,id,mechId,replace),'Assignment updated.');
  }; // explicit displacement
  const offers=C.mechOffers();
@@ -395,9 +412,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignPurchaseMech').disabled=state.credits<offer.price;
  } // complete equipment package quote
  $('campaignMechOffer').onchange=renderProcurement;
- $('campaignPurchaseMech').onclick=()=>{
+ $('campaignPurchaseMech').onclick=async event=>{
   const offer=offers.find(o=>o.id===$('campaignMechOffer').value);
-  if(offer&&confirm('Purchase '+offer.name+' for '+number(offer.price)+'?'))act(s=>C.purchaseMech(s,offer.id),'Mech purchased. Assign a pilot in Personnel.');
+  if(offer&&await confirmAction('Purchase complete mech?', 'Purchase '+offer.name+' for '+number(offer.price)+'?', 'Purchase mech',event.currentTarget))act(s=>C.purchaseMech(s,offer.id),'Mech purchased. Assign a pilot in Personnel.');
  }; // confirmed complete purchase
  function render(){
   $('campaignNew').hidden=!!state||!usable;
@@ -510,9 +527,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    output.scrollTop=output.scrollHeight;
    live.replaceChildren(document.createTextNode(announce)); // one polite spoken result, transcript remains navigable
   } // respond
-  function openDeveloper(){
+  function openDeveloper(event){
    if(section.hidden||devDialog.open||document.querySelector('dialog[open]'))return;
-   invoker=document.activeElement;devDialog.showModal();history.reset();devInput.focus();
+   invoker=event?.currentTarget??document.activeElement;devDialog.showModal();history.reset();devInput.focus();
   } // openDeveloper
   function syncDeveloperShortcut(){
    devOpen.setAttribute('aria-keyshortcuts',$('singleKeyShortcuts').checked?'`':'Control+`');
@@ -529,7 +546,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   }); // focus returns to shortcut origin or explicit button
   document.addEventListener('keydown',event=>{
    if(section.hidden||event.repeat||event.key!=='`'||event.altKey||event.metaKey||event.shiftKey)return;
-   if(devDialog.open){
+   if(devDialog.open&&!$('actionConfirmDialog').open){
     event.preventDefault();event.stopPropagation();devDialog.close();return;
    } // close from anywhere inside console
    const target=event.target;
@@ -547,7 +564,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    event.preventDefault();devInput.value=history.navigate(event.key==='ArrowUp'?-1:1,devInput.value);
    devInput.setSelectionRange(devInput.value.length,devInput.value.length);
   }); // keyboard recall with draft restoration
-  $('campaignDeveloperForm').onsubmit=event=>{
+  $('campaignDeveloperForm').onsubmit=async event=>{
    event.preventDefault();const command=devInput.value.trim();
    if(!command)return;
    history.record(command);devInput.value='';
@@ -556,7 +573,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     if(parsed.kind==='clear'){output.replaceChildren();live.textContent='Console output cleared.';devInput.focus();return;} // display-only
     if(parsed.kind==='read'){respond(command,parsed.message,parsed.announce);devInput.focus();return;} // no save
     if(state?.active)throw Error('Complete or abandon the current deployment before developer changes.');
-    if(parsed.confirm&&!confirm(parsed.confirm)){respond(command,'Cancelled. No campaign change.');devInput.focus();return;} // destructive confirmation
+    if(parsed.confirm&&!await confirmAction('Confirm developer command',parsed.confirm,'Apply developer change',devInput)){respond(command,'Cancelled. No campaign change.');devInput.focus();return;} // destructive confirmation
     const previous=state;
     const committed=parsed.kind==='undo'?undoDeveloperEdit(storage,state,raw,developerMode):commitDeveloperEdit(storage,state,raw,parsed.edit,developerMode);
     state=committed.state;raw=committed.raw; // persistence succeeded before UI update
@@ -581,10 +598,11 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   selectCompanyTab($('campaignOverviewTab'));
   selectPersonnelTab($('campaignRosterTab'));
   selectResearchTab($('researchOverviewTab'));
-  selectPrimaryTab($(debrief&&state?.lastReport&&!state.active?'campaignReportsTab':'campaignMissionsTab'));
+  selectPrimaryTab($('campaignMissionsTab'));
   $('campaignPageViewport').scrollTop=0;
   render();
-  (debrief&&state?.lastReport&&!state.active?$('campaignDebriefHeading'):$('campaignHeading')).focus();
+  if(debrief&&state?.lastReport&&!state.active)showDebrief($('campaignMissionsTab'));
+  else $('campaignHeading').focus();
  } // open
  $('openCampaign').onclick=()=>open();
  $('campaignBack').hidden=!developerMode;
@@ -597,9 +615,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  // Squad controls are generated from owned hulls.
  $('campaignQuarterHour').onclick=()=>act(s=>C.advanceMinutes(s,15),'Advanced 15 minutes. Campaign saved.');
  $('campaignSixHours').onclick=()=>act(s=>C.advanceClock(s,6),'Advanced six hours. Campaign saved.');
- $('campaignScheduledEvent').onclick=()=>{
+ $('campaignScheduledEvent').onclick=async event=>{
   const minutes=C.nextEventMinutes(state);
-  if(minutes===C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Payroll of '+number(C.payroll(state))+' is due at the next event.'))return;
+  if(minutes===C.nextPayrollMinutes(state)&&!await confirmAction('Advance to next scheduled event?', 'Advance '+C.durationText(minutes)+'? Payroll of '+number(C.payroll(state))+' is due at the next event. Daily facility income and costs will also be processed.', 'Advance time',event.currentTarget))return;
   act(s=>C.advanceMinutes(s,minutes),'Advanced to next scheduled event. Campaign saved.');
  }; // warn if a generic event advance reaches payroll
  $('campaignHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour. Campaign saved.');
@@ -621,9 +639,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   }catch(error){status(error.message);} // accepted contract remains available on launch failure
  } // deploy
  $('campaignResume').onclick=deploy;
- $('campaignAbandon').onclick=()=>{
-  if(confirm('Abandon this accepted contract? No payment; operational time will pass.')&&act(s=>C.settleContract(s,C.battleResult(s,C.createBattle(s),true)),'Contract abandoned. Campaign saved.')){
-   selectPrimaryTab($('campaignReportsTab'));$('campaignPageViewport').scrollTop=0;$('campaignDebriefHeading').focus();
+ $('campaignAbandon').onclick=async event=>{
+  if(await confirmAction('Abandon accepted contract?', 'No payment will be received and operational time will pass.', 'Abandon contract',event.currentTarget)&&act(s=>C.settleContract(s,C.battleResult(s,C.createBattle(s),true)),'Contract abandoned. Campaign saved.')){
+   selectPrimaryTab($('campaignMissionsTab'));$('campaignPageViewport').scrollTop=0;showDebrief($('campaignMissionsTab'));
   } // expose settlement and restore focus outside the retired deployment
  }; // abandon an interrupted deployment from its saved starting state
  function finish(game,abandon=false){

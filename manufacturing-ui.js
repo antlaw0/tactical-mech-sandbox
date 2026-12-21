@@ -1,3 +1,4 @@
+import {confirmAction} from './modal.js?v=3815';
 // Native manufacturing controls; use existing validated campaign mutations and strategic clock.
 import * as C from './campaign.js?v=3813';
 import * as M from './manufacturing.js?v=3813';
@@ -27,10 +28,10 @@ export function initManufacturing($,{act,selectOptions}){
  $('manufacturingPause').onclick=()=>act(C.pauseManufacturing,'Manufacturing paused. Paid work and delivered parts retained.');
  $('manufacturingResume').onclick=()=>act(C.resumeManufacturing,'Manufacturing resumed at no additional charge.');
  $('manufacturingHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one strategic hour.');
- $('manufacturingUntilComplete').onclick=()=>{
+ $('manufacturingUntilComplete').onclick=async event=>{
   const order=M.openOrder(state);if(!order||order.paused)return;
   const minutes=Math.min(1440,M.productionMinutes(state,M.recipeByPart(order.partId),order.quantity,order));
-  if(minutes>=C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Total payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
+  if(minutes>=C.nextPayrollMinutes(state)&&!await confirmAction('Advance toward manufacturing completion?','Advance '+C.durationText(minutes)+' toward completion of '+M.recipeName(M.recipeByPart(order.partId))+'? Total payroll of '+cr(C.payroll(state))+' will be charged during this time.','Advance time',event.currentTarget))return;
   act(s=>C.advanceMinutes(s,minutes),'Advanced '+C.durationText(minutes)+'.');
  }; // research, production and payroll all advance together
  return next=>{

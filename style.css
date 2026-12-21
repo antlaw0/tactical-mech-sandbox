@@ -190,8 +190,8 @@ body.in-mission main{padding:0;max-width:none;overflow:hidden;height:100%} /* no
 .missionTable thead{background:#15232a} /* column headers */
 .missionTable td:last-child{min-width:7rem} /* row controls */
 .missionTable td button{display:block;width:100%;white-space:nowrap} /* accessible touch targets */
-#campaignMissionDialog,#campaignPilotDialog,#campaignRenameDialog{width:min(42rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:2px solid white} /* viewport-contained modal */
-#campaignMissionDialog::backdrop,#campaignPilotDialog::backdrop,#campaignRenameDialog::backdrop{background:rgb(0 0 0 / 75%)} /* visually isolate modal */
+#campaignMissionDialog,#campaignPilotDialog,#campaignRenameDialog,#campaignDebrief,#actionConfirmDialog,#stanceDialog,#friendlyFireDialog{width:min(42rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:2px solid white} /* viewport-contained modal */
+#campaignMissionDialog::backdrop,#campaignPilotDialog::backdrop,#campaignRenameDialog::backdrop,#campaignDebrief::backdrop,#actionConfirmDialog::backdrop,#stanceDialog::backdrop,#friendlyFireDialog::backdrop{background:rgb(0 0 0 / 75%)} /* visually isolate modal */
 #campaignMissionDialog h3{margin-top:1.2rem} /* briefing groups */
 #campaignMissionDialog li{margin:.35rem 0} /* readable detail */
 
@@ -284,7 +284,7 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 #campaignDeveloperDialog[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.4rem}
 #campaignDeveloperDialog::backdrop{background:rgb(0 0 0 / 45%)}
 .developerConsoleHeader{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.developerConsoleHeader h3,#campaignDeveloperHint{margin:0}
+.developerConsoleHeader h2,#campaignDeveloperHint{margin:0}
 #campaignDeveloperOutput{overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;padding:.5rem;border:1px solid #829f8b;background:#050906;min-height:0}
 #campaignDeveloperOutput p{margin:.2rem 0 .45rem}
 .developerCommandEcho{color:#b5f1c1;font-weight:bold}

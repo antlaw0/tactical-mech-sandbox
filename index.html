@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.13 · Audio-first tactical combat</p></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=3815"></head>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.15 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -26,8 +26,8 @@
 <div class="campaignHeader"><h2 id="campaignHeading" tabindex="-1">Strategic command center</h2>
 <div class="campaignDeveloperTools"><button id="campaignDeveloperOpen" type="button" hidden aria-haspopup="dialog" aria-keyshortcuts="`">Developer console (`)</button>
 <button id="campaignBack" type="button" hidden>Developer sandbox</button></div></div>
-<dialog id="campaignDeveloperDialog" aria-labelledby="campaignDeveloperHeading">
-<div class="developerConsoleHeader"><h3 id="campaignDeveloperHeading">Strategic developer console</h3><button id="campaignDeveloperClose" type="button">Close console</button></div>
+<dialog id="campaignDeveloperDialog" aria-modal="true" aria-labelledby="campaignDeveloperHeading" aria-describedby="campaignDeveloperHint">
+<div class="developerConsoleHeader"><h2 id="campaignDeveloperHeading">Strategic developer console</h2><button id="campaignDeveloperClose" type="button">Close console</button></div>
 <p id="campaignDeveloperHint">Type help for commands or lookup missions to find mission IDs. Up and Down recall the last 20 commands. Escape or backtick closes the console.</p>
 <div id="campaignDeveloperOutput" role="region" aria-label="Developer console output" tabindex="0"></div>
 <p id="campaignDeveloperAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -55,7 +55,6 @@
 <button type="button" id="campaignResearchTab" role="tab" aria-selected="false" aria-controls="campaignResearchPanel" tabindex="-1">R&amp;D</button>
 <button type="button" id="campaignAdministrationTab" role="tab" aria-selected="false" aria-controls="campaignAdministrationPanel" tabindex="-1">Company</button>
 <button type="button" id="campaignBaseTab" role="tab" aria-selected="false" aria-controls="campaignBasePanel" tabindex="-1">Base</button>
-<button type="button" id="campaignReportsTab" role="tab" aria-selected="false" aria-controls="campaignReportsPanel" tabindex="-1">Debrief</button>
 <button type="button" id="campaignSettingsTab" role="tab" aria-selected="false" aria-controls="campaignSettingsPanel" tabindex="-1">Settings</button>
 </div>
 <div id="campaignPageViewport" role="region" aria-label="Selected command center page" tabindex="0">
@@ -64,9 +63,10 @@
 <h3 id="campaignPendingHeading">Accepted deployment</h3>
 <p id="campaignPendingText"></p>
 <button id="campaignResume" type="button">Resume accepted deployment from start</button>
-<button id="campaignAbandon" type="button">Abandon accepted contract</button>
+<button id="campaignAbandon" aria-haspopup="dialog" type="button">Abandon accepted contract</button>
 </section>
 <div id="campaignOperations">
+<button id="campaignReviewDebrief" type="button" aria-haspopup="dialog" hidden>Review latest mission debrief</button>
 <div id="campaignMissionTabs" class="campaignTabs" role="tablist" aria-label="Mission categories">
 <button type="button" id="missionTabMain" role="tab" aria-selected="false" aria-controls="missionPanelMain" tabindex="-1">Main missions</button>
 <button type="button" id="missionTabSpecial" role="tab" aria-selected="false" aria-controls="missionPanelSpecial" tabindex="-1">Special missions</button>
@@ -144,7 +144,7 @@
 <p id="campaignOfferCost"></p><p id="campaignOfferPurpose"></p>
 <dl id="campaignOfferStats" class="mechStatList"></dl>
 <h4>Installed equipment</h4><ul id="campaignOfferEquipment"></ul>
-<button type="button" id="campaignPurchaseMech">Purchase complete mech</button>
+<button type="button" id="campaignPurchaseMech" aria-haspopup="dialog">Purchase complete mech</button>
 </div>
 <div id="campaignInventoryPanel" role="tabpanel" aria-labelledby="campaignInventoryTab" hidden class="campaignPage">
 <h3>Owned spare parts</h3><ul id="campaignSpares" class="campaignEquipmentList"></ul>
@@ -178,13 +178,13 @@
 <h4>Owned hull assignments</h4><ul id="campaignHullAssignments"></ul>
 </div>
 </div></div>
-<dialog id="campaignPilotDialog" aria-labelledby="campaignPilotHeading">
-<h3 id="campaignPilotHeading" tabindex="-1"></h3><p id="campaignPilotDetails"></p>
+<dialog id="campaignPilotDialog" aria-modal="true" aria-labelledby="campaignPilotHeading" aria-describedby="campaignPilotDetails">
+<h2 id="campaignPilotHeading" tabindex="-1"></h2><p id="campaignPilotDetails"></p>
 <dl id="campaignPilotSkills" class="mechStatList"></dl>
 <p id="campaignPilotFinance"></p><button type="button" id="campaignPilotAction"></button><button type="button" id="campaignPilotClose">Close</button>
 </dialog>
-<dialog id="campaignRenameDialog" aria-labelledby="campaignRenameHeading">
-<h3 id="campaignRenameHeading"></h3>
+<dialog id="campaignRenameDialog" aria-modal="true" aria-labelledby="campaignRenameHeading" aria-describedby="campaignRenameHint">
+<h2 id="campaignRenameHeading"></h2>
 <form id="campaignRenameForm" novalidate>
 <label id="campaignRenameLabel" for="campaignRenameInput">New name</label>
 <input id="campaignRenameInput" type="text" aria-describedby="campaignRenameHint" autocomplete="off" spellcheck="false" required>
@@ -241,7 +241,7 @@
 <label for="researchWorkforceQuantity">Employee quantity</label><input id="researchWorkforceQuantity" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" aria-describedby="researchWorkforceQuote">
 <p id="researchWorkforceQuote" role="status" aria-atomic="true"></p>
 <button id="researchHireWorkers" type="button">Hire employees</button>
-<button id="researchDismissWorkers" type="button">Dismiss employees</button>
+<button id="researchDismissWorkers" aria-haspopup="dialog" type="button">Dismiss employees</button>
 </div>
 <div id="researchSpecialistsPanel" role="tabpanel" aria-labelledby="researchSpecialistsTab" hidden class="campaignPage">
 <h3>Department leadership</h3><p>Named specialists are optional and paid separately. Assign one role per specialist. Moving a specialist to a new leadership position vacates their previous one. An unfilled post has a neutral multiplier.</p>
@@ -327,15 +327,6 @@
 <button id="facilityDismiss" type="button">Dismiss worker</button>
 </div>
 </div>
-<div id="campaignReportsPanel" role="tabpanel" aria-labelledby="campaignReportsTab" hidden class="campaignPage">
-<p id="campaignNoReport">No completed missions yet.</p>
-<section id="campaignDebrief" hidden aria-labelledby="campaignDebriefHeading">
-<h3 id="campaignDebriefHeading" tabindex="-1">Latest mission debrief</h3>
-<p id="campaignDebriefSummary"></p><p id="campaignDebriefObjective"></p>
-<ul id="campaignDebriefRows"></ul>
-<h4>Mech condition</h4><ul id="campaignDamage"></ul>
-</section>
-</div>
 <div id="campaignSettingsPanel" role="tabpanel" aria-labelledby="campaignSettingsTab" hidden class="campaignPage">
 <h3>Settings</h3><div id="campaignSettingsHost"></div>
 </div>
@@ -361,9 +352,9 @@
 <h5>Preset equipment</h5><div id="garagePresetEquipment"></div>
 <h5>Preset starting ammunition</h5><div id="garagePresetAmmo"></div>
 </section>
-<button id="garageLoad" disabled>Load preset onto selected mech</button><button id="garageDelete" disabled>Delete selected saved loadout</button>
+<button id="garageLoad" disabled>Load preset onto selected mech</button><button id="garageDelete" aria-haspopup="dialog" disabled>Delete selected saved loadout</button>
 <button id="garageExport">Export my Atlas and Viper loadouts</button><p>Share the exported JSON to test your current builds and named presets in simulations.</p>
-<button id="garageReset">Restore factory loadout for selected mech</button>
+<button id="garageReset" aria-haspopup="dialog">Restore factory loadout for selected mech</button>
 <p id="garageStatus" role="status" aria-atomic="true"></p><button id="garageStart">Start playtest with current squad</button>
 </section>
 
@@ -421,26 +412,39 @@
 <div id="telemetryHeader"><h3 id="telemetryTitle">Combat telemetry</h3><button type="button" id="telemetryLatest" aria-controls="telemetryViewport">Jump to latest</button></div>
 <div id="telemetryViewport" tabindex="0" role="region" aria-label="Combat telemetry history"></div><div id="desktopConsoleHost"></div>
 </section>
-</div><p id="cursorSpeech" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><button id="end" type="button" hidden>End friendly round</button></div></main><div id="actionSpeech" class="sr-only" role="alert" aria-atomic="true"></div><dialog id="squareMenu" aria-labelledby="squareMenuTitle"><h2 id="squareMenuTitle"></h2><div id="squareActions"></div><p id="menuFeedback" role="status" aria-live="polite" aria-atomic="true"></p><button type="button" id="cancelSquareMenu">Cancel</button></dialog>
-<dialog id="stanceDialog" aria-labelledby="stanceTitle" aria-describedby="stanceDetails">
+</div><p id="cursorSpeech" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p><button id="end" type="button" hidden>End friendly round</button></div></main><div id="actionSpeech" class="sr-only" role="alert" aria-atomic="true"></div><dialog id="squareMenu" aria-modal="true" aria-labelledby="squareMenuTitle" aria-describedby="squareMenuDescription"><h2 id="squareMenuTitle"></h2><p id="squareMenuDescription" class="sr-only">Choose an action, or cancel to return to the battlefield or command controls.</p><div id="squareActions"></div><p id="menuFeedback" role="status" aria-live="polite" aria-atomic="true"></p><button type="button" id="cancelSquareMenu">Cancel</button></dialog>
+<dialog id="stanceDialog" aria-modal="true" aria-labelledby="stanceTitle" aria-describedby="stanceDetails">
 <h2 id="stanceTitle">Replace combat stance?</h2><p id="stanceDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Keep current stance</button><button value="switch">Switch stance</button></form>
 </dialog>
-<dialog id="friendlyFireDialog" aria-labelledby="friendlyFireTitle" aria-describedby="friendlyFireDetails">
+<dialog id="friendlyFireDialog" aria-modal="true" aria-labelledby="friendlyFireTitle" aria-describedby="friendlyFireDetails">
 <h2 id="friendlyFireTitle">Friendly fire warning</h2>
 <p id="friendlyFireDetails"></p>
 <form method="dialog"><button value="cancel" autofocus>Cancel shot</button><button value="fire">Fire anyway</button></form>
 </dialog>
-<dialog id="campaignMissionDialog" aria-labelledby="campaignMissionTitle">
+<dialog id="campaignMissionDialog" aria-modal="true" aria-labelledby="campaignMissionTitle" aria-describedby="campaignMissionFlavor">
 <h2 id="campaignMissionTitle" tabindex="-1"></h2>
-<button id="campaignMissionClose" type="button">Close mission details</button>
 <p id="campaignMissionFlavor"></p>
 <h3>Mission parameters</h3><ul id="campaignMissionParameters"></ul>
 <h3>Known hostile forces</h3><p id="campaignMissionIntel"></p>
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
+<button id="campaignMissionClose" type="button">Close mission details</button>
 </dialog>
-<script type="module" src="main.js?v=3813"></script></body></html>
+<dialog id="campaignDebrief" aria-modal="true" aria-labelledby="campaignDebriefHeading" aria-describedby="campaignDebriefSummary">
+<h2 id="campaignDebriefHeading" tabindex="-1">Mission debrief</h2>
+<p id="campaignDebriefSummary"></p>
+<h3>Objectives and operational developments</h3><p id="campaignDebriefObjective"></p>
+<h3>Mission settlement</h3><ul id="campaignDebriefRows"></ul>
+<h3>Mech condition</h3><ul id="campaignDamage"></ul>
+<button id="campaignDebriefClose" type="button">Close mission debrief</button>
+</dialog>
+<dialog id="actionConfirmDialog" aria-modal="true" aria-labelledby="actionConfirmTitle" aria-describedby="actionConfirmDescription">
+<h2 id="actionConfirmTitle" tabindex="-1"></h2>
+<p id="actionConfirmDescription"></p>
+<form method="dialog"><button value="cancel" autofocus>Cancel</button><button id="actionConfirmAccept" value="accept"></button></form>
+</dialog>
+<script type="module" src="main.js?v=3815"></script></body></html>
 
 
 

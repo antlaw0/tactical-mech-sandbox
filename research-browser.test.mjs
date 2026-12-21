@@ -90,8 +90,9 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
   await page.locator('#researchPersonnelTab').click();
   await page.locator('#researchWorkforceKind').selectOption('engineers');
   await page.locator('#researchWorkforceQuantity').fill('1');
-  page.once('dialog',dialog=>dialog.accept());
   await page.locator('#researchDismissWorkers').click();
+  await page.getByRole('button',{name:'Dismiss staff',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('campaignStatus').textContent.includes('Dismissed'));
   assert.match(await page.locator('#campaignStatus').textContent(),/Active research paused/);
   await page.locator('#researchProjectsTab').click();
   await page.locator('#researchProject').selectOption('composite-materials');
@@ -149,8 +150,9 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
   await page.locator('#researchWorkforceKind').selectOption('engineers');
   await page.locator('#researchWorkforceQuantity').fill('2');
-  page.once('dialog',dialog=>dialog.accept());
   await page.locator('#researchDismissWorkers').click();
+  await page.getByRole('button',{name:'Dismiss staff',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('campaignStatus').textContent.includes('Dismissed'));
   assert.match(await page.locator('#researchWorkforceStats').textContent(),/Engineers0/);
   await page.setViewportSize({width:390,height:844});
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
