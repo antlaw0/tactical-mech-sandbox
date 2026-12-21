@@ -324,3 +324,21 @@ body:has(#campaign:not([hidden])) main{max-width:none;height:100%;padding:0;over
 #campaignOperations .missionTable{min-width:47rem}
 #campaignMissionFinanceHint{margin:.35rem 0;font-size:.95em}
 #companyDailyAverages,#financeDailyAverages{max-width:42rem}
+
+/* Echo Protocol title and accessible game menus */
+body:has(#titleScreen:not([hidden]))>header{display:none}
+body:has(#titleScreen:not([hidden]))>main{max-width:none;padding:0;margin:0}
+#titleScreen{border:0;border-radius:0;margin:0;min-height:100dvh;background:#000 url('title-art.webp') no-repeat center top;background-size:100% auto;padding:19vw 3vw 2rem}
+.titleMenu{display:flex;flex-direction:column;align-items:stretch;gap:.4rem;width:min(32vw,27rem)}
+.titleMenu button{margin:0;background:#090a0b;color:white;text-align:left;font-weight:700;padding-left:1rem}
+.titleMenu p{margin:.4rem 0;max-width:100%;overflow-wrap:anywhere;background:#000}
+#gameMenuDialog{width:min(66rem,calc(100vw - 1rem));max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+#gameMenuDialog::backdrop{background:rgb(0 0 0 / 80%)}
+.menuDialogHeader{display:flex;gap:1rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#gameMenuContent>button{display:block;width:min(100%,24rem)}
+#gameMenuContent input:not([type=checkbox]){max-width:100%;min-height:44px}
+.menuTableWrap{overflow:auto;max-width:100%}
+.menuTable{border-collapse:collapse;width:100%;text-align:left}
+.menuTable th,.menuTable td{border:1px solid #777;padding:.5rem;vertical-align:top}
+.menuTable button{display:block;width:100%;text-align:left}
+@media(max-width:760px){#titleScreen{padding:56vw 1rem 1rem}.titleMenu{width:100%}}

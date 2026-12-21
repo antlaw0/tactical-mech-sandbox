@@ -502,7 +502,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const devDialog=$('campaignDeveloperDialog'),devInput=$('campaignDeveloperInput'),devOpen=$('campaignDeveloperOpen');
  devOpen.hidden=!developerMode;
  if(developerMode){
-  const history=createDeveloperHistory(storage),output=$('campaignDeveloperOutput'),live=$('campaignDeveloperAnnouncement');
+  let history=createDeveloperHistory(storage);const output=$('campaignDeveloperOutput'),live=$('campaignDeveloperAnnouncement');
   let invoker=null;
   function respond(command,message,announce=message){
    const line=document.createElement('div'),heading=document.createElement('p'),result=document.createElement('p');
@@ -513,6 +513,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    live.replaceChildren(document.createTextNode(announce)); // one polite spoken result, transcript remains navigable
   } // respond
   function openDeveloper(){
+   history=createDeveloperHistory(storage); // reload only the active campaign history
    if(section.hidden||devDialog.open||document.querySelector('dialog[open]'))return;
    invoker=document.activeElement;devDialog.showModal();history.reset();devInput.focus();
   } // openDeveloper
@@ -571,7 +572,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    devInput.focus();
   }; // clear submitted line, maintain input focus, announce only result
  } // developer release gate
- function open({debrief=false}={}){
+ function open({debrief=false,switching=false}={}){
+  if(switching){selectedHullIds=null;choices=[];openedOnce=false;$('campaignDeveloperOutput').replaceChildren();$('campaignDeveloperInput').value='';} // reset campaign-local transient controls
   $('setup').hidden=true;$('garage').hidden=true;section.hidden=false;
   moveSettings($('campaignSettingsHost'));
   try{

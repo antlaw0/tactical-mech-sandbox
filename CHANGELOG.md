@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.39.0 — Echo Protocol: Conflict Reforged title and local campaign library
+
+- New title artwork and main menu; accessible in-game menu, independent named campaigns, autosave/recovery/pre-deployment and named manual snapshots; import/export JSON. Legacy key preserved. Strategic-only snapshots retain accepted deployment behavior; no exact combat-turn restore. CI verification pending.
+
 ## 0.38.14 — December 21, 2026
 - Package all 128 approved V2 computer recordings and add independent accessible enable, volume and test controls.
 - Announce committed campaign operations and completions, mission outcomes/debrief, round changes, active scans and system-only command rejection; preserve pilot-owned feedback without duplicate computer callouts.
@@ -496,6 +500,3 @@ Assistant speech rate defaults to 1.8 times normal. Choose a rate from 1 to 3 in
 ## 0.33.2 tactical controls
 
 Press S for AP and status. A adds one Aim level. Use the same mount and target for repeated aimed attacks. P and T report estimated or analyzed hit chances and critical chance on hit. Switching between Brace, Evade and Overwatch requires confirmation.
-
-
-
