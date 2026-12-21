@@ -1,5 +1,5 @@
 // Strategic developer command grammar, read-only lookups and validated save transactions.
-import * as C from './campaign.js?v=3812';
+import * as C from './campaign.js?v=3813';
 import {catalog} from './equipment.js?v=330';
 import {skills,pilotName} from './personnel.js?v=3812';
 
@@ -200,18 +200,18 @@ export function undoDeveloperEdit(storage,state,expectedRaw,developerMode=false)
  check(storage.getItem(C.campaignKey)===expectedRaw,'Campaign changed in another tab. Reload before continuing.');
  const raw=storage.getItem(debugUndoKey);check(raw,'No developer change to undo.');
  const backup=JSON.parse(raw);
- // A clock migration changes serialized bytes, not gameplay. Preserve undo only if the
+ // A clock or base migration changes serialized bytes, not gameplay. Preserve undo only if the
  // migrated historic after-image still exactly matches the current saved campaign.
- let matches=backup.after===expectedRaw,legacyTime=false;
+ let matches=backup.after===expectedRaw,legacyMigration=false;
  if(!matches){
   try{
    const after=JSON.parse(backup.after);
-   legacyTime=after.timeVersion===undefined;
-   matches=legacyTime&&JSON.stringify(C.migrateCampaign(after))===expectedRaw;
+   legacyMigration=after.timeVersion===undefined||after.base===undefined;
+   matches=legacyMigration&&JSON.stringify(C.migrateCampaign(after))===expectedRaw;
   }catch{/* malformed or stale backup is not eligible */} // do not modify either save
  } // compare the exact validated after-image
  check(matches,'Campaign has changed since the last developer edit; undo is unavailable.');
- const before=legacyTime?C.migrateCampaign(JSON.parse(backup.before)):C.validateCampaign(JSON.parse(backup.before));check(!before.active,'Cannot restore an active deployment.');
+ const before=legacyMigration?C.migrateCampaign(JSON.parse(backup.before)):C.validateCampaign(JSON.parse(backup.before));check(!before.active,'Cannot restore an active deployment.');
  const saved=C.writeCampaign(storage,before,expectedRaw);
  try{storage.setItem(debugUndoKey,'');}catch{/* stale backup cannot be applied twice */} // best effort cleanup
  return {state:before,raw:saved};

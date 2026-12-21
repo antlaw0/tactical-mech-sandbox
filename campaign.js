@@ -7,17 +7,19 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2; // tactical result protocol unchanged
-import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=3812';
+import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=3813';
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
 import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=3812';
 import {loadoutPresets} from './loadout-presets.js?v=383';
-import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles,missingRequirements,researchMinutes} from './research.js?v=3812';
-import * as M from './manufacturing.js?v=3812';
+import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles,missingRequirements,researchMinutes} from './research.js?v=3813';
+import * as M from './manufacturing.js?v=3813';
+import * as B from './facilities.js?v=3813';
 import {minutesPerHour,minutesPerDay,recruitmentInterval,validMinute,minutesToMidnight,nextRecruitment} from './strategic-time.js?v=3812';
 export {clockText,durationText,workText} from './strategic-time.js?v=3812';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
-export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...Object.keys(workforceRules).filter(kind=>s.research.workforce[kind]>0).map(kind=>[workforceRules[kind].label+' salaries',workforcePay(s,kind)]),...employedSpecialists(s).map(p=>[p.callsign+' specialist salary',p.salary])]; // reserve or assigned
+export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...Object.keys(workforceRules).filter(kind=>s.research.workforce[kind]>0).map(kind=>[workforceRules[kind].label+' salaries',workforcePay(s,kind)]),...employedSpecialists(s).map(p=>[p.callsign+' specialist salary',p.salary]),...B.midnightFlows(s,true).flatMap(f=>[[f.name+' wages',f.wages],[f.name+' upkeep',f.upkeep]]).filter(row=>row[1])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
+export const nextPassiveIncome=s=>B.midnightFlows(s,true).reduce((n,f)=>n+f.income,0);
 const tiers=[
  {name:'Routine',reward:4000,hours:3,groups:[['reaper'],['brawler']]}, // tier 1
  {name:'Moderate',reward:7000,hours:4,groups:[['reaper','reaper'],['titan'],['wraith','reaper']]}, // tier 2
@@ -58,6 +60,7 @@ export function newCampaign(name,seed=Date.now()>>>0){
  initializePersonnel(state);
  state.research=newResearch(); // no new staff or payroll on existing or new companies
  state.manufacturing=M.newManufacturing();
+ state.base=B.newBase();
  post(state,'Starting capital',10000,'initial','capital');
  state.completedMissions=[];
  state.board=tiers.map((_,i)=>generate(state,i));
@@ -107,7 +110,7 @@ function migrateTime(old){
 export function migrateCampaign(old){
  check(old?.version===1||old?.version===version,'Unsupported campaign save version.');
  old=migrateTime(old);
- if(old?.version===version)return validateCampaign(migrateManufacturing(migrateResearch(migrateFinance(old))));
+ if(old?.version===version)return validateCampaign(migrateBase(migrateManufacturing(migrateResearch(migrateFinance(old)))));
  check(old?.version===1,'Unsupported campaign save version.');
  const s=copy(old);
  check(validMinute(s.minute)&&integer(s.seed)&&s.seed>=0&&s.seed<=4294967295,'Invalid legacy campaign clock or seed.');
@@ -125,8 +128,11 @@ export function migrateCampaign(old){
   s.nextAttempt=s.active.attempt;
  } // prior accepted deployment retains neutral ratings and exact original build
  if(s.lastReport)for(const row of s.lastReport.condition)row.label??=mechName(s,row.id);
- return validateCampaign(migrateManufacturing(migrateResearch(migrateFinance(s))));
+ return validateCampaign(migrateBase(migrateManufacturing(migrateResearch(migrateFinance(s)))));
 } // migrateCampaign
+function migrateBase(state){
+ return state.base===undefined?{...state,base:B.newBase()}:state; // no free facilities or retroactive charges
+} // migrateBase
 function migrateManufacturing(state){
  return state.manufacturing===undefined?{...state,manufacturing:M.newManufacturing()}:state; // additive, no retroactive orders or costs
 } // migrateManufacturing
@@ -213,6 +219,7 @@ export function validateCampaign(s){
  validatePersonnel(s);
  check(validResearch(s),'Invalid research records.');
  check(M.validManufacturing(s),'Invalid manufacturing records.');
+ check(B.validBase(s),'Invalid base facility records.');
  check(s.nextAttempt===undefined||integer(s.nextAttempt)&&s.nextAttempt>=0,'Invalid attempt counter.');
  if(s.active!==null){
   const a=s.active;
@@ -224,6 +231,7 @@ export function validateCampaign(s){
  if(s.lastReport!==null){
   const r=s.lastReport;
   check(r&&typeof r.id==='string'&&['victory','defeat','draw','abandoned'].includes(r.outcome)&&Array.isArray(r.rows)&&r.rows.every(row=>row&&typeof row.label==='string'&&integer(row.amount))&&integer(r.net)&&sum(r.rows)===r.net&&Array.isArray(r.condition)&&r.condition.every(m=>m&&!!s.mechs[m.id]&&integer(m.hp)&&integer(m.max)&&m.hp>=0&&m.hp<=m.max&&integer(m.repairCost))&&integer(r.upkeep)&&r.upkeep>=0,'Invalid debrief.');
+  if(r.passiveIncome!==undefined)check(integer(r.passiveIncome)&&r.passiveIncome>=0,'Invalid passive income receipt.');
   if(r.manufactured!==undefined)check(Array.isArray(r.manufactured)&&new Set(r.manufactured.map(d=>d?.orderId)).size===r.manufactured.length&&r.manufactured.every(d=>{
    const order=s.manufacturing.orders.find(o=>o.id===d?.orderId);
    return order&&integer(d.quantity)&&d.quantity>0&&d.quantity<=M.produced(order);
@@ -236,7 +244,7 @@ export function readCampaign(storage){
  const raw=storage.getItem(campaignKey);
  if(raw===null)return {raw,state:null};
  const parsed=JSON.parse(raw),state=migrateCampaign(parsed);
- if(parsed.version!==version||parsed.timeVersion!==state.timeVersion||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version||parsed.manufacturing===undefined){
+ if(parsed.version!==version||parsed.timeVersion!==state.timeVersion||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version||parsed.manufacturing===undefined||parsed.base===undefined){
   const migratedRaw=writeCampaign(storage,state,raw);
   const count=parsed.research?.version===1?state.research.workforce.scientists:0;
   let migrationMessage=count?' R&D staffing updated: your named scientists are now specialists. '+count+' general scientists were added without a hire fee. Their '+workforcePay(state,'scientists')+' CR daily wages begin at the next payroll; adjust in R&D Workforce. Funded research is retained.':'';
@@ -257,7 +265,7 @@ export function nextPayrollMinutes(state){return minutesToMidnight(state.minute)
 export function nextEventMinutes(state){
  const project=projectById(state.research.active?.projectId);
  const research=project?researchMinutes(state,project):null;
- return Math.min(nextPayrollMinutes(state),research??Infinity,M.nextDeliveryMinutes(state)??Infinity);
+ return Math.min(nextPayrollMinutes(state),research??Infinity,M.nextDeliveryMinutes(state)??Infinity,B.nextConstructionMinutes(state)??Infinity);
 } // payroll, recruitment (at midnight), research or the next manufactured unit
 function advance(s,minutes){
  check(integer(minutes)&&minutes>0&&minutes<=minutesPerDay&&validMinute(s.minute+minutes),'Invalid time advance.');
@@ -265,6 +273,7 @@ function advance(s,minutes){
  while(s.minute<target){
   const step=Math.min(target-s.minute,nextEventMinutes(s));
   check(integer(step)&&step>0,'Invalid scheduled event.');
+  B.accrue(s,step);
   s.minute+=step;
   progressResearch(s,step);
   M.progressManufacturing(s,step);
@@ -277,6 +286,11 @@ function advance(s,minutes){
    if(cost)post(s,workforceRules[kind].label+' salaries',-cost,reference,kind==='scientists'?'scienceSalary':'engineeringSalary');
   } // aggregated daily payroll
   for(const p of employedSpecialists(s))post(s,p.callsign+' specialist salary',-p.salary,reference,'specialistSalary',{entityId:p.id});
+  for(const f of B.consumeMidnight(s)){
+   if(f.income)post(s,f.name+' income',f.income,reference,'facilityIncome',{entityId:f.id});
+   if(f.wages)post(s,f.name+' wages',-f.wages,reference,'facilitySalary',{entityId:f.id});
+   if(f.upkeep)post(s,f.name+' upkeep',-f.upkeep,reference,'facilityUpkeep',{entityId:f.id});
+  } // integral, prorated operating flows
   if(due===s.recruitment.nextRefreshMinute)refreshRecruits(s);
  } // jump to each event in chronological order; exact integer progress between boundaries
 } // advance
@@ -381,10 +395,11 @@ export function settleContract(state,result){
   if(condition.every(m=>m.hp>0))add('Bonus: all deployed mechs survived',c.bonuses.survivors);
   if(result.round<=c.bonuses.roundLimit)add('Bonus: completed within '+c.bonuses.roundLimit+' rounds',c.bonuses.early);
  } // calculated from the authoritative battle handoff, not from briefing text
- const before=s.credits;
+ const before=s.ledger.length;
  advance(s,c.hours*minutesPerHour);
+ const scheduled=s.ledger.slice(before);
  for(const row of condition)row.repairCost=repairQuote(s.mechs[row.id],s); // quote includes completed research at return
- s.lastReport={id:c.id,...(c.title?{title:c.title,objective:result.objective??objectiveDescription(c)}:{}),outcome:result.outcome,rows,net:sum(rows),condition,upkeep:before-s.credits,researchCompleted:completedBetween(state,s).map(p=>p.id),manufactured:M.producedBetween(state,s)}; // separate scheduled expenses
+ s.lastReport={id:c.id,...(c.title?{title:c.title,objective:result.objective??objectiveDescription(c)}:{}),outcome:result.outcome,rows,net:sum(rows),condition,upkeep:-sum(scheduled.filter(r=>r.amount<0))||0,passiveIncome:sum(scheduled.filter(r=>r.category==='facilityIncome')),researchCompleted:completedBetween(state,s).map(p=>p.id),manufactured:M.producedBetween(state,s)}; // separate scheduled expenses
  if(c.category){
   if(result.outcome==='victory'){
    const completed=s.completedMissions??=[];
@@ -721,3 +736,26 @@ export function developerCampaignEdit(state,edit,developerMode=false){
  }else throw Error('Unsupported developer edit.');
  return validateCampaign(s);
 } // developerCampaignEdit
+
+export function constructFacility(state,id){
+ const s=copy(state);idle(s);
+ const f=B.facilityById(id);
+ check(f&&!B.record(s,id),'Select an unbuilt facility.');
+ check(s.credits>=f.cost,'Insufficient credits for construction.');
+ check(validMinute(s.minute+f.minutes),'Construction exceeds the strategic clock limit.');
+ post(s,'Construct '+f.name,-f.cost,'facility-'+id,'facilityConstruction',{entityId:id});
+ s.base.facilities[id]={startedMinute:s.minute,readyMinute:s.minute+f.minutes,workers:0,ticks:{income:0,wages:0,upkeep:0}}; // no income or upkeep during construction
+ return validateCampaign(s);
+} // constructFacility
+export function changeFacilityWorkers(state,id,delta){
+ const s=copy(state);idle(s);
+ const f=B.facilityById(id),r=B.record(s,id);
+ check(f&&B.built(s,id),'Complete construction before assigning workers.');
+ check(integer(delta)&&delta!==0&&r.workers+delta>=0&&r.workers+delta<=f.capacity,'Worker count exceeds facility capacity or available workers.');
+ if(delta>0){
+  check(s.credits>=delta*f.hire,'Insufficient credits for worker recruitment.');
+  post(s,'Recruit '+delta+' '+f.name+' workers',-delta*f.hire,'facility-'+id,'facilityHire',{entityId:id});
+ } // pay only when hiring
+ r.workers+=delta;
+ return validateCampaign(s);
+} // changeFacilityWorkers

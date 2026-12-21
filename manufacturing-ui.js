@@ -1,7 +1,7 @@
 // Native manufacturing controls; use existing validated campaign mutations and strategic clock.
-import * as C from './campaign.js?v=3812';
-import * as M from './manufacturing.js?v=3812';
-import * as R from './research.js?v=3812';
+import * as C from './campaign.js?v=3813';
+import * as M from './manufacturing.js?v=3813';
+import * as R from './research.js?v=3813';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 export function initManufacturing($,{act,selectOptions}){
