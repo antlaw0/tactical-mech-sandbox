@@ -47,7 +47,7 @@ Scope guard: no AI-assisted development task should automatically include every 
 
 ## Approved next campaign usability slice (December 21, 2026)
 
-[Echo Protocol title screen, in-game menu and multiple saved campaigns](CAMPAIGN_MENU_DESIGN.md) — approved design, implementation pending. High-value next slice; menu UI is low complexity, while scoped storage, migration, recovery and regression testing require moderate care. Preserve the existing company, settings, sandbox and mission settlement rules. Include named saves, recovery/autosave and pre-mission checkpoints, accessible campaign management, import/export and a static original placeholder title graphic. Exact mid-battle serialization remains conditional; cloud accounts, multiplayer and animated title screens are deferred. No runtime change or title artwork yet.
+[Echo Protocol title screen, in-game menu and multiple saved campaigns](CAMPAIGN_MENU_DESIGN.md) — 0.39.0 implementation candidate, CI verification pending. High-value next slice; menu UI is low complexity, while scoped storage, migration, recovery and regression testing require moderate care. Preserve the existing company, settings, sandbox and mission settlement rules. Include named saves, recovery/autosave and pre-mission checkpoints, accessible campaign management, import/export and a static original placeholder title graphic. Exact mid-battle serialization remains conditional; cloud accounts, multiplayer and animated title screens are deferred. Original title artwork and initial strategic snapshot management included; exact combat serialization deferred.
 
 ## Next priorities
 1. Continue 0.37.3 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
@@ -139,5 +139,3 @@ Keep a mechanic when it changes a recurring decision and players can predict the
 - 0.37.0 engine and browser-layout CI jobs passed; mocked recognition is not proof of real mic behavior. Anthony reported a successful live voice test; the remaining device, browser and AT matrix is unverified. 0.37.1 adds pilot-radio.test.mjs to CI; verify current CI and real audio separately.
 - Threat estimates and AI heuristics are approximate; review guided-blast and reaction edge cases if reproduced. Prior garage refreshDeployment and old shield-point narration concerns are unverified; inspect source before treating as active defects. Retain tests for finite repair/capacitor, shield mitigation/AI and catalog.
 - Prior historical verification notes and experimental data are preserved in CHANGELOG.md and the immutable pre-audit snapshots.
-
-

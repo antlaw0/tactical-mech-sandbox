@@ -13,12 +13,15 @@ import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* sh
 import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=375';
 import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=383';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
-import {initCampaign} from './campaign-ui.js?v=3814';
+import {initCampaign} from './campaign-ui.js?v=390';
+import {createCampaignStore} from './campaign-store.js?v=390';
+import {initCampaignMenu} from './campaign-menu.js?v=390';
 import {createComputerVoice} from './computer-voice.js?v=3814';
 const $=id=>document.getElementById(id);
 const developerMode=true; // Set false before shipping; never enable from URL, voice or user settings.
+const campaignStore=createCampaignStore(localStorage);
 let campaignBattle=false; // campaign battle flag remains set until exit
-const campaign=initCampaign($,{storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},launch:game=>{A.init();start(false,game);},returnToSetup:()=>G.showSetup(),developerMode,playCues:A.playSequence,announceComputer:ids=>computer.enqueue(ids)}); // separate campaign controller
+const campaign=initCampaign($,{storage:campaignStore.adapter,launch:game=>{A.init();start(false,game);},returnToSetup:()=>G.showSetup(),developerMode,playCues:A.playSequence,announceComputer:ids=>computer.enqueue(ids)}); // separate campaign controller
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
 const consoleHistory=createOrderHistory();
 let consoleAction=null; // exact currently dispatched console combat action
@@ -521,7 +524,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,pilotId:u.pilotId,mechId:u.mechId,voiceProfile:u.voiceProfile,pilotRatings:u.pilotRatings,effectiveEvasion:E.pilotEvasion(u),tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.38.14',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.39.0',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -948,7 +951,7 @@ bindAudioPreferences($,applyAudioPreferences,()=>localStorage);
 music.setHidden(document.hidden);
 syncMusicScreen();
 const screenObserver=new MutationObserver(syncMusicScreen);
-for(const id of ['setup','garage','game','campaign'])screenObserver.observe($(id),{attributes:true,attributeFilter:['hidden']} /* screen visibility */);
+for(const id of ['setup','garage','game','campaign','titleScreen'])screenObserver.observe($(id),{attributes:true,attributeFilter:['hidden']} /* screen visibility */);
 $('unit').onchange=()=>{friendlyCycle=null;commandUnit($('unit').value);A.play('select');render();const a=active();if(a){cursor={x:a.x,y:a.y};refreshCursor(false);revealCursor();} // follow newly commanded unit
  report($('stats').textContent);}; // unit selection
 $('target').onchange=()=>{targetId=$('target').value;A.play('select');render();const b=target();if(b){cursor={x:b.x,y:b.y};refreshCursor(false);revealCursor();} // follow explicitly selected target
@@ -1232,7 +1235,7 @@ $('game').addEventListener('keydown',event=>{
  if(event.target.hasAttribute('data-square'))dispatchShortcut(event,'square');
 }); // G on native map squares
 document.addEventListener('keydown',event=>{
- if(!g||$('game').hidden||event.defaultPrevented)return;
+ if(!g||$('game').hidden||event.defaultPrevented||document.querySelector('dialog[open]'))return;
  const command=resolveShortcut(event,{scope:'global'} /* explicit global shortcuts */);
  if(!command)return;
  if(command.id==='console'){
@@ -1434,6 +1437,47 @@ const voiceDialogObserver=new MutationObserver(()=>voiceControl.refresh());
 for(const dialog of document.querySelectorAll('dialog'))voiceDialogObserver.observe(dialog,{attributes:true,attributeFilter:['open']} /* native confirmation state */);
 
 
-// Strategic command center is the normal launch; developer sandbox remains independent.
-campaign.open();
-syncMusicScreen();
+// Title screen is the normal launch; legacy saves remain in their original storage key.
+const titleSettings=[$('accessibilitySettings'),$('commandHelp'),$('audioSettings')];
+function clearForMenu(){
+ if(!$('game').hidden){
+  pendingClarification=null;voiceControl?.stop();radio.stop('Mission closed');stopPhase();A.cancelVoice();computer.clear();
+  if($('squareMenu').open)closeActions(false);
+  keyboardLocked=false;$('cursorPad').hidden=true;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';
+  $('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
+ } // abandon presentation only, not campaign settlement
+ $('campaign').hidden=true;$('garage').hidden=true;$('setup').hidden=true;
+ campaignBattle=false;g=null;
+} // clearForMenu
+function showTitle(){
+ clearForMenu();
+ $('titleSettingsParking').append(...titleSettings);$('titleScreen').hidden=false;
+ campaignMenu.title();$('titleHeading').focus();syncMusicScreen();
+} // showTitle
+function enterCompany(){
+ clearForMenu();$('titleScreen').hidden=true;campaign.open({switching:true});syncMusicScreen();
+} // enterCompany
+function openSandbox(){
+ clearForMenu();$('titleScreen').hidden=true;$('setup').before(...titleSettings);G.showSetup();syncMusicScreen();
+} // openSandbox
+const campaignMenu=initCampaignMenu($,campaignStore,{
+ developerMode,enter:enterCompany,title:showTitle,sandbox:openSandbox,
+ campaignActive:()=>!$('campaign').hidden||campaignBattle,
+ unfinished:()=>!$('game').hidden&&!!g&&!g.done,
+ canLeave:()=>!campaignBattle||!g?.done||campaign.finish(g),
+}); // browser integration
+function openGameMenu(){
+ if(document.querySelector('dialog[open]'))return;
+ if(phaseCollecting||consoleBusy){$('viewportStatus').textContent='Wait for the current action before opening the game menu.';return;}
+ if(phasePlaying)skipPhase(); // enemy actions are already resolved; finish presentation before modal
+ if(campaignBattle&&g?.done&&!campaign.finish(g))return; // never discard failed settlement
+ voiceControl?.stop();campaignMenu.gameMenu();
+} // openGameMenu
+$('strategicGameMenu').onclick=openGameMenu;
+$('tacticalGameMenu').onclick=openGameMenu;
+$('openCampaign').onclick=showTitle;
+document.addEventListener('keydown',event=>{
+ if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]')||event.target.closest?.('dialog,input,textarea,select,[contenteditable=true]'))return;
+ if(!$('campaign').hidden||(!$('game').hidden&&!keyboardLocked&&!phasePlaying)){event.preventDefault();openGameMenu();}
+}); // preserve existing command, battlefield and modal Escape handling
+showTitle();

@@ -17,8 +17,8 @@ for(const [type,viewport] of [[chromium,{width:1280,height:800}],[webkit,{width:
     await route.fulfill({path});
    }); // actual checkout
    await page.goto('https://tactical.test/');
-   await page.locator('#campaignName').fill('Base Tests');
-   await page.locator('#campaignNew button').click();
+   await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Base Tests');
+   await page.locator('#gameMenuContent button[type=submit]').click();
    await page.locator('#campaignAdministrationTab').focus();await page.keyboard.press('ArrowRight');
    assert.equal(await page.locator('#campaignBaseTab').getAttribute('aria-selected'),'true');
    assert.equal(await page.locator('#campaignPageViewport > [role="tabpanel"]:visible').count(),1);
@@ -43,7 +43,7 @@ for(const [type,viewport] of [[chromium,{width:1280,height:800}],[webkit,{width:
    await page.locator('#campaignOverviewTab').click();
    assert.match(await page.locator('#companyDailyIncome').textContent(),/Facility income990 CR/);
    assert.match(await page.locator('#companyDailyExpense').textContent(),/Facility worker wages300 CR/);
-   await page.reload();await page.locator('#campaignBaseTab').click();
+   await page.reload();await page.locator('#titleContinue').click();await page.locator('#campaignBaseTab').click();
    assert.match(await page.locator('#facilityStats').textContent(),/Workers4 of 4/);
    await page.locator('#facilityDismiss').click();
    assert.equal(await hire.isDisabled(),false);

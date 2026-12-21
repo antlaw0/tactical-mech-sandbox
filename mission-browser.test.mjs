@@ -39,7 +39,7 @@ for(const [name,browserType,viewport,mobile] of [
     await route.fulfill({path});
    }); // serve the exact checkout without relying on external audio or network
    await page.goto('https://tactical.test/');
-   await page.locator('#campaignBack').click();
+   await page.locator('#titleSandbox').click();
    await page.locator('#audioSettings summary').click();
    await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
    assert.equal(await page.evaluate(()=>window.musicTestElement.loop),true);
@@ -53,7 +53,7 @@ for(const [name,browserType,viewport,mobile] of [
    await page.locator('#pilotEnabled').uncheck();
    await page.locator('#computerEnabled').uncheck(); // isolate existing input/phase assertions from the new independent voice
    await page.reload(); // verify preferences persist through reload
-   await page.locator('#campaignBack').click();
+   await page.locator('#titleSandbox').click();
    if(!await page.locator('#musicEnabled').isVisible())await page.locator('#audioSettings summary').click();
    assert.equal(await page.locator('#musicEnabled').isChecked(),false);
    assert.equal(await page.locator('#pilotEnabled').isChecked(),false);
@@ -294,7 +294,7 @@ for(const [name,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
    await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
    await page.reload();
-   await page.locator('#campaignBack').click();
+   await page.locator('#titleSandbox').click();
    assert.equal(await page.locator('#voiceEnabled').isChecked(),true,'voice enable preference persists');
    assert.equal(await page.locator('#voiceMode').inputValue(),'toggle','voice mode persists');
    assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0,'saved enable is not automatic microphone activation');
@@ -339,7 +339,7 @@ browserTest(chromium,'weapon clarification and unit-first orders in Chromium',as
    localStorage.setItem('tactical-mech-sandbox.garage.v1',JSON.stringify({version:1,current:{atlas:defaultLoadout('atlas'),viper:loadoutPresets.find(p=>p.id==='viper-hover').makeLoadout()} /* real equipped lasers */,saved:[]} /* fixture */));
   }); // seed existing garage save, no catalog changes
   await page.reload();
-  await page.locator('#campaignBack').click();
+  await page.locator('#titleSandbox').click();
   await page.locator('#audioSettings summary').click();
   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])if(await page.locator('#'+id).isChecked())await page.locator('#'+id).uncheck();
   await page.locator('#scenario').selectOption('ambush');
@@ -409,12 +409,12 @@ browserTest(chromium,'weapon clarification and unit-first orders in Chromium',as
   const atlasAck=report.radio.findLast(row=>row.pilot==='atlas'&&row.trigger==='command-confirmation');
   const committed=report.actions[atlasAck.actionNumber-1];
   assert.ok(committed.actor===atlasAck.speaker&&committed.type==='aim'&&committed.result.ok,'acknowledgment links to actual committed Aim, not a guessed unit ID');
-  await page.reload();
+  await page.reload();await page.locator('#titleSandbox').click();
   assert.equal(await page.locator('#voiceEnabled').isChecked(),true);
   assert.equal(await page.locator('#voiceMode').inputValue(),'toggle');
   if(!await page.locator('#voiceEnabled').isVisible())await page.locator('#accessibilitySettings summary').click();
   await page.locator('#voiceEnabled').uncheck();
-  await page.reload();
+  await page.reload();await page.locator('#titleSandbox').click();
   assert.equal(await page.locator('#voiceEnabled').isChecked(),false,'explicit opt-out persists');
   assert.equal(await page.evaluate(()=>window.voiceTestSessions.length),0);
   assert.deepEqual(errors,[]);
@@ -438,14 +438,15 @@ for(const [label,browserType,viewport,mobile] of [
     await route.fulfill({path});
    }); // serve the checkout
    await page.goto('https://tactical.test/');
-   await page.locator('#audioSettings summary').click();
+   await page.locator('#titleSettings').click();
    for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
-   assert.equal(await page.locator('#campaign').isVisible(),true);
+   await page.locator('#gameMenuClose').click();
+   assert.equal(await page.locator('#titleScreen').isVisible(),true);
    assert.equal(await page.locator('#setup').isVisible(),false);
-   await page.locator('#campaignName').fill('Test Corps');
+   if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Test Corps');
    // Fix only company creation seed; combat time and browser presentation stay normal.
    await page.evaluate(()=>{window.campaignRealNow=Date.now;Date.now=()=>2;}); // seeded board
-   await page.locator('#campaignNew button').click();
+   await page.locator('#gameMenuContent button[type=submit]').click();
    await page.evaluate(()=>{Date.now=window.campaignRealNow;delete window.campaignRealNow;}); // restore wall time
    assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
    const workspace=page.locator('#campaignPageViewport');
@@ -476,16 +477,17 @@ for(const [label,browserType,viewport,mobile] of [
    const compareWeight=page.locator('#campaignPartComparisonRows tr').filter({has:page.getByRole('rowheader',{name:'Loaded weight',exact:true})});
    assert.equal(await compareWeight.locator('td').first().textContent(),await currentWeight.locator('dd').textContent());
    assert.match(await compareWeight.locator('td').last().textContent(),/^[\d.]+ of \d+$/);
-   const beforePreview=await page.evaluate(()=>localStorage.getItem('tactical-mech.campaign.v1'));
+   const beforePreview=await page.evaluate(()=>(()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})());
    await page.locator('#campaignPart').selectOption('head-tactical:0');
    assert.match(await page.locator('#campaignPartReplaces').textContent(),/Standard head/i);
-   assert.equal(await page.evaluate(()=>localStorage.getItem('tactical-mech.campaign.v1')),beforePreview,'part preview does not modify the company save');
+   assert.equal(await page.evaluate(()=>(()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()),beforePreview,'part preview does not modify the company save');
    await page.locator('#campaignPartPreview summary').click();
    assert.match(await page.locator('#campaignPartSpecs').textContent(),/weight/i);
    await page.locator('#campaignPartPreview summary').click();
 
    await page.locator('#campaignSlot').selectOption('all');
-   await page.keyboard.press('Escape'); // native select dismissal if needed
+   await page.locator('#campaignSlot').focus();await page.keyboard.press('Escape'); // native select dismissal, not the game menu
+   assert.equal(await page.locator('#gameMenuDialog').isVisible(),false);
    await page.locator('#campaignInventoryTab').click();
    assert.match(await page.locator('#campaignInventoryPanel').textContent(),/No spare parts/);
    await page.locator('#campaignAdministrationTab').click();
@@ -555,7 +557,7 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal(await page.evaluate(()=>document.activeElement.id),'missionTabMain');
    await page.keyboard.press('ArrowLeft');
    assert.equal(await page.evaluate(()=>document.activeElement.id),'missionTabJobs');
-   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1'))); // inspect campaign only
+   const saved=()=>page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})())); // inspect campaign only
    const beforeDetails=await saved();
    const info=firstRow.getByRole('button',{name:/More info:/});
    const accept=firstRow.getByRole('button',{name:/Accept:/});
@@ -631,14 +633,14 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#financeDailyPeriod').selectOption('30');
    assert.equal(await page.locator('#financeDailyRows tr').count(),1);
    await page.locator('#campaignClockTab').click();
-   await page.reload();
+   await page.reload();await page.locator('#titleContinue').click();
    assert.match(await page.locator('#campaignTime').textContent(),/Day 2/);
    assert.equal(await page.locator('#campaignCompanyName').textContent(),'Test Corps');
    assert.deepEqual((await saved()).mechs,purchased.mechs);
    await page.locator('#missionTabJobs').click();
    await jobs.locator('[data-accept-mission]').first().click();
    await page.locator('#board [data-square]').first().waitFor();
-   await page.reload();
+   await page.reload();await page.locator('#titleContinue').click();
    assert.equal(await page.locator('#campaignPending').isVisible(),true);
    const pending=await saved();
    await page.locator('#campaignGarageTab').click();
@@ -660,8 +662,8 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal((await saved()).credits,pending.credits,'no payment on abandonment with no shots fired');
    // Reopen a saved, wounded Viper fixture, then exercise the real shop controls.
    await page.locator('#campaignBack').click();
-   await page.evaluate(()=>{const key='tactical-mech.campaign.v1',s=JSON.parse(localStorage.getItem(key));s.mechs.viper.hp=34;localStorage.setItem(key,JSON.stringify(s));}); // test-only persistent injury fixture
-   await page.locator('#openCampaign').click();
+   await page.evaluate(()=>{const key='tactical-mech.campaigns.v1',r=JSON.parse(localStorage.getItem(key)),e=r.campaigns[r.lastPlayed],s=JSON.parse(e.autosave.raw);s.mechs.viper.hp=34;e.autosave.raw=JSON.stringify(s);localStorage.setItem(key,JSON.stringify(r));}); // test-only persistent injury fixture
+   await page.locator('#openCampaign').click();await page.locator('#titleContinue').click();
    await page.locator('#campaignGarageTab').click();
    await page.locator('#campaignMech').selectOption('viper');
    await page.locator('#campaignShopTab').click();
@@ -720,15 +722,15 @@ browserTest(chromium,'position and end-turn voice orders, typed developer outcom
     return route.fulfill({path});
    }); // exercise an otherwise identical release build
    await page.goto('https://tactical.test/');
-   await page.locator('#audioSettings summary').click();
+   await page.locator('#titleSettings').click();
    for(const id of ['musicEnabled','sound','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
-   await page.locator('#assistantVoice').check();
+   await page.locator('#assistantVoice').check();await page.locator('#gameMenuClose').click();
    if(enabled){
-    await page.locator('#campaignBack').click();await page.locator('#start').click();
+    await page.locator('#titleSandbox').click();await page.locator('#start').click();
    }else{
     assert.equal(await page.locator('#campaignBack').isVisible(),false);
-    await page.locator('#campaignName').fill('Release test');
-    await page.locator('#campaignNew button[type=submit]').click();
+    if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Release test');
+    await page.locator('#gameMenuContent button[type=submit]').click();
     await page.locator('[data-accept-mission="main-first-contract"]').click();
    } // release mode exposes campaign only
    const input=page.locator('#commandInput'),result=page.locator('#consoleResult'),round=page.locator('#round');
@@ -787,10 +789,10 @@ browserTest(chromium,'authored mission progression and public demolition objects
    await route.fulfill({path});
   }); // exact checkout
   await page.goto('https://tactical.test/');
-  await page.locator('#audioSettings summary').click();
+  await page.locator('#titleSettings').click();
   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
-  await page.locator('#campaignName').fill('Story test');
-  await page.locator('#campaignNew button[type=submit]').click();
+  if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Story test');
+  await page.locator('#gameMenuContent button[type=submit]').click();
   assert.equal(await page.locator('#missionTabMain').getAttribute('aria-selected'),'true');
   const first=page.locator('[data-accept-mission="main-first-contract"]');
   const second=page.locator('[data-accept-mission="main-broken-signal"]');
@@ -825,7 +827,7 @@ browserTest(chromium,'authored mission progression and public demolition objects
   await page.locator('[data-panel="mission"]').click();await page.locator('#restart').click();
   assert.match(await page.locator('#campaignDebriefSummary').textContent(),/Operation Blackout.*VICTORY/);
   assert.match(await page.locator('#campaignDebriefRows').textContent(),/Bonus: all deployed mechs survived/);
-  await page.reload();
+  await page.reload();await page.locator('#titleContinue').click();
   await page.locator('#missionTabSpecial').click();
   assert.equal(await page.locator('[data-accept-mission="special-blackout"]').isDisabled(),true);
   assert.deepEqual(errors,[]);
@@ -843,12 +845,12 @@ browserTest(chromium,'recruit, purchase, assign and deploy third mech through ac
    await route.fulfill({path});
   }); // exact checkout
   await page.goto('https://tactical.test/');
-  await page.locator('#audioSettings summary').click();
+  await page.locator('#titleSettings').click();
   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
   await page.evaluate(()=>{window.realNow=Date.now;Date.now=()=>2;}); // fixed recruitment seed
-  await page.locator('#campaignName').fill('Expansion test');await page.locator('#campaignNew button[type=submit]').click();
+  if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Expansion test');await page.locator('#gameMenuContent button[type=submit]').click();
   await page.evaluate(()=>{Date.now=window.realNow;}); // normal presentation time
-  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')));
+  const saved=()=>page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()));
   await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignRecruitmentTab').click();
   assert.equal(await page.locator('#campaignRecruitRows tr').count(),6);
   const candidate=(await saved()).recruitment.candidates.find(p=>p.fee<=1500);
@@ -868,7 +870,7 @@ browserTest(chromium,'recruit, purchase, assign and deploy third mech through ac
   await page.locator('#campaignAssignMech').selectOption('mech-1');
   await page.locator('#campaignAssignButton').click();
   assert.equal((await saved()).pilots[candidate.id].mechId,'mech-1');
-  await page.reload();
+  await page.reload();await page.locator('#titleContinue').click();
   await page.locator('#campaign-mech-1').check(); // reload selects all initial deployable hulls
   await page.locator('#missionTabJobs').click();
   await page.locator('#missionRowsJobs [data-accept-mission]').first().click();
@@ -900,10 +902,10 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
     await route.fulfill({path});
    }); // test both release flag states with exact checkout
    await page.goto('https://tactical.test/');
-   await page.locator('#audioSettings summary').click();
+   await page.locator('#titleSettings').click();
    for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
-   await page.locator('#campaignName').fill('Developer terminal test');
-   await page.locator('#campaignNew button[type=submit]').click();
+   if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Developer terminal test');
+   await page.locator('#gameMenuContent button[type=submit]').click();
    await page.locator('#campaignMissionsTab').focus();
    await page.keyboard.press('`');
    const modal=page.locator('#campaignDeveloperDialog'),input=page.locator('#campaignDeveloperInput');
@@ -928,7 +930,7 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
    await input.press('ArrowDown');await input.press('ArrowDown');assert.equal(await input.inputValue(),'unfinished');
    await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
    assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignMissionsTab');
-   await page.reload();await page.locator('#campaignDeveloperOpen').click();
+   await page.reload();await page.locator('#titleContinue').click();await page.locator('#campaignDeveloperOpen').click();
    await input.press('ArrowUp');assert.equal(await input.inputValue(),'add credits 4500');
    await issue('undo');assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
    await issue('complete mission special-blackout');assert.match(await live.textContent(),/marked complete without payment/);
@@ -944,7 +946,7 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
    assert.equal(await page.locator('[data-accept-mission="special-blackout"]').isEnabled(),true);
    await page.locator('#missionTabJobs').click();await page.locator('#missionRowsJobs [data-accept-mission]').first().click();
    await page.keyboard.press('`');assert.equal(await modal.isVisible(),false); // separate tactical screen
-   await page.reload();await page.locator('#campaignDeveloperOpen').click();await issue('add credits 1');
+   await page.reload();await page.locator('#titleContinue').click();await page.locator('#campaignDeveloperOpen').click();await issue('add credits 1');
    assert.match(await live.textContent(),/Complete or abandon/);
    assert.deepEqual(errors,[]);
    await page.close();
@@ -963,10 +965,10 @@ browserTest(chromium,'player rename dialogs: keyboard focus, spoken validation a
    await route.fulfill({path});
   }); // exact checkout
   await page.goto('https://tactical.test/');
-  await page.locator('#audioSettings summary').click();
+  await page.locator('#titleSettings').click();
   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
-  await page.locator('#campaignName').fill('Renaming test');await page.locator('#campaignNew button[type=submit]').click();
-  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')));
+  if(await page.locator('#gameMenuDialog').isVisible())await page.locator('#gameMenuClose').click();await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('Renaming test');await page.locator('#gameMenuContent button[type=submit]').click();
+  const saved=()=>page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()));
   const old=await saved();
   await page.locator('#campaignPersonnelTab').click();
   const pilot=page.getByRole('button',{name:'Rename callsign: Atlas'}),modal=page.locator('#campaignRenameDialog'),input=page.locator('#campaignRenameInput');
@@ -1000,7 +1002,7 @@ browserTest(chromium,'player rename dialogs: keyboard focus, spoken validation a
   assert.match(await page.locator('#campaignStatus').textContent(),/Mech renamed to Iron Vanguard/);
   const expected=structuredClone(old);expected.pilots['pilot-atlas'].callsign='Night Hawk';expected.mechs.viper.name='Iron Vanguard';
   assert.deepEqual(await saved(),expected);
-  await page.reload();assert.deepEqual(await saved(),expected);
+  await page.reload();await page.locator('#titleContinue').click();assert.deepEqual(await saved(),expected);
   assert.match(await page.locator('#campaignSquad').textContent(),/Night Hawk — Atlas/);
   assert.match(await page.locator('#campaignSquad').textContent(),/Viper — Iron Vanguard/);
   await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignAssignmentsTab').click();

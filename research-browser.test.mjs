@@ -16,8 +16,8 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
    await route.fulfill({path});
   }); // serve actual static checkout
   await page.goto('https://tactical.test/');
-  await page.locator('#campaignName').fill('R&D Tests');
-  await page.locator('#campaignNew button').click();
+  await page.locator('#titleNew').click();await page.locator('#menuNameInput').fill('R&D Tests');
+  await page.locator('#gameMenuContent button[type=submit]').click();
   await page.locator('#campaignPersonnelTab').focus();await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#campaignResearchTab').getAttribute('aria-selected'),'true');
   assert.equal(await page.locator('#researchOverviewPanel').isVisible(),true);
@@ -76,7 +76,7 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
   assert.match(await page.locator('#researchActive').textContent(),/85 of 400 work units; 3 hours, 43 minutes remaining/);
   await page.locator('#researchPause').click();
   assert.match(await page.locator('#researchProjectRows').textContent(),/Paused/);
-  await page.reload();
+  await page.reload();await page.locator('#titleContinue').click();
   await page.locator('#campaignResearchTab').click();await page.locator('#researchProjectsTab').click();
   assert.match(await page.locator('#researchProjectRows').textContent(),/Paused/);
   await page.locator('#researchProject').selectOption('field-maintenance');
@@ -127,7 +127,7 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
   await page.locator('#manufacturingPause').click();
   assert.match(await page.locator('#manufacturingActive').textContent(),/Paused/);
   const paidBalance=await page.locator('#campaignBalance').textContent();
-  await page.reload();
+  await page.reload();await page.locator('#titleContinue').click();
   await page.locator('#campaignResearchTab').click();await page.locator('#researchEngineeringTab').click();
   assert.match(await page.locator('#manufacturingActive').textContent(),/Paused; 1 of 2 delivered/);
   await page.locator('#manufacturingResume').click();
@@ -138,13 +138,13 @@ browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rena
   await page.locator('#campaignAdministrationTab').click();
   assert.match(await page.locator('#companyDailyExpense').textContent(),/Manufacturing2,800 CR/);
   await page.locator('#campaignClockTab').click();
-  const priorMinute=await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute);
+  const priorMinute=await page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()).minute);
   await page.locator('#campaignQuarterHour').focus();await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute),priorMinute+15);
+  assert.equal(await page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()).minute),priorMinute+15);
   assert.match(await page.locator('#campaignStatus').textContent(),/Advanced 15 minutes/);
   assert.match(await page.locator('#campaignScheduledEvent').textContent(),/to next scheduled event/);
-  await page.reload();
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute),priorMinute+15);
+  await page.reload();await page.locator('#titleContinue').click();
+  assert.equal(await page.evaluate(()=>JSON.parse((()=>{const r=JSON.parse(localStorage.getItem('tactical-mech.campaigns.v1'));return r.campaigns[r.lastPlayed].autosave.raw;})()).minute),priorMinute+15);
 
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
   await page.locator('#researchWorkforceKind').selectOption('engineers');

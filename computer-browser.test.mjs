@@ -32,7 +32,7 @@ for(const type of [chromium,webkit])browserTest(type,'computer voice settings, t
    return route.fulfill({path});
   }); // actual game assets
   await page.goto('https://tactical.test/');
-  await page.locator('#audioSettings summary').click();
+  await page.locator('#titleSettings').click();
   const enabled=page.getByRole('checkbox',{name:'Computer voice',exact:true}),volume=page.getByRole('slider',{name:'Computer voice volume'});
   assert.equal(await enabled.isChecked(),false);assert.equal(await volume.inputValue(),'37');
   assert.equal(await page.getByRole('button',{name:'Test computer voice'}).isDisabled(),true);
