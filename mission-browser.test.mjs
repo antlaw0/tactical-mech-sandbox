@@ -287,8 +287,9 @@ for(const [name,browserType,viewport,mobile] of [
    await page.locator('#voiceMode').selectOption('toggle');
    await page.locator('#voiceToggle').click();
    assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'true');
-   page.once('dialog',dialog=>dialog.accept()); // confirm leaving combat
    await page.locator('#missionMenu').click();
+   await page.getByRole('button',{name:'End playtest',exact:true}).click();
+   await page.locator('#setup').waitFor();
    assert.equal(await page.locator('#setup').isVisible(),true);
    assert.equal(await page.locator('#voiceToggle').getAttribute('aria-pressed'),'false');
    await page.waitForFunction(()=>window.musicTestElement?.src.endsWith('/music/menu.mp3'));
@@ -609,7 +610,19 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#campaignDebrief').isVisible(),true);
    assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDebriefHeading');
    assert.equal(await page.locator('#campaignBalance').textContent(),'13,860 CR');
-   assert.equal(await page.locator('#campaignReportsTab').getAttribute('aria-selected'),'true');
+   assert.equal(await page.getByRole('tab',{name:'Debrief',exact:true}).count(),0);
+   const debrief=page.getByRole('dialog',{name:/Mission debrief:/});
+   assert.equal(await debrief.evaluate(el=>el.matches(':modal')),true);
+   assert.equal(await debrief.getAttribute('aria-describedby'),'campaignDebriefSummary');
+   await page.keyboard.press('Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDebriefClose');
+   await page.keyboard.press('Shift+Tab');
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDebriefClose');
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>document.activeElement.id==='campaignMissionsTab');
+   await page.locator('#campaignReviewDebrief').click();
+   await page.locator('#campaignDebriefClose').click();
+   await page.waitForFunction(()=>document.activeElement.id==='campaignReviewDebrief');
    await page.locator('#campaignGarageTab').click();
    await page.locator('#campaignShopTab').click();
    await page.locator('#campaignSlot').selectOption('head');
@@ -653,9 +666,11 @@ for(const [label,browserType,viewport,mobile] of [
    await page.locator('#campaignResume').click();
    await page.locator('#board [data-square]').first().waitFor();
    await page.locator('[data-panel="mission"]').click();
-   page.once('dialog',dialog=>dialog.accept());
    await page.locator('#restart').click();
+   await page.getByRole('button',{name:'Abandon contract',exact:true}).click();
+   await page.locator('#campaignDebrief').waitFor();
    assert.match(await page.locator('#campaignDebriefSummary').textContent(),/ABANDONED/);
+   await page.locator('#campaignDebriefClose').click();
    assert.equal((await saved()).credits,pending.credits,'no payment on abandonment with no shots fired');
    // Reopen a saved, wounded Viper fixture, then exercise the real shop controls.
    await page.locator('#campaignBack').click();
@@ -802,6 +817,7 @@ browserTest(chromium,'authored mission progression and public demolition objects
   await page.locator('[data-panel="mission"]').click();
   await page.locator('#restart').click();
   assert.match(await page.locator('#campaignDebriefSummary').textContent(),/First Contract.*VICTORY/);
+  await page.locator('#campaignDebriefClose').click();
   await page.locator('#campaignMissionsTab').click();
   assert.equal(await first.isDisabled(),true);assert.equal(await second.isDisabled(),false);
   await page.locator('#missionTabSpecial').click();
@@ -835,7 +851,7 @@ browserTest(chromium,'recruit, purchase, assign and deploy third mech through ac
  const browser=await launchBrowser(chromium);
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
-  const errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('https://tactical.test/**',async route=>{
    const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
    if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
@@ -861,6 +877,8 @@ browserTest(chromium,'recruit, purchase, assign and deploy third mech through ac
   await page.locator('#campaignMechOffer').selectOption('viper-factory');
   assert.match(await page.locator('#campaignOfferCost').textContent(),/7,700 CR/);
   await page.locator('#campaignPurchaseMech').click();
+  await page.getByRole('button',{name:'Purchase mech',exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).mechs['mech-1']);
   assert.ok((await saved()).mechs['mech-1']);
   await page.locator('#campaignPersonnelTab').click();await page.locator('#campaignAssignmentsTab').click();
   await page.locator('#campaignAssignPilot').selectOption(candidate.id);
@@ -891,7 +909,7 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
   for(const enabled of [true,false]){
    const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
    page.on('pageerror',error=>errors.push(error.message));
-   page.on('dialog',dialog=>dialog.accept()); // approve explicit developer confirmations
+
    await page.route('https://tactical.test/**',async route=>{
     const path=resolve(root,decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\//,'')||'index.html');
     if(!path.startsWith(root.endsWith(sep)?root:root+sep)||!existsSync(path)||!statSync(path).isFile())return route.fulfill({status:404,body:''});
@@ -929,12 +947,12 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
    assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignMissionsTab');
    await page.reload();await page.locator('#campaignDeveloperOpen').click();
    await input.press('ArrowUp');assert.equal(await input.inputValue(),'add credits 4500');
-   await issue('undo');assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
-   await issue('complete mission special-blackout');assert.match(await live.textContent(),/marked complete without payment/);
+   await issue('undo');await page.locator('#actionConfirmAccept').click();await page.waitForFunction(()=>document.activeElement.id==='campaignDeveloperInput'&&!document.getElementById('actionConfirmDialog').open);assert.equal(await page.locator('#campaignBalance').textContent(),'10,000 CR');
+   await issue('complete mission special-blackout');await page.locator('#actionConfirmAccept').click();await page.waitForFunction(()=>document.activeElement.id==='campaignDeveloperInput'&&!document.getElementById('actionConfirmDialog').open);assert.match(await live.textContent(),/marked complete without payment/);
    await issue('reopen mission blackout');assert.match(await live.textContent(),/made available/);
    await issue('add part railgun 2');assert.match(await live.textContent(),/Added 2 spare Railgun/);
-   await issue('remove part railgun 1');assert.match(await live.textContent(),/Removed 1 spare Railgun/);
-   await issue('remove mission blackout');assert.match(await live.textContent(),/hidden from board/);
+   await issue('remove part railgun 1');await page.locator('#actionConfirmAccept').click();await page.waitForFunction(()=>document.activeElement.id==='campaignDeveloperInput'&&!document.getElementById('actionConfirmDialog').open);assert.match(await live.textContent(),/Removed 1 spare Railgun/);
+   await issue('remove mission blackout');await page.locator('#actionConfirmAccept').click();await page.waitForFunction(()=>document.activeElement.id==='campaignDeveloperInput'&&!document.getElementById('actionConfirmDialog').open);assert.match(await live.textContent(),/hidden from board/);
    await page.keyboard.press('`');await modal.waitFor({state:'hidden'});
    assert.equal(await page.evaluate(()=>document.activeElement.id),'campaignDeveloperOpen');
    await page.locator('#missionTabSpecial').click();assert.equal(await page.locator('[data-accept-mission="special-blackout"]').count(),0);

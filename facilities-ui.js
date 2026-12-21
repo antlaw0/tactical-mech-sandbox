@@ -1,3 +1,4 @@
+import {confirmAction} from './modal.js?v=3815';
 import * as C from './campaign.js?v=3813';
 import * as B from './facilities.js?v=3813';
 import {facilityFinance} from './facility-finance.js?v=3814';
@@ -54,9 +55,9 @@ export function initFacilities($,{act,selectOptions,statList}){
   const f=B.facilityById(select.value);
   act(s=>C.changeFacilityWorkers(s,f.id,-1),'Worker dismissed from '+f.name+'. Campaign saved.');
  }; // dismiss
- $('facilityAdvance').onclick=()=>{
+ $('facilityAdvance').onclick=async event=>{
   const f=B.facilityById(select.value),remaining=B.record(state,f.id).readyMinute-state.minute;
-  if(remaining>=C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(remaining)+'? Daily charges and income will be processed.'))return;
+  if(remaining>=C.nextPayrollMinutes(state)&&!await confirmAction('Advance to facility completion?','Advance '+C.durationText(remaining)+' to finish construction of '+f.name+'? Daily charges and income will be processed.','Advance time',event.currentTarget))return;
   act(s=>C.advanceMinutes(s,remaining),'Advanced to construction completion. Campaign saved.');
  }; // explicit time advance
  return next=>{

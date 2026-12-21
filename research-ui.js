@@ -1,8 +1,9 @@
+import {confirmAction} from './modal.js?v=3815';
 // Native controls and tables; campaign UI provides validated save and live announcements.
 import * as C from './campaign.js?v=3813';
 import * as R from './research.js?v=3813';
 import * as M from './manufacturing.js?v=3813';
-import {initManufacturing} from './manufacturing-ui.js?v=3813';
+import {initManufacturing} from './manufacturing-ui.js?v=3815';
 import {grade} from './personnel.js?v=3812';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
@@ -52,10 +53,10 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  $('researchAssign').onclick=()=>act(s=>C.assignResearch(s,projectSelect.value),'Research assignment saved.');
  $('researchPause').onclick=()=>act(C.pauseResearch,'Research paused. Funded progress retained; salaries continue.');
  $('researchHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour.');
- $('researchUntilComplete').onclick=()=>{
+ $('researchUntilComplete').onclick=async event=>{
   const project=activeProject();if(!project)return;
   const minutes=Math.min(1440,R.researchMinutes(state,project));
-  if(minutes>=C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
+  if(minutes>=C.nextPayrollMinutes(state)&&!await confirmAction('Advance toward research completion?','Advance '+C.durationText(minutes)+' toward completion of '+project.name+'? Payroll of '+cr(C.payroll(state))+' will be charged during this time.','Advance time',event.currentTarget))return;
   act(s=>C.advanceMinutes(s,minutes),'Advanced '+C.durationText(minutes)+'.');
  }; // explicit simulated wait, same clock as Company and missions
  function updateWorkforceQuote(){
@@ -69,14 +70,14 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  } // quote from same rules as validated mutations
  kindSelect.onchange=quantity.oninput=updateWorkforceQuote;
  $('researchHireWorkers').onclick=()=>act(s=>C.changeWorkforce(s,kindSelect.value,quantity.valueAsNumber),'Hired '+quantity.valueAsNumber+' '+kindSelect.value+'.');
- $('researchDismissWorkers').onclick=()=>{
+ $('researchDismissWorkers').onclick=async event=>{
   const kind=kindSelect.value,n=quantity.valueAsNumber;
   const project=activeProject(),minimum=project?(kind==='scientists'?project.minScientists:project.minEngineers):0;
   const pauses=!!project&&state.research.workforce[kind]-n<minimum;
   const order=M.openOrder(state);
   const pausesProduction=kind==='engineers'&&order&&!order.paused&&state.research.workforce.engineers-n<M.recipeByPart(order.partId).minEngineers;
   const warning=(pauses?' Active research will pause; funded work is retained.':'')+(pausesProduction?' Manufacturing will pause; funded work and delivered parts are retained.':'');
-  if(!confirm('Dismiss '+n+' '+kind+'? Future wages stop.'+warning))return;
+  if(!await confirmAction('Dismiss research staff?','Dismiss '+n+' '+kind+'? Future wages stop.'+warning,'Dismiss staff',event.currentTarget))return;
   act(s=>C.changeWorkforce(s,kind,-n),'Dismissed '+n+' '+kind+'.'+(pauses?' Active research paused; funded work retained.':'')+(pausesProduction?' Manufacturing paused; funded work retained.':''));
  }; // prevent accidental mass dismissal
  for(const [role,select,button] of leadershipControls){
@@ -113,8 +114,9 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
    const employed=specialists.find(p=>p.id===offer.id),p=employed??offer,actions=el('div');
    const role=R.leadershipRoles.find(([id])=>state.research.leaders[id]===p.id)?.[1];
    const button=el('button',employed?'Dismiss '+p.callsign:'Hire '+p.callsign);button.type='button';button.disabled=!employed&&state.credits<p.fee;
-   button.onclick=()=>{
-    if(employed&&!confirm('Dismiss '+R.specialistName(p)+'? Future salaries stop and any leadership position becomes vacant.'))return;
+   if(employed)button.setAttribute('aria-haspopup','dialog');
+   button.onclick=async event=>{
+    if(employed&&!await confirmAction('Dismiss specialist?', 'Dismiss '+R.specialistName(p)+'? Future salaries stop and any leadership position becomes vacant.', 'Dismiss specialist',event.currentTarget))return;
     act(s=>employed?C.dismissSpecialist(s,p.id):C.hireSpecialist(s,p.id),employed?'Specialist dismissed.':'Specialist hired.');
    }; // persist before reporting
    actions.append(button);

@@ -1,3 +1,4 @@
+import {confirmAction} from './modal.js?v=3815';
 import * as E from './engine.js?v=383';
 import * as P from './equipment.js?v=330';
 import {loadoutPresets} from './loadout-presets.js?v=383';
@@ -205,11 +206,11 @@ export function initGarage(start,playInstall=()=>{} /* optional cue */){
   state.current[selected]=p.draft;persist();render();if(installed)playInstall();
   status(p.unchanged?'Already equipped.':(p.entry?'Equipped '+p.entry.p.name+'.':'Removed equipment.')+(p.removed.length?' Removed '+p.removed.map(i=>P.partById(i.definitionId)?.name??i.definitionId).join(', ')+'.':''));
  }; // equip
- $('garageSave').onclick=()=>{
+ $('garageSave').onclick=async event=>{
   const name=$('garageName').value.trim();
   if(!name){status('Enter a name for this loadout.');$('garageName').focus();return;} // name
   const existing=state.saved.findIndex(e=>e.name===name);
-  if(existing>=0&&!confirm('Replace saved loadout '+name+'?'))return;
+  if(existing>=0&&!await confirmAction('Replace saved loadout?','Replace saved loadout '+name+'?','Replace loadout',event.currentTarget))return;
   const entry={name,chassis:selected,loadout:clone(current())}; // personal save
   if(existing>=0)state.saved[existing]=entry;else state.saved.push(entry);
   persist();renderSaves('saved:'+(existing>=0?existing:state.saved.length-1));refreshSummary();status('Saved '+name+'.');
@@ -221,13 +222,14 @@ export function initGarage(start,playInstall=()=>{} /* optional cue */){
   const installed=installsPart(current(),entry.loadout);
   state.current[selected]=clone(entry.loadout);persist();render();if(installed)playInstall();status('Loaded '+entry.name+' onto '+names[selected]+'.');
  }; // load
- $('garageDelete').onclick=()=>{
+ $('garageDelete').onclick=async event=>{
   const [source,key]=$('garageSaved').value.split(':'),i=Number(key),entry=state.saved[i];
-  if(source!=='saved'||!entry||!confirm('Delete saved loadout '+entry.name+'?'))return;
+  if(source!=='saved'||!entry||!await confirmAction('Delete saved loadout?','Delete saved loadout '+entry.name+'?','Delete loadout',event.currentTarget))return;
   state.saved.splice(i,1);persist();renderSaves('');refreshSummary();status('Deleted '+entry.name+'.');
+  if($('garageDelete').disabled)$('garageSaved').focus();
  }; // delete
- $('garageReset').onclick=()=>{
-  if(!confirm('Restore factory equipment for '+names[selected]+'? Named saves will be kept.'))return;
+ $('garageReset').onclick=async event=>{
+  if(!await confirmAction('Restore factory equipment?','Restore factory equipment for '+names[selected]+'? Named saves will be kept.','Restore equipment',event.currentTarget))return;
   const next=E.defaultLoadout(selected),installed=installsPart(current(),next);
   state.current[selected]=next;persist();render();if(installed)playInstall();status('Restored factory loadout for '+names[selected]+'.');
  }; // reset
