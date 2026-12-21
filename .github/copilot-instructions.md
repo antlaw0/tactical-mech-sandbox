@@ -1,0 +1,1 @@
+Follow the repository's [AGENTS.md](../AGENTS.md) and [PROJECT_MAP.md](../PROJECT_MAP.md). The same accessibility, game scope, save compatibility and testing contracts apply to Copilot. Use the [development workflow](../DEVELOPMENT.md) to diagnose browser failures before attempting downloads or changing test configuration.

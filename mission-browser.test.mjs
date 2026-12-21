@@ -1,6 +1,5 @@
-// Browser smoke test: npm install --no-save --no-package-lock playwright@1.62.1
-// npx playwright install chromium webkit && node --test mission-browser.test.mjs
-import {test} from 'node:test';
+// Browser smoke test: npm run setup; npm run setup:browsers; npm run test:browser
+import {browserTest,launchBrowser} from './tools/browser-support.mjs';
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 import {existsSync,statSync,readFileSync} from 'node:fs';
@@ -15,8 +14,8 @@ for(const [name,browserType,viewport,mobile] of [
  ['iPhone landscape WebKit',webkit,{width:844,height:390},true],
  ['desktop Chromium',chromium,{width:1280,height:800},false]
 ]){
- test(name,async()=>{
-  const browser=await browserType.launch();
+ browserTest(browserType,name,async()=>{
+  const browser=await launchBrowser(browserType);
   try{
    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
    const errors=[];
@@ -311,8 +310,8 @@ for(const [name,browserType,viewport,mobile] of [
 
 
 // Real mounted weapons, shared typed/voice dispatch, and a pending order that never commits itself.
-test('weapon clarification and unit-first orders in Chromium',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'weapon clarification and unit-first orders in Chromium',async()=>{
+ const browser=await launchBrowser(chromium);
  try {
   const page=await browser.newPage({viewport:{width:1280,height:800} /* desktop */});
   const errors=[];
@@ -426,8 +425,8 @@ for(const [label,browserType,viewport,mobile] of [
  ['campaign desktop',chromium,{width:1280,height:800},false],
  ['campaign mobile',webkit,{width:390,height:844},true]
 ]){
- test(label,async()=>{
-  const browser=await browserType.launch();
+ browserTest(browserType,label,async()=>{
+  const browser=await launchBrowser(browserType);
   try{
    const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
    const errors=[];
@@ -694,8 +693,8 @@ for(const [label,browserType,viewport,mobile] of [
  }); // actual campaign round trip
 } // desktop and mobile
 
-test('position and end-turn voice orders, typed developer outcomes, and disabled release gate',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'position and end-turn voice orders, typed developer outcomes, and disabled release gate',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   for(const enabled of [true,false]){
    const page=await browser.newPage({viewport:{width:1280,height:800}});
@@ -776,8 +775,8 @@ test('position and end-turn voice orders, typed developer outcomes, and disabled
  }finally{await browser.close();} // release browser
 }); // actual typed and native voice flow
 
-test('authored mission progression and public demolition objects through strategic launch',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'authored mission progression and public demolition objects through strategic launch',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -832,8 +831,8 @@ test('authored mission progression and public demolition objects through strateg
  }finally{await browser.close();} // release browser
 }); // story and special mission UI
 
-test('recruit, purchase, assign and deploy third mech through accessible campaign controls',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'recruit, purchase, assign and deploy third mech through accessible campaign controls',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
@@ -886,8 +885,8 @@ test('recruit, purchase, assign and deploy third mech through accessible campaig
  }finally{await browser.close();} // release browser
 }); // real browser expansion
 
-test('strategic developer terminal: backtick, spoken output, history, mission edits, durable undo and release gate',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'strategic developer terminal: backtick, spoken output, history, mission edits, durable undo and release gate',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   for(const enabled of [true,false]){
    const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
@@ -952,8 +951,8 @@ test('strategic developer terminal: backtick, spoken output, history, mission ed
  }finally{await browser.close();} // release browser
 }); // strategic developer console integration
 
-test('player rename dialogs: keyboard focus, spoken validation and success, cancellation, reload and tactical callsign',async()=>{
- const browser=await chromium.launch();
+browserTest(chromium,'player rename dialogs: keyboard focus, spoken validation and success, cancellation, reload and tactical callsign',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));

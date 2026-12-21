@@ -1,0 +1,19 @@
+{
+  "name": "tactical-mech-sandbox",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm install --no-package-lock",
+    "setup:browsers": "playwright install chromium webkit",
+    "doctor": "node tools/dev.mjs doctor",
+    "test": "node tools/dev.mjs test",
+    "test:browser": "node tools/dev.mjs browser",
+    "test:browser:chromium": "node tools/dev.mjs browser chromium",
+    "test:browser:webkit": "node tools/dev.mjs browser webkit",
+    "test:syntax": "node tools/dev.mjs syntax",
+    "test:simulation": "node tools/dev.mjs simulation",
+    "test:all": "node tools/dev.mjs all"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}

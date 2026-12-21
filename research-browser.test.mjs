@@ -1,12 +1,12 @@
-import test from 'node:test';
+import {browserTest,launchBrowser} from './tools/browser-support.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {existsSync,statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve,sep} from 'node:path';
 const root=fileURLToPath(new URL('.',import.meta.url));
-test('Research tabs, keyboard, funding, completion, reload, rename and finance integration',async()=>{
- const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}); // CI uses Playwright browser, local override optional
+browserTest(chromium,'Research tabs, keyboard, funding, completion, reload, rename and finance integration',async()=>{
+ const browser=await launchBrowser(chromium);
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));

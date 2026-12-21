@@ -6,21 +6,13 @@ import * as R from './research.js';
 import * as E from './engine.js';
 import {partById} from './equipment.js';
 import {report} from './finance.js';
+import {manufacturingReady} from './tools/campaign-fixtures.mjs';
 
 const part='ceramic-plate',recipe=M.recipeByPart(part);
 const fresh=()=>C.newCampaign('Manufacturing Tests',7);
 const clone=value=>JSON.parse(JSON.stringify(value));
 const stock=s=>s.spares.filter(id=>id===part).length;
-const research=(s,id)=>{
- const active=C.assignResearch(s,id);
- return C.advanceMinutes(active,R.researchMinutes(active,R.projectById(id)));
-}; // same forecast as UI
-const ready=()=>{
- let s=C.changeWorkforce(fresh(),'scientists',5);
- s=C.changeWorkforce(s,'engineers',2);
- s=research(s,'field-maintenance');
- return research(s,'composite-materials');
-}; // authentic funded blueprint and prototype
+const ready=()=>manufacturingReady('Manufacturing Tests',7);
 const storageFor=s=>{
  const data=new Map([[C.campaignKey,JSON.stringify(s)]]);
  return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
