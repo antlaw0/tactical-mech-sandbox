@@ -76,7 +76,7 @@ test('legacy v1 named scientists migrate to specialists, active chief and free w
  const disk=new Map([[C.campaignKey,JSON.stringify(old)]]),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
  const {state,migrationMessage}=C.readCampaign(storage);
  assert.match(migrationMessage,/100 CR daily wages/);
- assert.equal(state.research.version,2);assert.equal(state.credits,old.credits);
+ assert.equal(state.research.version,3);assert.equal(state.credits,old.credits);
  assert.equal(state.research.workforce.scientists,5);assert.equal(state.research.leaders.chiefScience,'scientist-ion');
  assert.equal(R.employedSpecialists(state)[0].callsign,'Legacy');
  assert.deepEqual(state.research.projects,old.research.projects);
@@ -86,6 +86,55 @@ test('legacy v1 named scientists migrate to specialists, active chief and free w
  assert.deepEqual(C.readCampaign(storage).state,state);
  assert.equal(C.advanceClock(state,3).research.projects['field-maintenance'].completedHour,5);
 }); // one-time atomic migration, no duplicate hiring fees
+
+test('minimum headcounts and completed prerequisites gate funding and resuming without double charges',()=>{
+ const base=fresh(),field=R.projectById('field-maintenance'),armor=R.projectById('composite-materials');
+ let s=workers(base,2);
+ assert.match(R.researchStatus(s,field),/Locked.*hire 1 more general scientist/);
+ assert.equal(R.researchHours(s,field),null);
+ assert.throws(()=>start(s),/3 required/);
+ assert.equal(s.research.projects[field.id],undefined);assert.equal(s.credits,9800);
+ s=C.changeWorkforce(s,'scientists',3);
+ assert.throws(()=>start(s,armor.id),/complete prerequisite research: Field maintenance protocols/);
+ s=complete(s,field.id);assert.equal(R.researchStatus(s,field),'Completed');
+ assert.throws(()=>start(s,armor.id),/hire 2 more general engineers/);
+ s=C.changeWorkforce(s,'engineers',1);
+ assert.equal(R.researchHours(s,armor),null);assert.throws(()=>start(s,armor.id),/hire 1 more general engineer/);
+ s=C.changeWorkforce(s,'engineers',1);
+ assert.equal(R.researchStatus(s,armor),'Available');assert.equal(R.researchHours(s,armor),10);
+ s=C.advanceClock(start(s,armor.id),1);assert.equal(s.research.projects[armor.id].work,50);
+ s=C.changeWorkforce(s,'engineers',-1);
+ assert.equal(s.research.active,null);assert.match(R.researchStatus(s,armor),/Paused.*hire 1 more general engineer/);
+ s=C.advanceClock(s,2);assert.equal(s.research.projects[armor.id].work,50);
+ assert.throws(()=>start(s,armor.id),/Requirements unmet/);
+ s=C.changeWorkforce(s,'engineers',1);assert.equal(s.research.active,null);
+ const balance=s.credits;s=start(s,armor.id);assert.equal(s.credits,balance);
+ s=C.changeWorkforce(s,'scientists',-1);assert.equal(s.research.active,null);
+ assert.throws(()=>start(s,armor.id),/hire 1 more general scientist/);
+ s=C.changeWorkforce(s,'scientists',1);s=complete(s,armor.id);
+ s=C.changeWorkforce(s,'scientists',-5);s=C.changeWorkforce(s,'engineers',-2);
+ assert.equal(R.researchStatus(s,armor),'Completed');assert.equal(R.researchHours(s,armor),0);
+ assert.deepEqual(R.blueprints(s),['ceramic-plate']);assert.equal(s.spares.filter(id=>id==='ceramic-plate').length,1);
+ assert.equal(s.ledger.filter(row=>row.reference==='research-'+armor.id).length,1);
+}); // staff minima are ongoing gates, completion benefits remain permanent
+
+test('v2 research save migration pauses only underqualified projects and never changes funds or progress',()=>{
+ let qualified=C.advanceClock(start(workers(fresh(),3)),1);
+ const legacy=clone(qualified);legacy.research.version=2;legacy.research.workforce.scientists=1;
+ const disk=new Map([[C.campaignKey,JSON.stringify(legacy)]]),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
+ const {state,migrationMessage}=C.readCampaign(storage);
+ assert.equal(state.research.version,3);assert.equal(state.research.active,null);
+ assert.match(migrationMessage,/Active research paused/);
+ assert.deepEqual(state.research.projects,legacy.research.projects);
+ assert.deepEqual(state.ledger,legacy.ledger);assert.equal(state.credits,legacy.credits);
+ assert.equal(state.research.workforce.scientists,1);assert.deepEqual(C.readCampaign(storage).state,state);
+ assert.equal(C.readCampaign(storage).migrationMessage,undefined);
+ qualified.research.version=2;disk.set(C.campaignKey,JSON.stringify(qualified));
+ assert.deepEqual(C.readCampaign(storage).state.research.active,{projectId:'field-maintenance'});
+ const malformed=clone(qualified);malformed.research.workforce.scientists=0;disk.set(C.campaignKey,JSON.stringify(malformed));
+ assert.throws(()=>C.readCampaign(storage),/Invalid legacy research/);
+ assert.deepEqual(JSON.parse(disk.get(C.campaignKey)),malformed);
+}); // schema upgrade is atomic and invalid old data is not silently repaired
 
 test('locked projects, invalid quantities, insufficient credits, malformed records and pending battles reject without mutation',()=>{
  const s=hire(),original=clone(s);
@@ -123,7 +172,7 @@ test('mission time, payroll boundary, completion notification, prototype and act
  assert.equal(next.lastReport.condition[0].repairCost,120);assert.equal(C.repairQuote(next.mechs.atlas,next),120);
  const repaired=C.repairMech(next,'atlas');assert.equal(repaired.credits,next.credits-120);
  assert.throws(()=>C.settleContract(next,result),/matching active contract/);
- s=complete(repaired,'composite-materials');assert.deepEqual(R.blueprints(s),['ceramic-plate']);
+ s=complete(C.changeWorkforce(repaired,'engineers',2),'composite-materials');assert.deepEqual(R.blueprints(s),['ceramic-plate']);
  assert.equal(s.spares.filter(id=>id==='ceramic-plate').length,1);
  const after=C.advanceClock(s,24);assert.deepEqual(after.spares,s.spares);
  assert.throws(()=>start(after,'composite-materials'),/already completed/);
@@ -138,7 +187,7 @@ test('procurement and munitions technologies apply to actual charges without alt
  let purchased=C.purchasePart(s,part.id);assert.equal(s.credits-purchased.credits,price);
  purchased=C.equipPart(purchased,'atlas',part.id,choice.mount,true);assert.equal(s.credits-purchased.credits,price);
  assert.equal(s.credits-C.equipPart(s,'atlas',part.id,choice.mount).credits,price);
- s=complete(s,'munitions-logistics');
+ s=complete(C.changeWorkforce(s,'engineers',1),'munitions-logistics');
  s=C.acceptContract(s,'contract-1',['atlas']);const game=C.createBattle(s),unit=game.units[0];
  const weapon=E.weaponsFor(unit).find(w=>w.ammoType==='heavy');unit.magazines[weapon.id]-=1;
  E.forceBattleOutcome(game,'win');

@@ -1,8 +1,8 @@
 # Tactical Mech Sandbox
 
-Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.9**.
+Audio-first, accessible, turn-based tactical mech combat. Current prototype: **0.38.10**.
 
-[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=389)
+[Launch current playtest](https://antlaw0.github.io/tactical-mech-sandbox/?v=3810)
 
 Configure a squad of up to five mechs, select an encounter, customize Atlas/Viper equipment in the garage, and start a playtest. The default First Contact scenario uses fog of war; choose another map for full visibility. The game runs locally in the browser; no server or multiplayer yet.
 
@@ -21,11 +21,11 @@ The game launches directly into the **Strategic command center**. Create a compa
 - Time advances in explicit steps or through operations; no offline progression. Reloading while a mission is in progress lets you resume from the saved deployment start, **not** the last combat turn. Save-policy enforcement is deferred. Use one campaign tab at a time.
 - All starting prices, pay rates, costs and rewards are provisional playtest values. The independent tactical sandbox remains available. Research and staffing are optional; manufacturing orders and multiplayer are not implemented.
 
-### Research and development (0.38.9)
+### Research and development (0.38.10)
 
-Open **R&D → Workforce** to hire or dismiss unnamed scientists or engineers by quantity. Each costs 100 CR to hire and 20 CR/day in wages (provisional balance). Under **Specialists**, hire a named specialist, rename their callsign, and optionally appoint them Chief Science Officer or Chief Engineer. One specialist can hold only one position at a time. General scientists work on the selected funded project; the chief's relevant ratings multiply their output. No chief is required. Research progresses with strategic time, including missions. Pausing or dismissing all scientists retains funded progress. Unappointing or dismissing a chief leaves research running with the remaining workforce. Engineering displays blueprints and potential work rate; production orders are not implemented yet, so hiring engineers currently adds wages without yielding manufactured items. Company separates scientist, engineer and specialist costs.
+Open **R&D → Workforce** to hire or dismiss unnamed scientists or engineers by quantity. Each costs 100 CR to hire and 20 CR/day in wages (provisional balance). Under **Specialists**, hire a named specialist, rename their callsign, and optionally appoint them Chief Science Officer or Chief Engineer. One specialist can hold only one position at a time. General scientists work on the selected funded project; the chief's relevant ratings multiply their output. No chief is required. Research progresses with strategic time, including missions. Research lists current versus minimum scientist and engineer headcounts, prerequisite technology completion and missing requirements. Staffing below either project minimum pauses it without losing work; rehire and explicitly resume for free. Completed benefits remain unlocked even after downsizing. Unappointing or dismissing a chief leaves research running with the remaining workforce. Engineering displays blueprints and potential work rate; production orders are not implemented yet, so engineers currently contribute by meeting advanced research prerequisites rather than producing manufactured items. Company separates scientist, engineer and specialist costs.
 
-Existing 0.38.8 saves retain every hired named character as a specialist and receive five general scientists per retained character without recruitment fees; an active project's former scientist becomes Chief Science Officer. Funded work, cash, technology and inventory are preserved. New employee wages apply from the next payroll; adjust the headcount as desired. Companies without previously hired scientists receive no staff or added costs.
+Existing 0.38.8 saves retain every hired named character as a specialist and receive five general scientists per retained character without recruitment fees; an active project's former scientist becomes Chief Science Officer. Funded work, cash, technology and inventory are preserved. New employee wages apply from the next payroll; adjust the headcount as desired. Companies without previously hired scientists receive no staff or added costs. Existing 0.38.9 projects that no longer meet staffing minimums are paused until you qualify; no automatic hiring or charges.
 
 ## Controls
 Enter keyboard battlefield mode with **Alt+Shift+G** (NVDA+Space if browse mode intercepts commands). Native buttons provide mobile and keyboard equivalents.

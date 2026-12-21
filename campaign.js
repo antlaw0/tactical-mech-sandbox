@@ -7,11 +7,11 @@ import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
 export const version=2; // tactical result protocol unchanged
-import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=389';
+import {newEntry,enrichLedger,validLedger,missionCategory} from './finance.js?v=3810';
 export const pilotIds=['atlas','viper']; // legacy starting hull IDs only
 import {starterPilots,refreshRecruits,validRatings,voices,compensation,pilotName,validateCallsign} from './personnel.js?v=383';
 import {loadoutPresets} from './loadout-presets.js?v=383';
-import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles} from './research.js?v=389';
+import {newResearch,validResearch,employedSpecialists,specialistById,specialistName,projectById,hasResearch,progressResearch,completedBetween,workforceRules,workforcePay,maxWorkforce,leadershipRoles,missingRequirements} from './research.js?v=3810';
 export const ammoPrices=Object.freeze({light:3,heavy:15,missile:70,artillery:100}); // credits per round
 export const dailyCosts=s=>[['Base upkeep',450],...Object.values(s.pilots).map(p=>[p.callsign+' pilot salary',p.salary]),...Object.keys(workforceRules).filter(kind=>s.research.workforce[kind]>0).map(kind=>[workforceRules[kind].label+' salaries',workforcePay(s,kind)]),...employedSpecialists(s).map(p=>[p.callsign+' specialist salary',p.salary])]; // reserve or assigned
 export const payroll=s=>dailyCosts(s).reduce((n,row)=>n+row[1],0);
@@ -96,19 +96,29 @@ export function migrateCampaign(old){
 } // migrateCampaign
 function migrateResearch(state){
  if(state.research===undefined)return {...state,research:newResearch()}; // no new expenses on pre-R&D saves
+ if(state.research?.version===2){
+  check(validResearch(state,2),'Invalid legacy research records.');
+  const research={...state.research,version:3};
+  return pauseUnqualifiedResearch({...state,research});
+ } // retain v2 workforce, leadership, project funding and ledger without new fees
  if(state.research?.version!==1)return state;
- check(validResearch(state,true),'Invalid legacy research records.');
+ check(validResearch(state,1),'Invalid legacy research records.');
  const old=state.research,next=newResearch();
  next.specialists=copy(old.scientists);
  next.workforce.scientists=5*Object.keys(old.scientists).length; // free transition crew for each retained specialist
  next.projects=copy(old.projects);
  if(old.active){
   next.leaders.chiefScience=old.active.scientistId;
-  next.active={projectId:old.active.projectId}; // keep funded project running
+  next.active={projectId:old.active.projectId};
  } // active legacy scientist becomes the chief
- const ledger=state.ledger.map(row=>row.category==='scienceSalary'?{...row,category:'specialistSalary'}:row.category==='scienceHire'?{...row,category:'specialistHire'}:row); // categorize previously named personnel correctly; amounts, labels and balances are unchanged
- return {...state,ledger,research:next}; // preserve credits, hours, prototypes and mission snapshot
+ const ledger=state.ledger.map(row=>row.category==='scienceSalary'?{...row,category:'specialistSalary'}:row.category==='scienceHire'?{...row,category:'specialistHire'}:row); // preserve amounts, labels and balances
+ return pauseUnqualifiedResearch({...state,ledger,research:next}); // preserve paid progress; pause only if new minimums not met
 } // migrateResearch
+function pauseUnqualifiedResearch(s){
+ const project=projectById(s.research.active?.projectId);
+ if(project&&missingRequirements(s,project).length)s.research.active=null;
+ return s;
+} // same ongoing eligibility rule for save migration and layoffs
 function migrateFinance(state){
  if(state.financeVersion!==undefined)return state;
  check(Array.isArray(state.ledger)&&state.ledger.every(r=>r&&typeof r.label==='string'&&typeof r.reference==='string'&&integer(r.amount)),'Invalid legacy credit ledger.');
@@ -188,7 +198,8 @@ export function readCampaign(storage){
  if(parsed.version!==version||parsed.financeVersion!==state.financeVersion||parsed.research?.version!==state.research.version){
   const migratedRaw=writeCampaign(storage,state,raw);
   const count=parsed.research?.version===1?state.research.workforce.scientists:0;
-  const migrationMessage=count?' R&D staffing updated: your named scientists are now specialists. '+count+' general scientists were added without a hire fee. Their '+workforcePay(state,'scientists')+' CR daily wages begin at the next payroll; adjust in R&D Workforce. Funded research is retained.':'';
+  let migrationMessage=count?' R&D staffing updated: your named scientists are now specialists. '+count+' general scientists were added without a hire fee. Their '+workforcePay(state,'scientists')+' CR daily wages begin at the next payroll; adjust in R&D Workforce. Funded research is retained.':'';
+  if(parsed.research?.active&&!state.research.active) migrationMessage+=' Active research paused because its new staffing minimums are unmet. All funded work is retained. Review R&D Research to resume.';
   return {raw:migratedRaw,state,migrationMessage};
  } // atomic validated migration; announce newly granted staff and future costs
  return {raw,state}; // invalid saves never silently reset
@@ -440,7 +451,7 @@ export function changeWorkforce(state,kind,delta){
   post(s,'Hire '+delta+' '+kind,-cost,'hire-workforce-'+kind,kind==='scientists'?'scienceHire':'engineeringHire');
  } // dismissal has no fee or refund
  s.research.workforce[kind]=count;
- if(kind==='scientists'&&!count)s.research.active=null; // preserve paid progress; explicit resume
+ pauseUnqualifiedResearch(s); // preserve paid progress; explicit resume when requirements are met
  return validateCampaign(s);
 } // changeWorkforce
 export function assignLeader(state,role,id){
@@ -486,9 +497,9 @@ export function assignResearch(state,projectId){
  const s=copy(state);idle(s);
  const p=projectById(projectId);
  check(p,'Select a valid project.');
- check(s.research.workforce.scientists>0,'Hire at least one general scientist first.');
  check(!hasResearch(s,projectId),'Research is already completed.');
- check(!p.requires||hasResearch(s,p.requires),'Complete the prerequisite research first.');
+ const missing=missingRequirements(s,p);
+ check(!missing.length,'Requirements unmet: '+missing.join('; ')+'.');
  if(!Object.hasOwn(s.research.projects,projectId)){
   check(s.credits>=p.cost,'Insufficient credits to start research.');
   post(s,'Research: '+p.name,-p.cost,'research-'+p.id,'research',{entityId:p.id});

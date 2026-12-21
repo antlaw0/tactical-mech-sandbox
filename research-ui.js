@@ -1,6 +1,6 @@
 // Native controls and tables; campaign UI provides validated save and live announcements.
-import * as C from './campaign.js?v=389';
-import * as R from './research.js?v=389';
+import * as C from './campaign.js?v=3810';
+import * as R from './research.js?v=3810';
 import {grade} from './personnel.js?v=383';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
@@ -23,11 +23,15 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  const leadershipControls=[['chiefScience',$('researchChiefScience'),$('researchAppointScience')],['chiefEngineering',$('researchChiefEngineering'),$('researchAppointEngineering')]];
  const activeProject=()=>R.projectById(state.research.active?.projectId);
  const chiefName=role=>R.leader(state,role)?.callsign??'Vacant';
+ const staffRequirement=(kind,minimum)=>state.research.workforce[kind]+' employed / '+minimum+' minimum';
+ const prerequisites=p=>p.requires.length?p.requires.map(id=>R.projectById(id).name+' ('+(R.hasResearch(state,id)?'completed':'not completed')+')').join('; '):'None';
+ const requirementsText=p=>'Scientists: '+staffRequirement('scientists',p.minScientists)+'. Engineers: '+staffRequirement('engineers',p.minEngineers)+'. Prerequisite research: '+prerequisites(p)+'.'; // explicit current vs minimum plus prior technology status
+
  function renderProjectTable(){
   const projects=$('researchProjectRows');projects.replaceChildren();
   for(const p of R.researchProjects){
    const entry=state.research.projects[p.id],status=R.researchStatus(state,p),hours=R.researchHours(state,p);
-   row(projects,p.name,[status,entry?cr(p.cost)+' funded':cr(p.cost),R.disciplines.filter(([id])=>p.disciplines.includes(id)).map(([,name])=>name).join(', '),(entry?.work??0)+' / '+p.work,status==='Completed'?'Complete':hours===null?'Hire general scientists':hours+' h ('+R.researchRate(state,p)+' work/hour)',p.benefit]);
+   row(projects,p.name,[status,entry?cr(p.cost)+' funded':cr(p.cost),staffRequirement('scientists',p.minScientists),staffRequirement('engineers',p.minEngineers),prerequisites(p),R.disciplines.filter(([id])=>p.disciplines.includes(id)).map(([,name])=>name).join(', '),(entry?.work??0)+' / '+p.work,status==='Completed'?'Complete':hours===null?'Requirements unmet':hours+' h ('+R.researchRate(state,p)+' work/hour)',p.benefit]);
   } // same department forecast used for all projects
  } // renderProjectTable
  function updateSelection(){
@@ -35,10 +39,10 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   const started=project&&state.research.projects[project.id],cost=project&&!started?project.cost:0;
   const status=project?R.researchStatus(state,project):'No project selected';
   const hours=project?R.researchHours(state,project):null;
-  const valid=project&&hours!==null&&!status.startsWith('Locked')&&status!=='Completed'&&state.credits>=cost;
+  const valid=project&&hours!==null&&!R.hasResearch(state,project.id)&&state.credits>=cost;
   $('researchAssign').disabled=!valid;
   $('researchAssign').textContent=started?'Resume / assign research':'Fund and start research';
-  $('researchSelection').textContent=project?project.name+'. '+status+'. '+(started?'Already funded; no additional charge.':'One-time cost '+cr(cost)+'. ')+(hours!==null?' Estimated '+hours+' hours with '+state.research.workforce.scientists+' scientists ('+R.researchRate(state,project)+' work units/hour, chief multiplier '+multiplier(R.leadershipMultiplier(state,'chiefScience',project.disciplines))+').':' Hire general scientists in R&D Workforce.')+(state.credits<cost?' Insufficient credits.':''):'All available research is complete, or no project is selected.';
+  $('researchSelection').textContent=project?project.name+'. '+status+'. '+requirementsText(project)+' '+(started?'Already funded; no additional charge.':'One-time cost '+cr(cost)+'. ')+(hours!==null?' Estimated '+hours+' hours with '+state.research.workforce.scientists+' scientists ('+R.researchRate(state,project)+' work units/hour, chief multiplier '+multiplier(R.leadershipMultiplier(state,'chiefScience',project.disciplines))+').':' Meet the listed requirements before starting or resuming.')+(state.credits<cost?' Insufficient credits.':''):'All available research is complete, or no project is selected.';
   renderProjectTable();
  } // updateSelection
  projectSelect.onchange=updateSelection;
@@ -64,8 +68,11 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  $('researchHireWorkers').onclick=()=>act(s=>C.changeWorkforce(s,kindSelect.value,quantity.valueAsNumber),'Hired '+quantity.valueAsNumber+' '+kindSelect.value+'.');
  $('researchDismissWorkers').onclick=()=>{
   const kind=kindSelect.value,n=quantity.valueAsNumber;
-  if(!confirm('Dismiss '+n+' '+kind+'? Future wages stop.'+(kind==='scientists'&&n===state.research.workforce.scientists?' Active research will pause; funded work is retained.':'')))return;
-  act(s=>C.changeWorkforce(s,kind,-n),'Dismissed '+n+' '+kind+'.');
+  const project=activeProject(),minimum=project?(kind==='scientists'?project.minScientists:project.minEngineers):0;
+  const pauses=!!project&&state.research.workforce[kind]-n<minimum;
+  const warning=pauses?' Active research will pause; funded work is retained.':'';
+  if(!confirm('Dismiss '+n+' '+kind+'? Future wages stop.'+warning))return;
+  act(s=>C.changeWorkforce(s,kind,-n),'Dismissed '+n+' '+kind+'.'+(pauses?' Active research paused; funded work retained.':''));
  }; // prevent accidental mass dismissal
  for(const [role,select,button] of leadershipControls){
   select.onchange=()=>{button.disabled=(select.value||null)===state.research.leaders[role];}; // explicitly commit changed selection
@@ -77,7 +84,7 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   if(state.active)return;
   const specialists=R.employedSpecialists(state),project=activeProject(),completed=R.researchProjects.filter(p=>R.hasResearch(state,p.id));
   const hours=project?R.researchHours(state,project):null;
-  const activeText=project?project.name+' — '+state.research.workforce.scientists+' scientists, Chief Science Officer: '+chiefName('chiefScience')+'; '+state.research.projects[project.id].work+' of '+project.work+' work units; '+hours+' hours remaining, estimated '+C.clockText(state.hour+hours)+'.':'No active research.';
+  const activeText=project?project.name+' — '+state.research.workforce.scientists+' scientists and '+state.research.workforce.engineers+' engineers, Chief Science Officer: '+chiefName('chiefScience')+'; '+state.research.projects[project.id].work+' of '+project.work+' work units; '+hours+' hours remaining, estimated '+C.clockText(state.hour+hours)+'.':'No active research.';
   statList($('researchOverviewStats'),[['Active project',activeText],['Completed projects',completed.length+' of '+R.researchProjects.length],['General scientists',String(state.research.workforce.scientists)],['General engineers',String(state.research.workforce.engineers)],['Chief Science Officer',chiefName('chiefScience')],['Chief Engineer',chiefName('chiefEngineering')],['R&D salaries per day',cr(R.workforcePay(state,'scientists')+R.workforcePay(state,'engineers')+R.specialistPay(state))],['Next total payroll',cr(C.payroll(state))+' in '+C.nextPayroll(state)+' hours']]);
   statList($('researchWorkforceStats'),Object.keys(R.workforceRules).flatMap(kind=>[
    [R.workforceRules[kind].label,String(state.research.workforce[kind])],[R.workforceRules[kind].label+' daily wages',cr(R.workforcePay(state,kind))],[R.workforceRules[kind].label+' per-person hire fee / daily wage',cr(R.workforceRules[kind].fee)+' / '+cr(R.workforceRules[kind].salary)]
@@ -87,7 +94,7 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   $('researchActive').textContent=activeText;
   $('researchPause').disabled=!project;$('researchUntilComplete').disabled=!project;
   $('researchUntilComplete').textContent=project?'Advance '+Math.min(24,hours)+' hours toward completion':'Advance to research completion';
-  const options=R.researchProjects.filter(p=>!R.hasResearch(state,p.id)&&(!p.requires||R.hasResearch(state,p.requires)));
+  const options=R.researchProjects.filter(p=>!R.hasResearch(state,p.id)); // allow selection of locked projects to inspect missing prerequisites
   selectOptions(projectSelect,options.map(p=>[p.id,p.name]),projectSelect.value||project?.id);
   projectSelect.disabled=!options.length;
   updateSelection();

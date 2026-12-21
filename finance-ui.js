@@ -1,7 +1,7 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=389';
-import * as R from './research.js?v=389';
-import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=389';
+import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3810';
+import * as R from './research.js?v=3810';
+import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=3810';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);

@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.10 — December 20, 2026
+- Research catalog and selection show explicit minimum scientist/engineer staffing, employed counts, required prior technologies and unmet prerequisites. Starting/resuming requires all gates, and cutting staffing below a minimum pauses an active project without any loss of paid progress.
+- Research schema v3 safely migrates v2 projects, pausing only underqualified active work without new hires, charges or revoked completed technologies. Existing research rates, financial bonuses, blueprint/prototype rewards and one-project workflow remain unchanged.
+
 ## 0.38.9 — December 20, 2026
 - Correct R&D to bulk nameless scientist and engineer workforces, separate named specialists, optional Chief Science Officer and Chief Engineer (one position per person), competency-based department multipliers, and distinct payroll/transaction categories.
 - Staff can research without a chief. General-worker count drives work, removing all scientists pauses work, and engineering potential output is calculated but manufacturing is deferred.
