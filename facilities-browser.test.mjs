@@ -24,6 +24,7 @@ for(const [type,viewport] of [[chromium,{width:1280,height:800}],[webkit,{width:
    assert.equal(await page.locator('#campaignPageViewport > [role="tabpanel"]:visible').count(),1);
    assert.equal(await page.locator('#facilityHire').isDisabled(),true);
    assert.equal(await page.getByLabel('Manage facility').inputValue(),'commercial');
+   assert.match(await page.locator('#facilityStats').textContent(),/New facility with one worker — estimated operating payback26 days/);
    await page.locator('#facilityBuild').focus();await page.keyboard.press('Enter');
    assert.match(await page.locator('#campaignStatus').textContent(),/construction started/i);
    assert.equal(await page.locator('#campaignBalance').textContent(),'7,500 CR');
@@ -33,6 +34,8 @@ for(const [type,viewport] of [[chromium,{width:1280,height:800}],[webkit,{width:
    const hire=page.getByRole('button',{name:'Hire and assign worker'});
    await hire.focus();await page.keyboard.press('Enter');
    assert.match(await page.locator('#facilityStats').textContent(),/Workers1 of 4/);
+   assert.match(await page.locator('#facilityStats').textContent(),/Total invested \(construction and recruitment\)2,600 CR/);
+   assert.match(await page.locator('#facilityStats').textContent(),/Projected cash break-even \(current staffing\)Day 28, 00:00/);
    for(let i=0;i<3;i++)await hire.click();
    assert.equal(await hire.isDisabled(),true);
    assert.match(await page.locator('#facilityStats').textContent(),/Full-staff bonusActive/);
@@ -45,9 +48,14 @@ for(const [type,viewport] of [[chromium,{width:1280,height:800}],[webkit,{width:
    assert.match(await page.locator('#companyDailyExpense').textContent(),/Facility worker wages300 CR/);
    await page.reload();await page.locator('#campaignBaseTab').click();
    assert.match(await page.locator('#facilityStats').textContent(),/Workers4 of 4/);
+   assert.match(await page.locator('#facilityStats').textContent(),/Lifetime operating profit \/ loss \(posted\)615 CR/);
+   assert.match(await page.locator('#facilityStats').textContent(),/Unrecovered investment2,285 CR/);
    await page.locator('#facilityDismiss').click();
    assert.equal(await hire.isDisabled(),false);
    assert.match(await page.locator('#facilityStats').textContent(),/Full-staff bonusInactive/);
+   assert.match(await page.locator('#facilityStats').textContent(),/Additional worker — change in daily net320 CR/);
+   await page.getByLabel('Manage facility').selectOption('laboratory');
+   assert.match(await page.locator('#facilityStats').textContent(),/Full staffing net per day-300 CR/);
    const shellFits=await page.evaluate(()=>document.documentElement.scrollHeight<=window.innerHeight+1&&document.documentElement.scrollWidth<=window.innerWidth+1);
    assert.ok(shellFits,'base page stays in the strategic viewport');
    assert.deepEqual(errors,[]);

@@ -1,6 +1,8 @@
 import * as C from './campaign.js?v=3813';
 import * as B from './facilities.js?v=3813';
+import {facilityFinance} from './facility-finance.js?v=3814';
 const cr=n=>n.toLocaleString('en-US')+' CR';
+const dayText=n=>n===null?'No positive daily net':(Number(n.toFixed(2))||'<0.01')+' days';
 export function initFacilities($,{act,selectOptions,statList}){
  let state=null;
  const select=$('facilitySelection');
@@ -8,6 +10,8 @@ export function initFacilities($,{act,selectOptions,statList}){
   const f=B.facilityById(select.value);
   if(!state||!f)return;
   const r=B.record(state,f.id),ready=B.built(state,f.id),n=B.staff(state,f.id),flow=B.rates(state,f.id);
+  const financial=facilityFinance(state,f.id);
+  const payback=!r?'Not constructed':financial.recovered?'Recovered':financial.breakEvenMinute!==null?C.clockText(financial.breakEvenMinute):f.income===0?'No direct income; benefit is productivity':ready?'No projected recovery at current staffing':'Awaiting completion and staffing';
   const locked=!!state.active;
   const status=!r?'Not constructed':ready?(n?'Operational':'Unstaffed'):'Under construction — '+C.durationText(r.readyMinute-state.minute)+' remaining';
   statList($('facilityStats'),[
@@ -15,7 +19,21 @@ export function initFacilities($,{act,selectOptions,statList}){
    ['Workers',n+' of '+f.capacity],['Staffing',Math.round(100*n/f.capacity)+'%'],['Full-staff bonus',n===f.capacity?'Active':'Inactive'],
    ['Recruitment per worker',cr(f.hire)],['Worker wage per day',cr(f.wage)],['Completed facility upkeep per day',cr(f.upkeep)],
    ['Current gross income per day',cr(flow.income)],['Current operating cost per day',cr(flow.wages+flow.upkeep)],
-   ['Current net per day',cr(flow.income-flow.wages-flow.upkeep)],...(f.id==='commercial'?[['Full staffing gross income per day',cr(f.income*(100+f.bonus)/100)]]:[['Current output bonus',B.bonusPercent(state,f.id)+'%']])
+   ['Current net per day',cr(financial.dailyNet)],
+   ['Total invested (construction and recruitment)',cr(financial.invested)],
+   ['Lifetime operating profit / loss (posted)',cr(financial.operatingProfit)],
+   ['Unrecovered investment',cr(financial.unrecovered)],['Projected cash break-even (current staffing)',payback],
+   ['Full staffing net per day',cr(financial.fullNet)],
+   ...(f.income>0?[
+    ['New facility with one worker — net per day',cr(financial.oneNet)],
+    ['New facility with one worker — estimated operating payback',dayText(financial.oneWorkerDays)],
+    ['New facility fully staffed — estimated operating payback',dayText(financial.fullStaffDays)],
+    ...(ready&&financial.nextWorkerNet!==null?[
+     ['Additional worker — change in daily net',cr(financial.nextWorkerNet)],
+     ['Additional worker — estimated recruitment payback',dayText(financial.nextWorkerDays)]
+    ]:[])
+   ]:[]),
+   ['Payback assumptions','Posted cash recovery occurs at midnight, including accrued income and costs. Operating payback estimates use steady staffing, exclude construction time and ignore indirect productivity benefits.'],...(f.id==='commercial'?[['Full staffing gross income per day',cr(f.income*(100+f.bonus)/100)]]:[['Current output bonus',B.bonusPercent(state,f.id)+'%']])
   ]); // aligned accessible stats
   $('facilityBuild').disabled=locked||!!r||state.credits<f.cost;
   $('facilityHire').disabled=locked||!ready||n>=f.capacity||state.credits<f.hire;
