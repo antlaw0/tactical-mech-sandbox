@@ -1,7 +1,7 @@
 // Native manufacturing controls; use existing validated campaign mutations and strategic clock.
-import * as C from './campaign.js?v=3811';
-import * as M from './manufacturing.js?v=3811';
-import * as R from './research.js?v=3811';
+import * as C from './campaign.js?v=3812';
+import * as M from './manufacturing.js?v=3812';
+import * as R from './research.js?v=3812';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 export function initManufacturing($,{act,selectOptions}){
@@ -12,7 +12,7 @@ export function initManufacturing($,{act,selectOptions}){
   const valid=recipe&&Number.isSafeInteger(n)&&n>=1&&n<=M.maxQuantity;
   const missing=recipe?M.productionRequirements(state,recipe):[];
   const cost=valid?n*recipe.unitCost:0,shop=valid?n*C.partPrice(partById(recipe.partId),state):0;
-  const hours=valid?M.productionHours(state,recipe,n):null;
+  const minutes=valid?M.productionMinutes(state,recipe,n):null;
   $('manufacturingStart').disabled=!!order||!valid||!!missing.length||state.credits<cost;
   $('manufacturingStart').textContent='Fund and manufacture '+(valid?n+' '+M.recipeName(recipe):'order');
   if(order){
@@ -20,7 +20,7 @@ export function initManufacturing($,{act,selectOptions}){
    $('manufacturingQuote').textContent='Current batch already paid: '+cr(order.quantity*funded.unitCost)+'. No additional production charge for resuming. Finish this order before funding another.';
    return;
   } // never imply an already paid order requires new credits
-  $('manufacturingQuote').textContent=recipe?M.recipeName(recipe)+'. Blueprint: '+(R.hasResearch(state,recipe.technology)?'Unlocked':'Locked — complete '+R.projectById(recipe.technology).name)+'. Engineers: '+state.research.workforce.engineers+' employed / '+recipe.minEngineers+' minimum. '+(valid?'Total production cost '+cr(cost)+'; buy from shop '+cr(shop)+'; gross savings '+cr(shop-cost)+' before wages and research costs. '+(hours===null?'Estimate unavailable until requirements are met.':'Estimated production time: '+hours+' hours at '+R.engineeringRate(state)+' work units/hour.'):'Enter a whole quantity from 1 to '+M.maxQuantity+'.')+(missing.length?' Requirements unmet: '+missing.join('; ')+'.':'')+(valid&&state.credits<cost?' Insufficient credits.':''):'No production blueprint selected.';
+  $('manufacturingQuote').textContent=recipe?M.recipeName(recipe)+'. Blueprint: '+(R.hasResearch(state,recipe.technology)?'Unlocked':'Locked — complete '+R.projectById(recipe.technology).name)+'. Engineers: '+state.research.workforce.engineers+' employed / '+recipe.minEngineers+' minimum. '+(valid?'Total production cost '+cr(cost)+'; buy from shop '+cr(shop)+'; gross savings '+cr(shop-cost)+' before wages and research costs. '+(minutes===null?'Estimate unavailable until requirements are met.':'Estimated production time: '+C.durationText(minutes)+' at '+R.engineeringRate(state)+' work units/hour.'):'Enter a whole quantity from 1 to '+M.maxQuantity+'.')+(missing.length?' Requirements unmet: '+missing.join('; ')+'.':'')+(valid&&state.credits<cost?' Insufficient credits.':''):'No production blueprint selected.';
  } // same catalog and price helpers used by campaign
  choice.onchange=quantity.oninput=updateQuote;
  $('manufacturingStart').onclick=()=>act(s=>C.startManufacturing(s,choice.value,quantity.valueAsNumber),'Manufacturing order funded and started.');
@@ -29,20 +29,20 @@ export function initManufacturing($,{act,selectOptions}){
  $('manufacturingHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one strategic hour.');
  $('manufacturingUntilComplete').onclick=()=>{
   const order=M.openOrder(state);if(!order||order.paused)return;
-  const hours=Math.min(24,M.productionHours(state,M.recipeByPart(order.partId),order.quantity,order.work));
-  if(hours>=C.nextPayroll(state)&&!confirm('Advance '+hours+' hours? Total payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
-  act(s=>C.advanceClock(s,hours),'Advanced '+hours+' strategic hours.');
+  const minutes=Math.min(1440,M.productionMinutes(state,M.recipeByPart(order.partId),order.quantity,order));
+  if(minutes>=C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Total payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
+  act(s=>C.advanceMinutes(s,minutes),'Advanced '+C.durationText(minutes)+'.');
  }; // research, production and payroll all advance together
  return next=>{
   state=next;
   const order=M.openOrder(state),last=state.manufacturing.orders.at(-1);
-  const recipe=order&&M.recipeByPart(order.partId),hours=order?M.productionHours(state,recipe,order.quantity,order.work):null;
+  const recipe=order&&M.recipeByPart(order.partId),minutes=order?M.productionMinutes(state,recipe,order.quantity,order):null;
   $('manufacturingActive').textContent=M.orderSummary(state);
-  $('manufacturingLast').textContent=!order&&last?('Last completed order: '+M.produced(last)+' × '+M.recipeName(M.recipeByPart(last.partId))+'; completed '+C.clockText(last.completedHour)+'.'):'';
+  $('manufacturingLast').textContent=!order&&last?('Last completed order: '+M.produced(last)+' × '+M.recipeName(M.recipeByPart(last.partId))+'; completed '+C.clockText(last.completedMinute)+'.'):'';
   $('manufacturingPause').disabled=!order||order.paused;
   $('manufacturingResume').disabled=!order||!order.paused||M.productionRequirements(state,recipe).length>0;
-  $('manufacturingUntilComplete').disabled=!order||order.paused||hours===null;
-  $('manufacturingUntilComplete').textContent=order&&!order.paused&&hours!==null?'Advance '+Math.min(24,hours)+' hours toward production completion':'Advance to production completion';
+  $('manufacturingUntilComplete').disabled=!order||order.paused||minutes===null;
+  $('manufacturingUntilComplete').textContent=order&&!order.paused&&minutes!==null?'Advance '+C.durationText(Math.min(1440,minutes))+' toward production completion':'Advance to production completion';
   selectOptions(choice,M.recipes.map(r=>[r.partId,M.recipeName(r)+(R.hasResearch(state,r.technology)?' — unlocked':' — locked')]),order?.partId??choice.value);
   choice.disabled=!!order;quantity.disabled=!!order;
   if(order)quantity.value=String(order.quantity);

@@ -12,7 +12,7 @@ jobs:
           node-version: '22'
       - run: node --experimental-default-type=module engine.test.mjs
       - run: node --experimental-default-type=module --test preset-matrix.test.mjs fog.test.mjs presentation.test.mjs sound-samples.test.mjs mission-layout.test.mjs music.test.mjs pilot-radio.test.mjs
-      - run: node --experimental-default-type=module --test campaign.test.mjs personnel.test.mjs developer-console.test.mjs finance.test.mjs research.test.mjs manufacturing.test.mjs
+      - run: node --experimental-default-type=module --test campaign.test.mjs personnel.test.mjs developer-console.test.mjs finance.test.mjs research.test.mjs manufacturing.test.mjs strategic-time.test.mjs
       - run: node --experimental-default-type=module --check main.js
       - run: node --experimental-default-type=module --check garage.js
       - run: node --experimental-default-type=module --check scenarios.js

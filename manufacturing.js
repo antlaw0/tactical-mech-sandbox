@@ -1,6 +1,7 @@
 // One funded production order at a time. Campaign owns payment and strategic time.
+import {validWork,workMinutes,addWork,workText,durationText,clockText} from './strategic-time.js?v=3812';
 import {partById} from './equipment.js?v=330';
-import {engineeringRate,hasResearch,projectById} from './research.js?v=3811';
+import {engineeringRate,hasResearch,projectById} from './research.js?v=3812';
 export const recipes=Object.freeze([
  Object.freeze({partId:'ceramic-plate',technology:'composite-materials',minEngineers:2,unitCost:1400,unitWork:100}) // provisional first production recipe
 ]); // catalog part IDs, not new tactical equipment
@@ -10,7 +11,7 @@ export const recipeName=recipe=>partById(recipe.partId).name;
 export const newManufacturing=()=>({version:1,orders:[]}); // additive independent save schema
 export function openOrder(s){
  const last=s.manufacturing?.orders.at(-1);
- return last&&last.completedHour===null?last:null;
+ return last&&last.completedMinute===null?last:null;
 } // at most one unfinished batch; paused batches retain their slot
 export const produced=order=>Math.floor(order.work/recipeByPart(order.partId).unitWork);
 export function productionRequirements(s,recipe){
@@ -20,14 +21,19 @@ export function productionRequirements(s,recipe){
  if(deficit>0)missing.push('hire '+deficit+' more general '+(deficit===1?'engineer':'engineers')+' ('+count+' employed; '+recipe.minEngineers+' required)');
  return missing;
 } // staffing gates both starting and continuing
-export function productionHours(s,recipe,quantity,work=0){
- const remaining=recipe.unitWork*quantity-work,rate=engineeringRate(s);
- if(remaining===0)return 0;
- if(!rate||productionRequirements(s,recipe).length)return null;
- return Math.ceil(remaining/rate);
-} // identical arithmetic to hourly progression
+export function productionMinutes(s,recipe,quantity,record){
+ if(record?.work===recipe.unitWork*quantity)return 0;
+ if(productionRequirements(s,recipe).length)return null;
+ return workMinutes(recipe.unitWork*quantity,engineeringRate(s),record);
+} // same exact arithmetic as progression
+export function nextDeliveryMinutes(s){
+ const order=openOrder(s);
+ if(!order||order.paused)return null;
+ const recipe=recipeByPart(order.partId);
+ return productionMinutes(s,recipe,produced(order)+1,order);
+} // advance to the next part, not necessarily batch completion
 export function orderStatus(s,order){
- if(order.completedHour!==null)return 'Completed';
+ if(order.completedMinute!==null)return 'Completed';
  if(order.paused){
   const missing=productionRequirements(s,recipeByPart(order.partId));
   return 'Paused'+(missing.length?' — '+missing.join('; '):'');
@@ -37,22 +43,22 @@ export function orderStatus(s,order){
 export function orderSummary(s){
  const order=openOrder(s);
  if(!order)return 'No open order.';
- const recipe=recipeByPart(order.partId),hours=productionHours(s,recipe,order.quantity,order.work);
- return recipeName(recipe)+' — '+orderStatus(s,order)+'; '+produced(order)+' of '+order.quantity+' delivered; '+order.work+' / '+(recipe.unitWork*order.quantity)+' work units; '+(hours===null?'requirements unmet':hours+' hours remaining'+(order.paused?' once resumed':''))+'.';
+ const recipe=recipeByPart(order.partId),minutes=productionMinutes(s,recipe,order.quantity,order);
+ return recipeName(recipe)+' — '+orderStatus(s,order)+'; '+produced(order)+' of '+order.quantity+' delivered; '+workText(order)+' / '+(recipe.unitWork*order.quantity)+' work units; '+(minutes===null?'requirements unmet':durationText(minutes)+' remaining'+(order.paused?' once resumed':', estimated '+clockText(s.minute+minutes)))+'.';
 } // readable summary shared by R&D and Company
 export function pauseUnqualifiedProduction(s){
  const order=openOrder(s);
  if(order&&productionRequirements(s,recipeByPart(order.partId)).length)order.paused=true;
 } // staffing changes do not forfeit paid materials
-export function progressManufacturing(s,hour){
+export function progressManufacturing(s,minutes){
  const order=openOrder(s);
  if(!order||order.paused)return;
  const recipe=recipeByPart(order.partId),before=produced(order);
- order.work=Math.min(recipe.unitWork*order.quantity,order.work+engineeringRate(s));
+ addWork(order,recipe.unitWork*order.quantity,engineeringRate(s),minutes);
  const delivered=produced(order);
  for(let i=before;i<delivered;i++)s.spares.push(order.partId); // each finished part delivered exactly once
- if(delivered===order.quantity)order.completedHour=hour;
-} // one simulated hour, independent of research
+ if(delivered===order.quantity)order.completedMinute=s.minute;
+} // one scheduled interval, independent of research
 export function producedBetween(previous,next){
  return (next.manufacturing?.orders??[]).flatMap((order,i)=>{
   const previousOrder=previous?.manufacturing?.orders[i];
@@ -73,17 +79,17 @@ export function validManufacturing(s){
  for(const [i,order] of m.orders.entries()){
   if(!order||order.id!=='manufacturing-'+(i+1))return false;
   const recipe=recipeByPart(order.partId);
-  if(!recipe||!integer(order.quantity)||order.quantity<1||order.quantity>maxQuantity||!integer(order.startedHour)||order.startedHour<previousCompletion||order.startedHour>s.hour||!hasResearch(s,recipe.technology)||s.research.projects[recipe.technology].completedHour>order.startedHour)return false;
+  if(!recipe||!integer(order.quantity)||order.quantity<1||order.quantity>maxQuantity||!integer(order.startedMinute)||order.startedMinute<previousCompletion||order.startedMinute>s.minute||!hasResearch(s,recipe.technology)||s.research.projects[recipe.technology].completedMinute>order.startedMinute)return false;
   const work=recipe.unitWork*order.quantity;
-  if(!integer(order.work)||order.work<0||order.work>work||typeof order.paused!=='boolean'||(order.work>0&&order.startedHour===s.hour))return false;
-  if(order.completedHour===null){
+  if(!validWork(order,work)||typeof order.paused!=='boolean'||((order.work>0||order.workRemainder>0)&&order.startedMinute===s.minute))return false;
+  if(order.completedMinute===null){
    if(i!==m.orders.length-1||order.work===work||(!order.paused&&productionRequirements(s,recipe).length))return false;
   }else{
-   if(!integer(order.completedHour)||order.completedHour<=order.startedHour||order.completedHour>s.hour||order.work!==work||order.paused)return false;
-   previousCompletion=order.completedHour;
+   if(!integer(order.completedMinute)||order.completedMinute<=order.startedMinute||order.completedMinute>s.minute||order.work!==work||order.paused)return false;
+   previousCompletion=order.completedMinute;
   } // exact completed versus unfinished state
   const payment=payments[i];
-  if(payment.reference!==order.id||payment.hour!==order.startedHour||payment.amount!==-order.quantity*recipe.unitCost||payment.entityId!==order.partId)return false;
+  if(payment.reference!==order.id||payment.minute!==order.startedMinute||payment.amount!==-order.quantity*recipe.unitCost||payment.entityId!==order.partId)return false;
  } // every funded order has exactly one ledger charge, in chronological order
  return true;
 } // validManufacturing

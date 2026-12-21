@@ -1,3 +1,4 @@
+import {validWork,workMinutes,addWork} from './strategic-time.js?v=3812';
 // Research catalog and pure progression helpers. All paid mutations are owned by campaign.js.
 export const disciplines=Object.freeze([
  ['materials','Materials Science'],['mechanical','Mechanical Engineering'],['computing','Computer Science'],['logistics','Logistics'],['weapons','Weapons Systems']
@@ -43,7 +44,7 @@ export function leadershipMultiplier(s,role,keys){
 } // leadershipMultiplier
 export const engineeringMultiplier=s=>leadershipMultiplier(s,'chiefEngineering',['mechanical','logistics']);
 export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)); // production capacity for manufacturing orders
-export const hasResearch=(s,id)=>Number.isSafeInteger(s?.research?.projects?.[id]?.completedHour);
+export const hasResearch=(s,id)=>Number.isSafeInteger(s?.research?.projects?.[id]?.completedMinute);
 export const blueprints=s=>researchProjects.filter(p=>p.blueprint&&hasResearch(s,p.id)).map(p=>p.blueprint);
 export const completedBetween=(previous,next)=>researchProjects.filter(p=>hasResearch(next,p.id)&&!hasResearch(previous,p.id));
 export function researchRate(s,project){
@@ -58,9 +59,10 @@ export function missingRequirements(s,project){
  } // minimums gate starting and continuing, not the work-rate formula
  return missing;
 } // missingRequirements
-export function researchHours(s,project){
- const remaining=project.work-(s.research.projects[project.id]?.work??0),rate=researchRate(s,project);
- return remaining===0?0:rate&&!missingRequirements(s,project).length?Math.ceil(remaining/rate):null;
+export function researchMinutes(s,project){
+ const entry=s.research.projects[project.id],rate=researchRate(s,project);
+ if(hasResearch(s,project.id))return 0;
+ return missingRequirements(s,project).length?null:workMinutes(project.work,rate,entry);
 } // no estimate before all prerequisites are met
 export function researchStatus(s,project){
  if(hasResearch(s,project.id))return 'Completed';
@@ -87,13 +89,13 @@ export function validResearch(s,schemaVersion=3){
  if(new Set(Object.values(roster).map(p=>p.callsign.toLowerCase())).size!==Object.keys(roster).length)return false;
  for(const [id,record] of Object.entries(r.projects)){
   const p=projectById(id);
-  if(!p||!record||!integer(record.work)||record.work<0||record.work>p.work||!integer(record.startedHour)||record.startedHour<0||record.startedHour>s.hour)return false;
-  if(p.requires.some(id=>!hasResearch(s,id)||s.research.projects[id].completedHour>record.startedHour))return false;
+  if(!p||!record||!validWork(record,p.work)||!integer(record.startedMinute)||record.startedMinute<0||record.startedMinute>s.minute||(record.startedMinute===s.minute&&(record.work>0||record.workRemainder>0)))return false;
+  if(p.requires.some(id=>!hasResearch(s,id)||s.research.projects[id].completedMinute>record.startedMinute))return false;
   if(record.work===p.work){
-   if(!integer(record.completedHour)||record.completedHour<=record.startedHour||record.completedHour>s.hour)return false;
-  }else if(record.completedHour!==null)return false;
+   if(!integer(record.completedMinute)||record.completedMinute<=record.startedMinute||record.completedMinute>s.minute)return false;
+  }else if(record.completedMinute!==null)return false;
   const payments=s.ledger.filter(row=>row.reference==='research-'+id&&row.category==='research');
-  if(payments.length!==1||payments[0].amount!==-p.cost||payments[0].hour!==record.startedHour)return false;
+  if(payments.length!==1||payments[0].amount!==-p.cost||payments[0].minute!==record.startedMinute)return false;
  } // paid-once projects and valid timestamps
  if(r.active===null)return true;
  if(!record(r.active)||!Object.hasOwn(r.projects,r.active.projectId)||hasResearch(s,r.active.projectId))return false;
@@ -101,12 +103,12 @@ export function validResearch(s,schemaVersion=3){
  if(schemaVersion===2)return r.workforce.scientists>0; // historical active requirement
  return missingRequirements(s,projectById(r.active.projectId)).length===0;
 } // validate research state independently from tactical protocol
-export function progressResearch(s,hour){
+export function progressResearch(s,minutes){
  const active=s.research.active;
  if(!active)return;
  const project=projectById(active.projectId),entry=s.research.projects[project.id];
- entry.work=Math.min(project.work,entry.work+researchRate(s,project));
+ addWork(entry,project.work,researchRate(s,project),minutes);
  if(entry.work!==project.work)return;
- entry.completedHour=hour;s.research.active=null;
+ entry.completedMinute=s.minute;s.research.active=null;
  if(project.blueprint)s.spares.push(project.blueprint); // one prototype, ownership separate from knowledge
-} // one simulated hour; never use wall-clock time
+} // one scheduled interval; never use wall-clock time

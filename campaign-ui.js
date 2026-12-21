@@ -1,18 +1,18 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3811';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3812';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=3811';
+import * as C from './campaign.js?v=3812';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=3811';
-import * as R from './research.js?v=3811';
-import * as M from './manufacturing.js?v=3811';
-import {initFinance} from './finance-ui.js?v=3811';
-import {missionProjection} from './finance.js?v=3811';
+import {initResearch} from './research-ui.js?v=3812';
+import * as R from './research.js?v=3812';
+import * as M from './manufacturing.js?v=3812';
+import {initFinance} from './finance-ui.js?v=3812';
+import {missionProjection} from './finance.js?v=3812';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
-import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=383';
+import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=3812';
 export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
@@ -121,10 +121,10 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignSquadHint').textContent=count>5?'Select at most five operational assigned mechs.':count===0?'No operational assigned mechs selected. Assign a pilot or recover a hull.':count+' operational mech'+(count===1?'':'s')+' selected. Select up to five; accepting deploys immediately.';
  } // keep row actions in sync
  function payrollWarning(c){
-  const projection=missionProjection(state.hour,c);
-  if(projection.remaining===0)return 'Payroll due on return';
+  const projection=missionProjection(state.minute,c);
+  if(projection.remainingMinutes===0)return 'Payroll due on return';
   if(projection.payrollDue)return 'Payroll due during mission';
-  return projection.remaining+' h before payroll';
+  return C.durationText(projection.remainingMinutes)+' before payroll';
  } // recompute against the current strategic clock
  function showMissionDetails(c,invoker){
   const map=scenarioById(c.map),title=C.contractTitle(c);
@@ -140,13 +140,13 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    ...(c.objects?c.objects.map(o=>o.name+': '+String.fromCharCode(65+o.y)+(o.x+1)+', '+o.hp+' armor.'):[]),
    'Sponsor: '+c.sponsor,
    'Battlefield: '+map.name+', '+map.width+' columns by '+map.height+' rows.',
-   'Operational duration: '+c.hours+' strategic hours. Estimated return: '+C.clockText(missionProjection(state.hour,c).returnHour)+'.',
+   'Operational duration: '+c.hours+' strategic hours. Estimated return: '+C.clockText(missionProjection(state.minute,c).returnMinute)+'.',
    'Visibility: '+(map.fog?'Fog of war; locate contacts using sensors and visual reconnaissance.':'Full battlefield visibility once deployed.')
   ]);
   $('campaignMissionIntel').textContent='Estimated force: '+c.enemies.length+' hostile mech'+(c.enemies.length===1?'':'s')+'. Exact types, equipment and positions have not been disclosed in the briefing.';
   lines($('campaignMissionRewards'),[
    'Victory payment: '+number(c.reward)+'.',
-   'Gross victory reward per strategic hour: '+number(Math.round(missionProjection(state.hour,c).grossPerHour))+'/hour (before bonuses and expenses).',
+   'Gross victory reward per strategic hour: '+number(Math.round(missionProjection(state.minute,c).grossPerHour))+'/hour (before bonuses and expenses).',
    'Defeat, draw or abandonment: no contract payment.',
    'Ammunition consumption is deducted at settlement: '+Object.entries(C.ammoPrices).map(([type,price])=>type+' '+number(price)+' per round').join('; ')+'. Energy weapons have no per-shot charge.',
    'Payroll deadline if deployed now: '+payrollWarning(c)+'. Scheduled payroll and upkeep '+number(C.payroll(state))+'; due charges apply even without a victory.',
@@ -176,7 +176,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
     const status=C.missionStatus(state,c);
     const row=document.createElement('tr'),title=C.contractTitle(c);
     const name=document.createElement('th');name.scope='row';name.textContent=title+(c.category?' — '+status:'')+(C.recommendedSquad(c)?' — recommended '+C.recommendedSquad(c):'');row.append(name);
-    for(const value of [c.sponsor,number(c.reward),c.hours+' h',Math.round(missionProjection(state.hour,c).grossPerHour).toLocaleString('en-US')]){
+    for(const value of [c.sponsor,number(c.reward),c.hours+' h',Math.round(missionProjection(state.minute,c).grossPerHour).toLocaleString('en-US')]){
      const cell=document.createElement('td');cell.textContent=value;row.append(cell);
     } // public columns
     const deadline=document.createElement('td');deadline.dataset.payrollMission=c.id;row.append(deadline); // clock-dependent cell updated below
@@ -202,7 +202,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    } // mission categories
    renderedBoard=boardKey;
   } // preserve controls and focus across unrelated campaign updates
-  $('campaignMissionFinanceHint').textContent='Next payroll: '+number(C.payroll(state))+' in '+C.nextPayroll(state)+' hours. Gross CR/hour assumes victory, excluding costs and bonuses.';
+  $('campaignMissionFinanceHint').textContent='Next payroll: '+number(C.payroll(state))+ ' in '+C.durationText(C.nextPayrollMinutes(state))+'. Gross CR/hour assumes victory, excluding costs and bonuses.';
   for(const cell of section.querySelectorAll('[data-payroll-mission]')){
    const mission=C.contractById(state,cell.dataset.payrollMission);cell.textContent=payrollWarning(mission);
   } // update deadlines without recreating mission buttons or losing focus
@@ -366,8 +366,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // renderAssignments
  function renderPersonnel(){
   const roster=Object.values(state.pilots);
-  $('campaignPayroll').textContent='Pilot wages '+number(Object.values(state.pilots).reduce((n,p)=>n+p.salary,0))+' per day; total company payroll and upkeep '+number(C.payroll(state))+'. Next payroll in '+C.nextPayroll(state)+' hours.';
-  $('campaignRecruitmentTime').textContent=state.recruitment.candidates.length+' candidates. Next refresh in '+(state.recruitment.nextRefresh-state.hour)+' strategic hours ('+C.clockText(state.recruitment.nextRefresh)+').';
+  $('campaignPayroll').textContent='Pilot wages '+number(Object.values(state.pilots).reduce((n,p)=>n+p.salary,0))+' per day; total company payroll and upkeep '+number(C.payroll(state))+'. Next payroll in '+C.durationText(C.nextPayrollMinutes(state))+'.';
+  $('campaignRecruitmentTime').textContent=state.recruitment.candidates.length+' candidates. Next refresh in ' +C.durationText(state.recruitment.nextRefreshMinute-state.minute)+' ('+C.clockText(state.recruitment.nextRefreshMinute)+').';
   peopleRows($('campaignRosterRows'),roster,false);peopleRows($('campaignRecruitRows'),state.recruitment.candidates,true);
   selectOptions($('campaignAssignPilot'),roster.map(p=>[p.id,pilotName(p)]));
   renderAssignments(true);
@@ -405,14 +405,15 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(!state||!usable)return;
   $('campaignCompanyName').textContent=state.name;
   $('campaignBalance').textContent=number(state.credits);
-  $('campaignTime').textContent=C.clockText(state.hour)+' — paused';
-  $('campaignNextEvent').textContent='Next daily upkeep and personnel payroll in '+C.nextPayroll(state)+' hours: '+number(C.payroll(state))+'.';
+  $('campaignTime').textContent=C.clockText(state.minute)+' — paused';
+  $('campaignNextEvent').textContent='Next daily upkeep and personnel payroll in '+C.durationText(C.nextPayrollMinutes(state))+': '+number(C.payroll(state))+'.';
   $('campaignPending').hidden=!state.active;
   $('campaignOperations').hidden=!!state.active;
   $('campaignGarageContent').hidden=!!state.active;
   $('campaignGarageLocked').hidden=!state.active;
   $('campaignClockControls').hidden=!!state.active;
   $('campaignClockLocked').hidden=!state.active;
+  $('campaignScheduledEvent').textContent='Advance '+C.durationText(C.nextEventMinutes(state))+' to next scheduled event';
   $('campaignPersonnelLocked').hidden=!state.active;
   $('campaignPersonnelContent').hidden=!!state.active;
   if(state.active){
@@ -437,7 +438,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  function act(operation,message,cues=[]){
   try{
    const focus=document.activeElement,previous=state;save(operation(state),cues);render();
-   status(message+developmentAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.hour)+'.');
+   status(message+developmentAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.minute)+'.');
    if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
@@ -589,9 +590,16 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(act(()=>C.newCampaign($('campaignName').value),'Company created. Campaign saved.'))$('campaignCompanyName').focus();
  }; // create one local campaign
  // Squad controls are generated from owned hulls.
+ $('campaignQuarterHour').onclick=()=>act(s=>C.advanceMinutes(s,15),'Advanced 15 minutes. Campaign saved.');
+ $('campaignSixHours').onclick=()=>act(s=>C.advanceClock(s,6),'Advanced six hours. Campaign saved.');
+ $('campaignScheduledEvent').onclick=()=>{
+  const minutes=C.nextEventMinutes(state);
+  if(minutes===C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Payroll of '+number(C.payroll(state))+' is due at the next event.'))return;
+  act(s=>C.advanceMinutes(s,minutes),'Advanced to next scheduled event. Campaign saved.');
+ }; // warn if a generic event advance reaches payroll
  $('campaignHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour. Campaign saved.');
  $('campaignDay').onclick=()=>act(s=>C.advanceClock(s,24),'Advanced one day; daily expenses recorded. Campaign saved.');
- $('campaignEvent').onclick=()=>act(s=>C.advanceClock(s,C.nextPayroll(s)),'Advanced to payroll; daily expenses recorded. Campaign saved.');
+ $('campaignEvent').onclick=()=>act(s=>C.advanceMinutes(s,C.nextPayrollMinutes(s)),'Advanced to payroll; daily expenses recorded. Campaign saved.');
  $('campaignMech').onchange=renderShop;
  $('campaignSlot').onchange=renderShopChoices;
  $('campaignPart').onchange=renderPart;

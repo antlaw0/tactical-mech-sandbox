@@ -81,7 +81,7 @@ test('locked main mission developer replay does not manufacture prerequisites; l
 
 test('recruit refresh does not advance clock or reuse IDs; pilot skills, grants, assignments, repair and normal time',()=>{
  let s=fresh(),oldIds=s.recruitment.candidates.map(p=>p.id);
- s=run(s,'refresh recruits');assert.equal(s.hour,0);assert.equal(s.recruitment.nextRefresh,72);
+ s=run(s,'refresh recruits');assert.equal(s.minute,0);assert.equal(s.recruitment.nextRefreshMinute,4320);
  assert.ok(s.recruitment.candidates.every(p=>!oldIds.includes(p.id)));
  const candidate=s.recruitment.candidates[0];
  s=run(s,'hire recruit '+candidate.id);assert.equal(s.credits,10000);
@@ -92,7 +92,7 @@ test('recruit refresh does not advance clock or reuse IDs; pilot skills, grants,
  s.mechs['mech-1'].hp-=3;
  s=run(s,'repair all');assert.equal(s.mechs['mech-1'].hp,C.mechOffers()[0].armor);
  const prior=s.recruitment.candidates.map(p=>p.id);s=run(s,'advance time 72');
- assert.equal(s.hour,72);assert.equal(s.recruitment.nextRefresh,144);assert.ok(!s.recruitment.candidates.some(p=>prior.includes(p.id)||p.id===candidate.id));
+ assert.equal(s.minute,4320);assert.equal(s.recruitment.nextRefreshMinute,8640);assert.ok(!s.recruitment.candidates.some(p=>prior.includes(p.id)||p.id===candidate.id));
  assert.equal(s.credits,10000-3*C.payroll(s));
  s=run(s,'assign pilot '+candidate.id+' to reserve');assert.equal(s.pilots[candidate.id].mechId,null);
  s=run(s,'dismiss pilot '+candidate.id);assert.ok(s.mechs['mech-1']);assert.ok(!s.pilots[candidate.id]);

@@ -69,11 +69,11 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   await page.locator('#researchAppointScience').click();
   await page.locator('#researchProjectsTab').click();
   await page.locator('#researchProject').selectOption('field-maintenance');
-  assert.match(await page.locator('#researchSelection').textContent(),/5 hours with 5 scientists/);
+  assert.match(await page.locator('#researchSelection').textContent(),/4 hours, 43 minutes with 5 scientists/);
   await page.locator('#researchAssign').click();
   assert.equal(await page.locator('#campaignBalance').textContent(),'7,200 CR');
   await page.locator('#researchHour').click();
-  assert.match(await page.locator('#researchActive').textContent(),/85 of 400 work units; 4 hours remaining/);
+  assert.match(await page.locator('#researchActive').textContent(),/85 of 400 work units; 3 hours, 43 minutes remaining/);
   await page.locator('#researchPause').click();
   assert.match(await page.locator('#researchProjectRows').textContent(),/Paused/);
   await page.reload();
@@ -83,6 +83,7 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   await page.locator('#researchAssign').click();assert.equal(await page.locator('#campaignBalance').textContent(),'7,200 CR');
   await page.locator('#researchUntilComplete').click();
   assert.match(await page.locator('#campaignStatus').textContent(),/Research completed: Field maintenance protocols/);
+  assert.match(await page.locator('#campaignTime').textContent(),/Day 1, 04:43/);
   assert.match(await page.locator('#researchProjectRows').textContent(),/Composite armor engineeringAvailable/);
   await page.locator('#researchProject').selectOption('composite-materials');
   await page.locator('#researchAssign').click();await page.locator('#researchHour').click();
@@ -136,6 +137,14 @@ test('Research tabs, keyboard, funding, completion, reload, rename and finance i
   assert.match(await page.locator('#researchBlueprints').textContent(),/Ceramic armor plating.*owned spare copies: 3/);
   await page.locator('#campaignAdministrationTab').click();
   assert.match(await page.locator('#companyDailyExpense').textContent(),/Manufacturing2,800 CR/);
+  await page.locator('#campaignClockTab').click();
+  const priorMinute=await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute);
+  await page.locator('#campaignQuarterHour').focus();await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute),priorMinute+15);
+  assert.match(await page.locator('#campaignStatus').textContent(),/Advanced 15 minutes/);
+  assert.match(await page.locator('#campaignScheduledEvent').textContent(),/to next scheduled event/);
+  await page.reload();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')).minute),priorMinute+15);
 
   await page.locator('#campaignResearchTab').click();await page.locator('#researchPersonnelTab').click();
   await page.locator('#researchWorkforceKind').selectOption('engineers');

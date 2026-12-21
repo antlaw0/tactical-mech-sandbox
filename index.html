@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.11 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.12 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -290,9 +290,12 @@
 <p id="campaignNextEvent"></p><p id="campaignClockLocked" hidden>Strategic time cannot be advanced while a deployment is accepted.</p><div id="campaignClockControls">
 <h3>Strategic time</h3>
 <p>Time stays paused between actions. Advancing time or completing an operation processes daily salary and upkeep charges. No offline progression.</p>
+<button id="campaignQuarterHour" type="button">Advance 15 minutes</button>
 <button id="campaignHour" type="button">Advance 1 hour</button>
-<button id="campaignDay" type="button">Advance 1 day</button>
-<button id="campaignEvent" type="button">Advance to next payroll</button>
+<button id="campaignSixHours" type="button">Advance 6 hours</button>
+<button id="campaignDay" type="button">Advance 24 hours</button>
+<button id="campaignScheduledEvent" type="button">Advance to next scheduled event</button>
+<button id="campaignEvent" type="button">Advance to next day / payroll</button>
 </div>
 </div>
 <div id="campaignTransactionsPanel" role="tabpanel" aria-labelledby="campaignTransactionsTab" hidden class="campaignPage">
@@ -420,7 +423,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=3811"></script></body></html>
+<script type="module" src="main.js?v=3812"></script></body></html>
 
 
 

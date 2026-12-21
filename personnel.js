@@ -1,3 +1,4 @@
+import {nextRecruitment} from './strategic-time.js?v=3812';
 // Persistent procedural pilots; no combat RNG or wall-clock use.
 export const skills=Object.freeze([
  ['ballistics','Ballistics'],['energy','Energy Weapons'],['ordnance','Ordnance'],['melee','Melee Combat'],
@@ -104,5 +105,5 @@ export function refreshRecruits(state,early=false){
   candidates.push({id,...identity(r),callsign,background:general?'Generalist':profile[0],voice,ratings,fee,salary,mechId:null,missions:0,victories:0,starter:false}); // offer
  } // six persistent offers
  state.recruitment.candidates=candidates;
- state.recruitment.nextRefresh=(Math.floor(state.hour/72)+1)*72;
+ state.recruitment.nextRefreshMinute=nextRecruitment(state.minute);
 } // refreshRecruits

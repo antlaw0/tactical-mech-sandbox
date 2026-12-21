@@ -1,7 +1,7 @@
 // Strategic developer command grammar, read-only lookups and validated save transactions.
-import * as C from './campaign.js?v=3811';
+import * as C from './campaign.js?v=3812';
 import {catalog} from './equipment.js?v=330';
-import {skills,pilotName} from './personnel.js?v=383';
+import {skills,pilotName} from './personnel.js?v=3812';
 
 export const debugUndoKey='tactical-mech.campaign.debug.undo.v1';
 export const debugHistoryKey='tactical-mech.campaign.debug.history.v1';
@@ -66,7 +66,7 @@ const helpSections={
  credits:[
   'add credits <amount> — add positive whole CR to ledger.',
   'remove credits <amount> — subtract positive whole CR (may create debt).',
-  'advance time <hours> — advance 1–720 simulated hours, processing normal payroll and recruitment events.'
+  'advance time <hours> or advance time <minutes> minutes — advance up to 720 simulated hours, processing normal scheduled events.'
  ], // money and time
  personnel:[
   'lookup pilots [name or ID] — list employed pilots and assignments.',
@@ -125,7 +125,7 @@ export function parseDeveloperCommand(state,input,developerMode=false){
  if(lower==='help'||lower.startsWith('help '))return {kind:'read',message:developerHelp(text.slice(4))}; // help does not require campaign
  check(state,'Create or load a valid campaign first.');
  if(lower==='undo')return {kind:'undo',confirm:'Undo the last developer change? This cannot undo ordinary gameplay.'};
- if(lower==='status')return {kind:'read',message:state.name+'. '+num(state.credits)+' CR. '+C.clockText(state.hour)+'. '+Object.keys(state.mechs).length+' hulls; '+C.deployable(state).length+' deployable. '+Object.keys(state.pilots).length+' employed pilots; '+state.recruitment.candidates.length+' recruits. '+(state.active?'Accepted deployment: '+state.active.id+'. Mutations locked.':'No active deployment.')};
+ if(lower==='status')return {kind:'read',message:state.name+'. '+num(state.credits)+' CR. '+C.clockText(state.minute)+'. '+Object.keys(state.mechs).length+' hulls; '+C.deployable(state).length+' deployable. '+Object.keys(state.pilots).length+' employed pilots; '+state.recruitment.candidates.length+' recruits. '+(state.active?'Accepted deployment: '+state.active.id+'. Mutations locked.':'No active deployment.')};
  const lookup=text.match(/^(?:lookup|list)\s+(\S+)(?:\s+(.*))?$/i);
  if(lookup){
   const kind=categories[lookup[1].toLowerCase()];check(typeof kind==='string','Unknown lookup category. Type help console.');
@@ -170,6 +170,11 @@ export function parseDeveloperCommand(state,input,developerMode=false){
   const params=skillTarget(state,m[1]);return {kind:'edit',edit:{type:'pilot-skill',...params},message:state.pilots[params.id].callsign+' '+skills.find(([id])=>id===params.skill)[1]+' set to '+params.rating+'.'};
  } // skill edit
  if((m=text.match(/^advance time (.+)$/i))){
+  const exact=m[1].match(/^(\d+)\s+(?:minutes?|min)$/i);
+  if(exact){
+   const minutes=positive(exact[1],43200),duration=C.durationText(minutes);
+   return {kind:'edit',edit:{type:'time',minutes},message:'Advanced '+duration+'. Normal scheduled events processed.',confirm:'Advance '+duration+', including any scheduled payroll?'};
+  } // explicit minute suffix; historical bare values are still hours
   const hours=positive(m[1],720);return {kind:'edit',edit:{type:'time',hours},message:'Advanced '+hours+' strategic hours. Normal scheduled expenses and recruitment processed.',confirm:'Advance '+hours+' simulated hours, including normal payroll?'};
  } // time edit
  throw Error('Unknown developer command. Type help for command categories.');
@@ -195,8 +200,18 @@ export function undoDeveloperEdit(storage,state,expectedRaw,developerMode=false)
  check(storage.getItem(C.campaignKey)===expectedRaw,'Campaign changed in another tab. Reload before continuing.');
  const raw=storage.getItem(debugUndoKey);check(raw,'No developer change to undo.');
  const backup=JSON.parse(raw);
- check(backup.after===expectedRaw,'Campaign has changed since the last developer edit; undo is unavailable.');
- const before=C.validateCampaign(JSON.parse(backup.before));check(!before.active,'Cannot restore an active deployment.');
+ // A clock migration changes serialized bytes, not gameplay. Preserve undo only if the
+ // migrated historic after-image still exactly matches the current saved campaign.
+ let matches=backup.after===expectedRaw,legacyTime=false;
+ if(!matches){
+  try{
+   const after=JSON.parse(backup.after);
+   legacyTime=after.timeVersion===undefined;
+   matches=legacyTime&&JSON.stringify(C.migrateCampaign(after))===expectedRaw;
+  }catch{/* malformed or stale backup is not eligible */} // do not modify either save
+ } // compare the exact validated after-image
+ check(matches,'Campaign has changed since the last developer edit; undo is unavailable.');
+ const before=legacyTime?C.migrateCampaign(JSON.parse(backup.before)):C.validateCampaign(JSON.parse(backup.before));check(!before.active,'Cannot restore an active deployment.');
  const saved=C.writeCampaign(storage,before,expectedRaw);
  try{storage.setItem(debugUndoKey,'');}catch{/* stale backup cannot be applied twice */} // best effort cleanup
  return {state:before,raw:saved};

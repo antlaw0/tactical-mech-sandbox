@@ -12,7 +12,7 @@ const hire=(s=workers(),id='scientist-ion')=>C.assignLeader(C.hireSpecialist(s,i
 const start=(s,id='field-maintenance')=>C.assignResearch(s,id);
 const complete=(s,id)=>{
  const active=start(s,id),project=R.projectById(id);
- return C.advanceClock(active,R.researchHours(active,project));
+ return C.advanceMinutes(active,R.researchMinutes(active,project));
 }; // same forecast used in UI
 const clone=s=>JSON.parse(JSON.stringify(s));
 
@@ -35,10 +35,10 @@ test('unnamed hiring and dismissal, named chiefs, exclusive assignments and payr
  let s=start(hired);assert.equal(s.credits,7400);
  const p=R.projectById('field-maintenance');
  assert.equal(R.researchRate(staff,p),50);assert.equal(R.researchRate(s,p),85);
- assert.equal(R.researchHours(s,p),5);
+ assert.equal(R.researchMinutes(s,p),283);
  s=C.advanceClock(s,2);assert.equal(s.research.projects[p.id].work,170);
  s=C.pauseResearch(s);s=C.advanceClock(s,2);assert.equal(s.research.projects[p.id].work,170);
- s=hire(s,'scientist-flux');s=start(s,p.id);assert.equal(R.researchHours(s,p),4);
+ s=hire(s,'scientist-flux');s=start(s,p.id);assert.equal(R.researchMinutes(s,p),220);
  s=C.advanceClock(s,1);assert.equal(s.research.projects[p.id].work,233);
  s=start(s,'supply-logistics');assert.equal(R.researchStatus(s,p),'Paused');
  const balance=s.credits;s=start(s,p.id);assert.equal(s.credits,balance);
@@ -55,11 +55,11 @@ test('unnamed hiring and dismissal, named chiefs, exclusive assignments and payr
 
 test('general scientists alone progress projects; leaders alone cannot research or manufacture',()=>{
  const p=R.projectById('field-maintenance'),chiefOnly=C.assignLeader(C.hireSpecialist(fresh(),'scientist-ion'),'chiefScience','scientist-ion');
- assert.equal(R.researchRate(chiefOnly,p),0);assert.equal(R.researchHours(chiefOnly,p),null);
+ assert.equal(R.researchRate(chiefOnly,p),0);assert.equal(R.researchMinutes(chiefOnly,p),null);
  assert.throws(()=>start(chiefOnly),/general scientist/);
  const solo=workers(fresh(),4);
- assert.equal(R.researchRate(solo,p),40);assert.equal(R.researchHours(solo,p),10);
- const next=C.advanceClock(start(solo),10);assert.equal(next.research.projects[p.id].completedHour,10);
+ assert.equal(R.researchRate(solo,p),40);assert.equal(R.researchMinutes(solo,p),600);
+ const next=C.advanceClock(start(solo),10);assert.equal(next.research.projects[p.id].completedMinute,600);
  const engineering=C.assignLeader(chiefOnly,'chiefEngineering','scientist-ion');
  assert.equal(R.engineeringRate(engineering),0);
 }); // leadership is optional and creates no work without employees
@@ -71,7 +71,9 @@ test('legacy v1 named scientists migrate to specialists, active chief and free w
  }; // authentic legacy named recruitment and one-time project funding
  post('Hire Iris "Legacy" Vale',-1500,'hire-scientist-ion','scienceHire','scientist-ion');
  post('Research: Field maintenance protocols',-600,'research-field-maintenance','research','field-maintenance');
- old.hour=2;
+ delete old.timeVersion;old.hour=2;delete old.minute;
+ old.recruitment.nextRefresh=old.recruitment.nextRefreshMinute/60;delete old.recruitment.nextRefreshMinute;
+ for(const row of old.ledger){row.hour=row.minute/60;delete row.minute;} // old timestamp shape
  old.research={version:1,scientists:{'scientist-ion':{callsign:'Legacy'}},projects:{'field-maintenance':{work:170,startedHour:0,completedHour:null}},active:{projectId:'field-maintenance',scientistId:'scientist-ion'}};
  const disk=new Map([[C.campaignKey,JSON.stringify(old)]]),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
  const {state,migrationMessage}=C.readCampaign(storage);
@@ -79,19 +81,19 @@ test('legacy v1 named scientists migrate to specialists, active chief and free w
  assert.equal(state.research.version,3);assert.equal(state.credits,old.credits);
  assert.equal(state.research.workforce.scientists,5);assert.equal(state.research.leaders.chiefScience,'scientist-ion');
  assert.equal(R.employedSpecialists(state)[0].callsign,'Legacy');
- assert.deepEqual(state.research.projects,old.research.projects);
+ assert.deepEqual(state.research.projects,{'field-maintenance':{work:170,workRemainder:0,startedMinute:0,completedMinute:null}});
  assert.deepEqual(state.research.active,{projectId:'field-maintenance'});
  assert.equal(state.ledger.length,old.ledger.length);assert.equal(state.ledger.at(-1).balance,old.credits);
  assert.equal(state.ledger[1].category,'specialistHire');assert.equal(state.credits,7900);
  assert.deepEqual(C.readCampaign(storage).state,state);
- assert.equal(C.advanceClock(state,3).research.projects['field-maintenance'].completedHour,5);
+ assert.equal(C.advanceClock(state,3).research.projects['field-maintenance'].completedMinute,283);
 }); // one-time atomic migration, no duplicate hiring fees
 
 test('minimum headcounts and completed prerequisites gate funding and resuming without double charges',()=>{
  const base=fresh(),field=R.projectById('field-maintenance'),armor=R.projectById('composite-materials');
  let s=workers(base,2);
  assert.match(R.researchStatus(s,field),/Locked.*hire 1 more general scientist/);
- assert.equal(R.researchHours(s,field),null);
+ assert.equal(R.researchMinutes(s,field),null);
  assert.throws(()=>start(s),/3 required/);
  assert.equal(s.research.projects[field.id],undefined);assert.equal(s.credits,9800);
  s=C.changeWorkforce(s,'scientists',3);
@@ -99,9 +101,9 @@ test('minimum headcounts and completed prerequisites gate funding and resuming w
  s=complete(s,field.id);assert.equal(R.researchStatus(s,field),'Completed');
  assert.throws(()=>start(s,armor.id),/hire 2 more general engineers/);
  s=C.changeWorkforce(s,'engineers',1);
- assert.equal(R.researchHours(s,armor),null);assert.throws(()=>start(s,armor.id),/hire 1 more general engineer/);
+ assert.equal(R.researchMinutes(s,armor),null);assert.throws(()=>start(s,armor.id),/hire 1 more general engineer/);
  s=C.changeWorkforce(s,'engineers',1);
- assert.equal(R.researchStatus(s,armor),'Available');assert.equal(R.researchHours(s,armor),10);
+ assert.equal(R.researchStatus(s,armor),'Available');assert.equal(R.researchMinutes(s,armor),600);
  s=C.advanceClock(start(s,armor.id),1);assert.equal(s.research.projects[armor.id].work,50);
  s=C.changeWorkforce(s,'engineers',-1);
  assert.equal(s.research.active,null);assert.match(R.researchStatus(s,armor),/Paused.*hire 1 more general engineer/);
@@ -113,7 +115,7 @@ test('minimum headcounts and completed prerequisites gate funding and resuming w
  assert.throws(()=>start(s,armor.id),/hire 1 more general scientist/);
  s=C.changeWorkforce(s,'scientists',1);s=complete(s,armor.id);
  s=C.changeWorkforce(s,'scientists',-5);s=C.changeWorkforce(s,'engineers',-2);
- assert.equal(R.researchStatus(s,armor),'Completed');assert.equal(R.researchHours(s,armor),0);
+ assert.equal(R.researchStatus(s,armor),'Completed');assert.equal(R.researchMinutes(s,armor),0);
  assert.deepEqual(R.blueprints(s),['ceramic-plate']);assert.equal(s.spares.filter(id=>id==='ceramic-plate').length,1);
  assert.equal(s.ledger.filter(row=>row.reference==='research-'+armor.id).length,1);
 }); // staff minima are ongoing gates, completion benefits remain permanent
@@ -151,7 +153,7 @@ test('locked projects, invalid quantities, insufficient credits, malformed recor
  for(const mutation of [a=>C.pauseResearch(a),a=>start(a,'supply-logistics'),a=>C.dismissSpecialist(a,'scientist-ion'),a=>C.changeWorkforce(a,'engineers',1),a=>C.assignLeader(a,'chiefScience',null)])assert.throws(()=>mutation(active),/current contract/);
  const corrupt=clone(start(s));corrupt.research.projects['field-maintenance'].work=400;
  assert.throws(()=>C.validateCampaign(corrupt),/research/);
- const unpaid=clone(start(s));unpaid.research.projects['field-maintenance'].startedHour=1;
+ const unpaid=clone(start(s));unpaid.research.projects['field-maintenance'].startedMinute=1;
  assert.throws(()=>C.validateCampaign(unpaid),/research/);
  const duplicate=clone(s);duplicate.research.leaders.chiefEngineering='scientist-ion';
  assert.throws(()=>C.validateCampaign(duplicate),/research/);
@@ -161,12 +163,12 @@ test('locked projects, invalid quantities, insufficient credits, malformed recor
 
 test('mission time, payroll boundary, completion notification, prototype and actual repair discount',()=>{
  let s=hire();s=C.advanceClock(s,21);s=start(s);
- s=C.advanceClock(s,2);assert.equal(s.hour,23);assert.equal(s.research.projects['field-maintenance'].work,170);
+ s=C.advanceClock(s,2);assert.equal(s.minute,1380);assert.equal(s.research.projects['field-maintenance'].work,170);
  s=C.acceptContract(s,'contract-1',['atlas']);const g=C.createBattle(s);
  g.units.find(u=>u.team==='friendly').hp-=10;
  E.forceBattleOutcome(g,'win');
  const result=C.battleResult(s,g),next=C.settleContract(s,result);
- assert.equal(next.hour,26);assert.equal(next.research.projects['field-maintenance'].completedHour,26);
+ assert.equal(next.minute,1560);assert.equal(next.research.projects['field-maintenance'].completedMinute,1543);
  assert.deepEqual(next.lastReport.researchCompleted,['field-maintenance']);assert.equal(next.lastReport.upkeep,1250);
  assert.equal(next.ledger.filter(r=>r.category==='scienceSalary').length,1);
  assert.equal(next.lastReport.condition[0].repairCost,120);assert.equal(C.repairQuote(next.mechs.atlas,next),120);
@@ -198,7 +200,7 @@ test('procurement and munitions technologies apply to actual charges without alt
 
 test('developer time uses the same scheduler and saved research survives reload',()=>{
  const s=C.changeWorkforce(start(hire()),'engineers',2),next=C.developerCampaignEdit(s,{type:'time',hours:48},true);
- assert.equal(next.research.projects['field-maintenance'].completedHour,5);
+ assert.equal(next.research.projects['field-maintenance'].completedMinute,283);
  assert.equal(next.ledger.filter(r=>r.category==='scienceSalary').length,2);
  assert.equal(report(next,'all').costs.engineeringSalary,80);assert.equal(report(next,'all').costs.specialistSalary,600);
  const disk=new Map(),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};

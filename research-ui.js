@@ -1,9 +1,9 @@
 // Native controls and tables; campaign UI provides validated save and live announcements.
-import * as C from './campaign.js?v=3811';
-import * as R from './research.js?v=3811';
-import * as M from './manufacturing.js?v=3811';
-import {initManufacturing} from './manufacturing-ui.js?v=3811';
-import {grade} from './personnel.js?v=383';
+import * as C from './campaign.js?v=3812';
+import * as R from './research.js?v=3812';
+import * as M from './manufacturing.js?v=3812';
+import {initManufacturing} from './manufacturing-ui.js?v=3812';
+import {grade} from './personnel.js?v=3812';
 import {partById} from './equipment.js?v=330';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const multiplier=n=>n.toFixed(2)+'×';
@@ -33,19 +33,19 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  function renderProjectTable(){
   const projects=$('researchProjectRows');projects.replaceChildren();
   for(const p of R.researchProjects){
-   const entry=state.research.projects[p.id],status=R.researchStatus(state,p),hours=R.researchHours(state,p);
-   row(projects,p.name,[status,entry?cr(p.cost)+' funded':cr(p.cost),staffRequirement('scientists',p.minScientists),staffRequirement('engineers',p.minEngineers),prerequisites(p),R.disciplines.filter(([id])=>p.disciplines.includes(id)).map(([,name])=>name).join(', '),(entry?.work??0)+' / '+p.work,status==='Completed'?'Complete':hours===null?'Requirements unmet':hours+' h ('+R.researchRate(state,p)+' work/hour)',p.benefit]);
+   const entry=state.research.projects[p.id],status=R.researchStatus(state,p),minutes=R.researchMinutes(state,p);
+   row(projects,p.name,[status,entry?cr(p.cost)+' funded':cr(p.cost),staffRequirement('scientists',p.minScientists),staffRequirement('engineers',p.minEngineers),prerequisites(p),R.disciplines.filter(([id])=>p.disciplines.includes(id)).map(([,name])=>name).join(', '),(entry?C.workText(entry):'0')+' / '+p.work,status==='Completed'?'Complete':minutes===null?'Requirements unmet':C.durationText(minutes)+' ('+R.researchRate(state,p)+' work/hour)',p.benefit]);
   } // same department forecast used for all projects
  } // renderProjectTable
  function updateSelection(){
   const project=R.projectById(projectSelect.value);
   const started=project&&state.research.projects[project.id],cost=project&&!started?project.cost:0;
   const status=project?R.researchStatus(state,project):'No project selected';
-  const hours=project?R.researchHours(state,project):null;
-  const valid=project&&hours!==null&&!R.hasResearch(state,project.id)&&state.credits>=cost;
+  const minutes=project?R.researchMinutes(state,project):null;
+  const valid=project&&minutes!==null&&!R.hasResearch(state,project.id)&&state.credits>=cost;
   $('researchAssign').disabled=!valid;
   $('researchAssign').textContent=started?'Resume / assign research':'Fund and start research';
-  $('researchSelection').textContent=project?project.name+'. '+status+'. '+requirementsText(project)+' '+(started?'Already funded; no additional charge.':'One-time cost '+cr(cost)+'. ')+(hours!==null?' Estimated '+hours+' hours with '+state.research.workforce.scientists+' scientists ('+R.researchRate(state,project)+' work units/hour, chief multiplier '+multiplier(R.leadershipMultiplier(state,'chiefScience',project.disciplines))+').':' Meet the listed requirements before starting or resuming.')+(state.credits<cost?' Insufficient credits.':''):'All available research is complete, or no project is selected.';
+  $('researchSelection').textContent=project?project.name+'. '+status+'. '+requirementsText(project)+' '+(started?'Already funded; no additional charge.':'One-time cost '+cr(cost)+'. ')+(minutes!==null?' Estimated '+C.durationText(minutes)+' with '+state.research.workforce.scientists+' scientists ('+R.researchRate(state,project)+' work units/hour, chief multiplier '+multiplier(R.leadershipMultiplier(state,'chiefScience',project.disciplines))+').':' Meet the listed requirements before starting or resuming.')+(state.credits<cost?' Insufficient credits.':''):'All available research is complete, or no project is selected.';
   renderProjectTable();
  } // updateSelection
  projectSelect.onchange=updateSelection;
@@ -54,9 +54,9 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
  $('researchHour').onclick=()=>act(s=>C.advanceClock(s,1),'Advanced one hour.');
  $('researchUntilComplete').onclick=()=>{
   const project=activeProject();if(!project)return;
-  const hours=Math.min(24,R.researchHours(state,project));
-  if(hours>=C.nextPayroll(state)&&!confirm('Advance '+hours+' hours? Payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
-  act(s=>C.advanceClock(s,hours),'Advanced '+hours+' hours.');
+  const minutes=Math.min(1440,R.researchMinutes(state,project));
+  if(minutes>=C.nextPayrollMinutes(state)&&!confirm('Advance '+C.durationText(minutes)+'? Payroll of '+cr(C.payroll(state))+' will be charged during this time.'))return;
+  act(s=>C.advanceMinutes(s,minutes),'Advanced '+C.durationText(minutes)+'.');
  }; // explicit simulated wait, same clock as Company and missions
  function updateWorkforceQuote(){
   const kind=kindSelect.value,n=quantity.valueAsNumber,rule=R.workforceRules[kind],count=state.research.workforce[kind];
@@ -88,17 +88,17 @@ export function initResearch($,{act,selectOptions,statList,lines,openRename}){
   $('researchLocked').hidden=!state.active;$('researchContent').hidden=!!state.active;
   if(state.active)return;
   const specialists=R.employedSpecialists(state),project=activeProject(),completed=R.researchProjects.filter(p=>R.hasResearch(state,p.id));
-  const hours=project?R.researchHours(state,project):null;
-  const activeText=project?project.name+' — '+state.research.workforce.scientists+' scientists and '+state.research.workforce.engineers+' engineers, Chief Science Officer: '+chiefName('chiefScience')+'; '+state.research.projects[project.id].work+' of '+project.work+' work units; '+hours+' hours remaining, estimated '+C.clockText(state.hour+hours)+'.':'No active research.';
-  statList($('researchOverviewStats'),[['Active project',activeText],['Manufacturing',M.orderSummary(state)],['Completed projects',completed.length+' of '+R.researchProjects.length],['General scientists',String(state.research.workforce.scientists)],['General engineers',String(state.research.workforce.engineers)],['Chief Science Officer',chiefName('chiefScience')],['Chief Engineer',chiefName('chiefEngineering')],['R&D salaries per day',cr(R.workforcePay(state,'scientists')+R.workforcePay(state,'engineers')+R.specialistPay(state))],['Next total payroll',cr(C.payroll(state))+' in '+C.nextPayroll(state)+' hours']]);
+  const minutes=project?R.researchMinutes(state,project):null;
+  const activeText=project?project.name+' — '+state.research.workforce.scientists+' scientists and '+state.research.workforce.engineers+' engineers, Chief Science Officer: '+chiefName('chiefScience')+'; '+C.workText(state.research.projects[project.id])+' of '+project.work+' work units; '+C.durationText(minutes)+' remaining, estimated '+C.clockText(state.minute+minutes)+'.':'No active research.';
+  statList($('researchOverviewStats'),[['Active project',activeText],['Manufacturing',M.orderSummary(state)],['Completed projects',completed.length+' of '+R.researchProjects.length],['General scientists',String(state.research.workforce.scientists)],['General engineers',String(state.research.workforce.engineers)],['Chief Science Officer',chiefName('chiefScience')],['Chief Engineer',chiefName('chiefEngineering')],['R&D salaries per day',cr(R.workforcePay(state,'scientists')+R.workforcePay(state,'engineers')+R.specialistPay(state))],['Next total payroll',cr(C.payroll(state))+' in '+C.durationText(C.nextPayrollMinutes(state))]]);
   statList($('researchWorkforceStats'),Object.keys(R.workforceRules).flatMap(kind=>[
    [R.workforceRules[kind].label,String(state.research.workforce[kind])],[R.workforceRules[kind].label+' daily wages',cr(R.workforcePay(state,kind))],[R.workforceRules[kind].label+' per-person hire fee / daily wage',cr(R.workforceRules[kind].fee)+' / '+cr(R.workforceRules[kind].salary)]
   ])); // no identities or individual ratings for general workforce
   updateWorkforceQuote();
-  lines($('researchUnlocked'),completed.length?completed.map(p=>p.name+': '+p.benefit+' Completed '+C.clockText(state.research.projects[p.id].completedHour)+'.'):['No completed technologies.']);
+  lines($('researchUnlocked'),completed.length?completed.map(p=>p.name+': '+p.benefit+' Completed '+C.clockText(state.research.projects[p.id].completedMinute)+'.'):['No completed technologies.']);
   $('researchActive').textContent=activeText;
   $('researchPause').disabled=!project;$('researchUntilComplete').disabled=!project;
-  $('researchUntilComplete').textContent=project?'Advance '+Math.min(24,hours)+' hours toward completion':'Advance to research completion';
+  $('researchUntilComplete').textContent=project?'Advance '+C.durationText(Math.min(1440,minutes))+' toward completion':'Advance to research completion';
   const options=R.researchProjects.filter(p=>!R.hasResearch(state,p.id)); // allow selection of locked projects to inspect missing prerequisites
   selectOptions(projectSelect,options.map(p=>[p.id,p.name]),projectSelect.value||project?.id);
   projectSelect.disabled=!options.length;

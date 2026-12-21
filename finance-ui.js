@@ -1,8 +1,8 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3811';
-import * as R from './research.js?v=3811';
-import * as M from './manufacturing.js?v=3811';
-import {clockText,payroll,dailyCosts,deployable} from './campaign.js?v=3811';
+import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3812';
+import * as R from './research.js?v=3812';
+import * as M from './manufacturing.js?v=3812';
+import {clockText,durationText,payroll,dailyCosts,deployable} from './campaign.js?v=3812';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);
@@ -53,8 +53,8 @@ function chart(container,trend){
   shape('polyline',{points,fill:'none',stroke:color,'stroke-width':3,'stroke-dasharray':dash});
   for(const [i,r] of trend.entries())shape('circle',{cx:x(i),cy:y(r[key]),r:3,fill:color});
  } // color and distinct line styles
- shape('text',{x:45,y:180,fill:'currentColor','font-size':12}).textContent=clockText(trend[0].hour);
- if(trend.length>1)shape('text',{x:580,y:180,fill:'currentColor','font-size':12,'text-anchor':'end'}).textContent=clockText(trend.at(-1).hour);
+ shape('text',{x:45,y:180,fill:'currentColor','font-size':12}).textContent=clockText(trend[0].minute);
+ if(trend.length>1)shape('text',{x:580,y:180,fill:'currentColor','font-size':12,'text-anchor':'end'}).textContent=clockText(trend.at(-1).minute);
  const legend=el('p','Income (solid) · Expenses (dashed) · Net earnings (dotted)');container.replaceChildren(svg,legend);
 } // trend chart
 export function initFinance($){
@@ -77,9 +77,9 @@ export function initFinance($){
  function renderOverview(){
   const plan=dailyPlan(state,payroll(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
-  $('companyDay').textContent=clockText(state.hour)+' — '+plan.hoursLeft+' strategic hours remaining until the next day.';
+  $('companyDay').textContent=clockText(state.minute)+' — '+durationText(plan.minutesLeft)+' remaining until the next day.';
   list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)]]);
-  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.workforcePay(state,'scientists'))],['Next engineer salaries',cr(R.workforcePay(state,'engineers'))],['Next specialist salaries',cr(R.specialistPay(state))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',plan.hoursLeft+' hours'],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
+  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.workforcePay(state,'scientists'))],['Next engineer salaries',cr(R.workforcePay(state,'engineers'))],['Next specialist salaries',cr(R.specialistPay(state))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',durationText(plan.minutesLeft)],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
   function dailyRows(values,known){
    const keys=[...new Set([...known,...Object.keys(values)])];
    return keys.map(key=>[categories[key],cr(values[key]??0)]);
@@ -93,19 +93,19 @@ export function initFinance($){
  } // overview
  function renderFinances(){
   const r=report(state,$('financePeriod').value);
-  $('financeStatus').textContent=clockText(r.start)+' through '+clockText(state.hour)+'. Income '+cr(r.income)+', expenses '+cr(r.expense)+', net '+signed(r.net)+'.';
+  $('financeStatus').textContent=clockText(r.start)+' through '+clockText(state.minute)+'. Income '+cr(r.income)+', expenses '+cr(r.expense)+', net '+signed(r.net)+'.';
   list($('financeSummary'),[['Opening balance',cr(r.opening)],['Gameplay income',cr(r.income)],['Gameplay expenses',cr(r.expense)],['Net earnings',signed(r.net)],['Capital / opening entries',cr(r.capital)],['Developer adjustments',signed(r.adjustment)],['Closing balance',cr(r.closing)]]);
   breakdown($('financeIncomeBars'),$('financeIncome'),r.sources,r.income,'income');
   breakdown($('financeExpenseBars'),$('financeExpense'),r.costs,r.expense,'expense');
   chart($('financeTrendChart'),r.trend);
-  table($('financeTrend'),r.trend.map(row=>[clockText(row.hour),cr(row.income),cr(row.expense),signed(row.net)]));
+  table($('financeTrend'),r.trend.map(row=>[clockText(row.minute),cr(row.income),cr(row.expense),signed(row.net)]));
  } // financial dashboard
  function renderHistory(){
   const r=report(state,$('historyPeriod').value),sort=$('historySort').value;
   const rows=history(r.rows,{type:$('historyType').value,category:$('historyCategory').value,sort}); // selected filters
   const pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages-1);
-  table($('campaignLedger'),rows.slice(page*size,(page+1)*size).map(row=>[clockText(row.hour),row.label+(row.missionTitle?' — '+row.missionTitle:'')+(row.outcome?' ('+row.outcome+')':''),categories[row.category],signed(row.amount),cr(row.balance)]));
-  $('historyStatus').textContent=clockText(r.start)+' through '+clockText(state.hour)+'. '+(rows.length?rows.length+' transactions. Page '+(page+1)+' of '+pages+'.':'No matching transactions.');
+  table($('campaignLedger'),rows.slice(page*size,(page+1)*size).map(row=>[clockText(row.minute),row.label+(row.missionTitle?' — '+row.missionTitle:'')+(row.outcome?' ('+row.outcome+')':''),categories[row.category],signed(row.amount),cr(row.balance)]));
+  $('historyStatus').textContent=clockText(r.start)+' through '+clockText(state.minute)+'. '+(rows.length?rows.length+' transactions. Page '+(page+1)+' of '+pages+'.':'No matching transactions.');
   for(const id of ['historyDateHeader','historyCategoryHeader','historyAmountHeader'])$(id).removeAttribute('aria-sort');
   $(sort==='category'?'historyCategoryHeader':sort.startsWith('amount')?'historyAmountHeader':'historyDateHeader').setAttribute('aria-sort',['oldest','amount-low','category'].includes(sort)?'ascending':'descending');
   // Keep pagination controls focusable even at an endpoint; aria-disabled prevents activation.

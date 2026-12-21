@@ -1,5 +1,11 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.12 — December 20, 2026
+- Convert campaign timestamps to integer minutes and keep exact fractional R&D work across time advances, pauses, staff changes and reloads. Round forecasts up to a minute, not an hour.
+- Jump between scheduled events; process each part delivery, research completion, midnight payroll and recruitment in chronological order. Keep mission durations, hourly rates, expenses and tactical protocol unchanged.
+- Automatically migrate existing hour-based saves and preserve valid developer undo; add 15-minute, 6-hour and next scheduled event controls plus existing hour/day/payroll controls. Update finance and R&D display and developer minute commands.
+- Add focused minute boundary, partition invariance, save migration, stale undo, and pending deployment tests.
+
 ## 0.38.11 — December 20, 2026
 - Initial manufacturing: fund one 1–10-unit ceramic armor plating batch after its blueprint is unlocked, compare cost with shop price, apply engineer headcount and Chief Engineer multiplier on the strategic clock, deliver each finished unit into spare inventory.
 - Production runs concurrently with research and advances during missions and developer time. Pause/resume and staffing shortages retain paid work. Manufacturing expenses reconcile in Company; readiness, debrief and live status show production and deliveries.

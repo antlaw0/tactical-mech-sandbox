@@ -494,7 +494,7 @@ for(const [label,browserType,viewport,mobile] of [
    assert.match(await page.locator('#companyOverviewFinances').textContent(),/Today's profit \/ loss0 CR — Break even/);
    assert.doesNotMatch(await page.locator('#companyOverviewFinances').textContent(),/Capital received today|Developer adjustments today/);
    assert.match(await page.locator('#companyPayrollPlan').textContent(),/Projected cash after next payroll\+9,150 CR/);
-   assert.match(await page.locator('#companyDay').textContent(),/24 strategic hours remaining/);
+   assert.match(await page.locator('#companyDay').textContent(),/24 hours remaining/);
    assert.match(await page.locator('#companyAveragePeriod').textContent(),/No completed strategic days yet/);
    assert.match(await page.locator('#companyDailyIncome').textContent(),/Job board contracts0 CR/);
    assert.match(await page.locator('#companyDailyExpense').textContent(),/Pilot salaries0 CR/);
@@ -535,7 +535,7 @@ for(const [label,browserType,viewport,mobile] of [
    assert.match(await firstRow.locator('th[scope="row"]').textContent(),/Duel/);
    assert.equal(await jobs.locator('th[scope="col"]').count(),7);
    assert.match(await firstRow.textContent(),/1,333/);
-   assert.match(await firstRow.locator('[data-payroll-mission]').textContent(),/21 h before payroll/);
+   assert.match(await firstRow.locator('[data-payroll-mission]').textContent(),/21 hours before payroll/);
    assert.match(await page.locator('#campaignMissionFinanceHint').textContent(),/850 CR in 24 hours/);
    await page.locator('#missionTabJobs').focus();
    await page.keyboard.press('Home');
@@ -645,7 +645,10 @@ for(const [label,browserType,viewport,mobile] of [
    assert.equal(await page.locator('#campaignGarageLocked').isVisible(),true);
    assert.equal(await page.locator('#campaignShopPanel').isVisible(),false);
    await page.locator('#campaignAdministrationTab').click();
+   await page.locator('#campaignClockTab').click(); // reload restores Company Overview, not Strategic time
    assert.equal(await page.locator('#campaignClockLocked').isVisible(),true);
+   assert.equal(await page.locator('#campaignQuarterHour').isVisible(),false);
+   assert.equal(await page.locator('#campaignScheduledEvent').isVisible(),false);
    assert.equal(await page.locator('#campaignEvent').isVisible(),false);
    await page.locator('#campaignMissionsTab').click();
    await page.locator('#campaignResume').click();

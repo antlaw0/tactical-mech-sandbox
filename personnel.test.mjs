@@ -14,7 +14,7 @@ const win=s=>{
 const funds=s=>C.developerCampaignEdit(s,{type:'credits',amount:100000},true); // validated fixture only
 function legacy(s){
  const old=JSON.parse(JSON.stringify(s));
- old.version=1;delete old.financeVersion;old.ledger=old.ledger.map(({hour,label,amount,reference})=>({hour,label,amount,reference}));delete old.pilots;delete old.recruitment;delete old.nextMech;
+ old.version=1;delete old.financeVersion;delete old.timeVersion;old.hour=old.minute/60;delete old.minute;old.ledger=old.ledger.map(({minute,label,amount,reference})=>({hour:minute/60,label,amount,reference}));delete old.pilots;delete old.recruitment;delete old.nextMech;
  for(const m of Object.values(old.mechs)){delete m.name;delete m.chassis;} // original hull schema
  if(old.active){delete old.active.pairs;if(!C.contractById(old,old.active.id).category){delete old.active.attempt;delete old.nextAttempt;}} // original job handoff
  return old;
@@ -28,8 +28,8 @@ test('recruit identity, grade tiers, stable offers and 72-hour refresh with payr
  assert.equal(C.payroll(s),850+p.salary);
  assert.throws(()=>C.hirePilot(s,p.id),/no longer available/);
  const start=s;for(let i=0;i<3;i++)s=C.advanceClock(s,24);
- assert.equal(s.hour,72);assert.equal(s.recruitment.candidates.length,6);
- assert.equal(s.recruitment.nextRefresh,144);assert.deepEqual(s.pilots[p.id],start.pilots[p.id]);
+ assert.equal(s.minute,4320);assert.equal(s.recruitment.candidates.length,6);
+ assert.equal(s.recruitment.nextRefreshMinute,8640);assert.deepEqual(s.pilots[p.id],start.pilots[p.id]);
  assert.equal(s.credits,start.credits-3*C.payroll(start));
  let stepped=start;for(let i=0;i<72;i++)stepped=C.advanceClock(stepped,1);
  assert.deepEqual(stepped,s);
@@ -85,7 +85,7 @@ test('legacy saves migrate atomically and accepted legacy jobs/story attempts re
   old.mechs.atlas.hp-=5;
   const disk=new Map([[C.campaignKey,JSON.stringify(old)]]),storage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v)};
   const migrated=C.readCampaign(storage).state;
-  assert.equal(migrated.version,2);assert.equal(migrated.credits,old.credits);assert.deepEqual(migrated.ledger.map(({hour,label,amount,reference})=>({hour,label,amount,reference})),old.ledger);
+  assert.equal(migrated.version,2);assert.equal(migrated.credits,old.credits);assert.deepEqual(migrated.ledger.map(({minute,label,amount,reference})=>({hour:minute/60,label,amount,reference})),old.ledger);
   assert.equal(migrated.mechs.atlas.hp,old.mechs.atlas.hp);assert.deepEqual(migrated.mechs.atlas.loadout,old.mechs.atlas.loadout);
   assert.equal(C.createBattle(migrated).units[0].pilotRatings,undefined);
   assert.deepEqual(C.readCampaign(storage).state,migrated);

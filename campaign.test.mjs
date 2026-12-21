@@ -25,11 +25,11 @@ test('new company has deterministic, replenishing board and isolated initial loa
 }); // company
 test('clock handles chronological recurring expenses once across save and reload',()=>{
  let s=C.advanceClock(fresh(),23);
- assert.equal(s.credits,10000);assert.equal(C.nextPayroll(s),1);
- s=C.advanceClock(s,2);assert.equal(s.hour,25);assert.equal(s.credits,9150);
+ assert.equal(s.credits,10000);assert.equal(C.nextPayrollMinutes(s),60);
+ s=C.advanceClock(s,2);assert.equal(s.minute,1500);assert.equal(s.credits,9150);
  const disk=storage(),raw=C.writeCampaign(disk,s,null);s=C.readCampaign(disk).state;
  assert.equal(s.ledger.filter(r=>r.reference==='day-1').length,3);
- s=C.advanceClock(s,23);assert.equal(s.hour,48);assert.equal(s.credits,8300);
+ s=C.advanceClock(s,23);assert.equal(s.minute,2880);assert.equal(s.credits,8300);
  C.writeCampaign(disk,s,raw);
  assert.throws(()=>C.writeCampaign(disk,s,raw),/another tab/);
 }); // clock
@@ -77,7 +77,7 @@ test('real engine ammo accounting excludes reloads and energy; settlement occurs
  assert.equal(next.lastReport.condition[0].repairCost,150);
  assert.notEqual(next.board[0].id,s.board[0].id);
  assert.equal(next.board[1].id,s.board[1].id);
- assert.equal(next.active,null);assert.equal(next.hour,3);
+ assert.equal(next.active,null);assert.equal(next.minute,180);
  assert.throws(()=>C.settleContract(next,result),/matching active contract/);
  const repaired=C.repairMech(next,'atlas');
  assert.equal(repaired.credits,next.credits-150);assert.equal(repaired.mechs.atlas.hp,atlas.max);
@@ -86,7 +86,7 @@ test('abandonment and defeat preserve consequences, recovery remains possible',(
  const s=accept(C.advanceClock(fresh(),23),['atlas']),g=C.createBattle(s);
  const abandoned=C.settleContract(s,C.battleResult(s,g,true));
  assert.equal(abandoned.lastReport.outcome,'abandoned');assert.equal(abandoned.lastReport.net,0);
- assert.equal(abandoned.credits,9150);assert.equal(abandoned.hour,26);
+ assert.equal(abandoned.credits,9150);assert.equal(abandoned.minute,1560);
  let both=accept(),lost=C.createBattle(both);
  for(const u of lost.units.filter(v=>v.team==='friendly'))u.hp=0;
  both=C.settleContract(both,C.battleResult(both,lost));
@@ -286,7 +286,7 @@ test('authored failure retries use distinct deployment attempts and charge real 
  const result=C.battleResult(s,g,true),after=C.settleContract(s,result);
  assert.equal(after.lastReport.outcome,'abandoned');
  assert.equal(after.mechs.atlas.hp,s.mechs.atlas.hp-12);
- assert.equal(after.hour,s.hour+3);
+ assert.equal(after.minute,s.minute+180);
  const retry=C.acceptContract(after,id,['atlas','viper']);
  assert.notEqual(retry.active.attempt,s.active.attempt);
  assert.throws(()=>C.settleContract(retry,result),/matching active contract/);

@@ -79,7 +79,8 @@ Reopening removes an ordinary completion flag where safe; if a later completed m
 | `assign pilot Viper to reserve` | Move a pilot to reserve. |
 | `set pilot Viper Ballistics 95` | Change skill to a whole rating 1–100. |
 | `set pilot pilot-viper Tactical Awareness 80` | Multiword skill name and exact pilot ID. |
-| `advance time 24` | Advance 24 strategic hours with ordinary payroll and refresh events; confirm first. |
+| `advance time 24` | Advance 24 strategic hours with ordinary scheduled events; confirm first. Bare values remain hours (1–720). |
+| `advance time 15 minutes` | Advance exactly 15 strategic minutes, including any research, production, payroll or recruitment events; confirm first (1–43,200 minutes). |
 
 Skill updates use the ordinary rating and compensation validation. Atlas/Viper starter wages remain fixed; a modified nonstarter's future salary tier/quoted fee updates without changing previous payments. Active deployment snapshots cannot change. Time advancement permits 1–720 hours per command with normal costs.
 

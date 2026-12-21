@@ -13,7 +13,7 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 const stock=s=>s.spares.filter(id=>id===part).length;
 const research=(s,id)=>{
  const active=C.assignResearch(s,id);
- return C.advanceClock(active,R.researchHours(active,R.projectById(id)));
+ return C.advanceMinutes(active,R.researchMinutes(active,R.projectById(id)));
 }; // same forecast as UI
 const ready=()=>{
  let s=C.changeWorkforce(fresh(),'scientists',5);
@@ -33,7 +33,7 @@ test('blueprint, staffing, quantity, funds and single open order are enforced be
  assert.throws(()=>C.startManufacturing(original,part,1),/unlock the blueprint/);
  assert.throws(()=>C.startManufacturing(original,'unknown',1),/valid manufacturing blueprint/);
  const s=ready(),snapshot=clone(s),short=C.changeWorkforce(s,'engineers',-1);
- assert.equal(stock(s),1);assert.equal(M.productionHours(short,recipe,1),null);
+ assert.equal(stock(s),1);assert.equal(M.productionMinutes(short,recipe,1),null);
  assert.throws(()=>C.startManufacturing(short,part,1),/hire 1 more general engineer/);
  for(const n of [0,-1,.5,NaN,11])assert.throws(()=>C.startManufacturing(s,part,n),/quantity/);
  const broke=C.developerCampaignEdit(s,{type:'credits',amount:-s.credits},true);
@@ -41,7 +41,7 @@ test('blueprint, staffing, quantity, funds and single open order are enforced be
  const active=C.startManufacturing(s,part,2);
  assert.deepEqual(s,snapshot);assert.equal(active.credits,s.credits-2800);
  assert.equal(report(active,'all').costs.manufacturing,2800);
- assert.equal(M.productionHours(active,recipe,2),10);
+ assert.equal(M.productionMinutes(active,recipe,2),600);
  assert.throws(()=>C.startManufacturing(active,part,1),/Finish the existing/);
  assert.throws(()=>C.startManufacturing(C.pauseManufacturing(active),part,1),/Finish the existing/);
 }); // no payment on any rejected operation
@@ -57,7 +57,7 @@ test('per-unit deliveries, pause and resume, payroll and actual fitting use exis
  const credits=afterWait.credits,resumed=C.resumeManufacturing(afterWait);
  assert.equal(resumed.credits,credits);
  next=C.advanceClock(resumed,5);assert.equal(stock(next),3);assert.equal(M.openOrder(next),null);
- assert.equal(next.manufacturing.orders[0].completedHour,next.hour);
+ assert.equal(next.manufacturing.orders[0].completedMinute,next.minute);
  assert.equal(next.ledger.filter(row=>row.category==='manufacturing').length,1);
  assert.deepEqual(M.producedBetween(resumed,next),[{orderId:'manufacturing-1',quantity:1}]);
  const disk=storageFor(next),loaded=C.readCampaign(disk).state;
@@ -75,7 +75,7 @@ test('chief engineer boosts work, research and production progress independently
  s=C.assignLeader(s,'chiefEngineering','scientist-flux');
  assert.equal(R.engineeringRate(s),26);
  s=C.startManufacturing(s,part,2);s=C.assignResearch(s,'supply-logistics');
- assert.equal(M.productionHours(s,recipe,2),8);
+ assert.equal(M.productionMinutes(s,recipe,2),462);
  s=C.advanceClock(s,1);
  assert.equal(M.openOrder(s).work,26);assert.equal(s.research.projects['supply-logistics'].work,50);
  s=C.acceptContract(s,'contract-1',['atlas']);
@@ -116,7 +116,7 @@ test('save migration, corrupt order detection and developer time use the authori
   s=>{s.manufacturing.orders[0].quantity=2;}, // mismatched payment
   s=>{s.manufacturing.orders[0].partId='armor-plate';}, // no recipe
   s=>{s.manufacturing.orders[0].work=101;}, // exceeds funded work
-  s=>{s.manufacturing.orders[0].completedHour=s.hour;}, // invalid completion
+  s=>{s.manufacturing.orders[0].completedMinute=s.minute;}, // invalid completion
   s=>{delete s.manufacturing;} // paid record must not disappear
  ]){
   const broken=clone(running);corrupt(broken);const d=storageFor(broken);
