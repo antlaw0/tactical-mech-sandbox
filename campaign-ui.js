@@ -12,6 +12,7 @@ import {initFacilities} from './facilities-ui.js?v=3813';
 import * as B from './facilities.js?v=3813';
 import {initFinance} from './finance-ui.js?v=3813';
 import {missionProjection} from './finance.js?v=3813';
+import {campaignAnnouncements,campaignErrorAnnouncement} from './computer-events.js?v=3814';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=3812';
@@ -19,15 +20,16 @@ export function campaignCues(previous,next,extra=[]){
  const exchanged=next.ledger.slice(previous?.ledger.length??0).some(row=>row.amount!==0);
  return [...(exchanged?['cash-register']:[]),...extra];
 } // one cash cue per committed transaction batch, even if its net is zero
-export function initCampaign($,{storage,launch,returnToSetup,developerMode=false,playCues=()=>{}} /* injected effects adapter */){
- let state=null,raw=null,usable=false,choices=[];
+export function initCampaign($,{storage,launch,returnToSetup,developerMode=false,playCues=()=>{},announceComputer=()=>{}} /* injected effects adapter */){
+ let state=null,raw=null,usable=false,choices=[],openedOnce=false;
  const section=$('campaign');
  const status=message=>{$('campaignStatus').textContent=message;}; // one live status for strategic actions
  function save(next,extra=[]){
-  const cues=campaignCues(state,next,extra);
+  const previous=state,cues=campaignCues(previous,next,extra);
   const saved=C.writeCampaign(storage,next,raw);
   state=next;raw=saved;
   if(cues.length)playCues(cues);
+  try{announceComputer(campaignAnnouncements(previous,next));}catch{/* optional presentation must never invalidate a saved transaction */} // committed announcements
  } // save: one cash cue per successful transaction batch, including upkeep and settlement
 
  function selectOptions(select,items,selected=select.value){
@@ -447,7 +449,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
-  catch(error){status(error.message);return false;} // never silently fail or overwrite
+  catch(error){status(error.message);const id=campaignErrorAnnouncement(error.message);if(id)announceComputer([id]);return false;} // rejected operation, retain specific text
  } // act
  // Shared native rename dialog; identify the owner by stable ID, not by the mutable display name.
  const renameDialog=$('campaignRenameDialog'),renameInput=$('campaignRenameInput'),renameError=$('campaignRenameError');
@@ -585,6 +587,8 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignPageViewport').scrollTop=0;
   render();
   (debrief&&state?.lastReport&&!state.active?$('campaignDebriefHeading'):$('campaignHeading')).focus();
+  if(usable&&!openedOnce){openedOnce=true;announceComputer([state?22:21]);}
+  else if(debrief&&state?.lastReport&&!state.active)announceComputer([18]); // never on ordinary render or tab navigation
  } // open
  $('openCampaign').onclick=()=>open();
  $('campaignBack').hidden=!developerMode;
@@ -623,7 +627,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  $('campaignResume').onclick=deploy;
  $('campaignAbandon').onclick=()=>{
   if(confirm('Abandon this accepted contract? No payment; operational time will pass.')&&act(s=>C.settleContract(s,C.battleResult(s,C.createBattle(s),true)),'Contract abandoned. Campaign saved.')){
-   selectPrimaryTab($('campaignReportsTab'));$('campaignPageViewport').scrollTop=0;$('campaignDebriefHeading').focus();
+   selectPrimaryTab($('campaignReportsTab'));$('campaignPageViewport').scrollTop=0;$('campaignDebriefHeading').focus();announceComputer([18]);
   } // expose settlement and restore focus outside the retired deployment
  }; // abandon an interrupted deployment from its saved starting state
  function finish(game,abandon=false){

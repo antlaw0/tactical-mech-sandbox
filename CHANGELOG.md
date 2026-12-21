@@ -1,5 +1,10 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.14 — December 21, 2026
+- Package all 128 approved V2 computer recordings and add independent accessible enable, volume and test controls.
+- Announce committed campaign operations and completions, mission outcomes/debrief, round changes, active scans and system-only command rejection; preserve pilot-owned feedback without duplicate computer callouts.
+- Coordinate computer, pilot and assistant speech with music/effects ducking, cancellation, microphone gating and device preferences. No campaign or combat rule changes.
+
 ## 0.38.13 — December 21, 2026
 - Add optional Commercial Operations, Research Laboratory and Engineering Workshop facilities with funded timed construction, direct worker recruitment/dismissal, staffing-scaled effects and full-staff bonuses.
 - Accrue facility payments and operating costs per simulated minute, post whole credits at midnight and carry fractional credits; include scheduled income and cost forecasts in Company Overview and separate income from debrief expenses.
