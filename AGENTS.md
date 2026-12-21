@@ -29,3 +29,8 @@ Deliver a stable, accessible, enjoyable playable release before pursuing the com
 - Update relevant current-state docs in the same commit as substantive changes; update only affected sections. Maintain the file/function map when responsibilities change; move superseded details and historical experiments to CHANGELOG.md. Don't duplicate detailed mechanics across docs.
 - For runtime releases, maintain cache-busting import URLs for changed dependencies, index entrypoint, report version and README link consistently. Documentation-only edits need no runtime version bump.
 - Verify diff, tests and branch head before committing; do not overwrite concurrent changes. Report commit, test results, limitations and next steps. Keep summaries concise.
+
+## Development environment
+- Read [DEVELOPMENT.md](DEVELOPMENT.md) for setup, test commands, reusable fixtures, and the browser fallback decision tree. Run `npm test` without installing browser dependencies; use `npm run doctor` before troubleshooting browsers.
+- Use the pinned Playwright setup first. If unavailable locally, use the explicit Chromium-only command and an approved existing executable; validate Chromium and WebKit separately in PR CI before release. Never substitute Chromium for WebKit, silently skip failures, change tests to pass an incomplete checkout, or claim real assistive-technology coverage from automated tests.
+- Prefer deterministic, validated campaign fixtures and shared test helpers over hand-edited saves. Keep live save IDs, schema, and production code untouched by fixture-only work.

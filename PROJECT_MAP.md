@@ -40,12 +40,12 @@ Quick routing index for prototype 0.38.12 (minute-level strategic clock, Decembe
 - `.github/workflows/combat-tests.yml`: Node 22 CI. See below for the complete local test invocation, which also includes pilot radio.
 
 ## Test commands
-Run from repo root, Node 22+:
-```sh
-node --experimental-default-type=module --test engine.test.mjs fog.test.mjs preset-matrix.test.mjs presentation.test.mjs sound-samples.test.mjs pilot-radio.test.mjs mission-layout.test.mjs music.test.mjs campaign.test.mjs personnel.test.mjs developer-console.test.mjs finance.test.mjs research.test.mjs manufacturing.test.mjs strategic-time.test.mjs
-node --experimental-default-type=module simulate.mjs 20 first-contact 1
-node --experimental-default-type=module --check main.js
-```
-For a fast targeted check, pass only the affected test file(s). CI includes geometry/panel contract tests and a separate Playwright WebKit/Chromium smoke job on PRs and main. To run locally: `npm install --no-save --no-package-lock playwright@1.62.1`, `npx playwright install chromium webkit`, `node --test mission-browser.test.mjs research-browser.test.mjs`. CI includes pilot-radio.test.mjs; still run it explicitly for targeted radio changes. CI also runs nine seeded scenario batches and syntax checks. Mocked tests/headless simulation don't validate actual audio or assistive technology. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for setup, diagnostics, browser fallbacks, and fixtures. Run from the repo root using Node 22+:
+- `npm test`: all non-browser root test files, discovered once.
+- `npm run test:syntax`: syntax checks; `npm run test:simulation`: nine seeded scenario batches.
+- `npm run test:browser`: full Chromium and WebKit coverage; install dependencies first.
+- `npm run test:all`: every check; `node --test strategic-time.test.mjs`: targeted example.
+- `tools/browser-support.mjs`: shared browser launch and explicit selection policy.
+- `tools/campaign-fixtures.mjs`: deterministic campaign states through real rules.
 
-
+CI independently runs each browser family; no substitution on CI. Mocked tests/headless simulation do not establish actual audibility or screen-reader usability. For balance experiments use matching seeds/configs; see historical results in CHANGELOG.md.

@@ -7,17 +7,11 @@ import * as E from './engine.js';
 import * as D from './developer-console.js';
 import {dailyPlan,dailyHistory,missionProjection,report} from './finance.js';
 import {workTicks,workMinutes} from './strategic-time.js';
+import {manufacturingReady} from './tools/campaign-fixtures.mjs';
 
 const fresh=()=>C.newCampaign('Minute clock',42);
 const recipe=M.recipeByPart('ceramic-plate');
-const complete=(s,id)=>{
- const active=C.assignResearch(s,id);
- return C.advanceMinutes(active,R.researchMinutes(active,R.projectById(id)));
-}; // use the actual forecast
-const ready=()=>{
- let s=C.changeWorkforce(C.changeWorkforce(fresh(),'scientists',5),'engineers',2);
- s=complete(s,'field-maintenance');return complete(s,'composite-materials');
-}; // authentic funded project and blueprint
+const ready=()=>manufacturingReady('Minute clock',42);
 const stock=s=>s.spares.filter(id=>id===recipe.partId).length;
 const saveStorage=s=>{
  const data=new Map([[C.campaignKey,JSON.stringify(s)]]);
