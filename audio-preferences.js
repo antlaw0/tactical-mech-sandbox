@@ -3,6 +3,7 @@ export const audioPreferences=Object.freeze([
  ['musicEnabled','tm.music','check'],['musicVolume','tm.music.volume','range'],
  ['musicDuck','tm.music.duck','check'],['sound','tm.effects','check'],['volume','tm.effects.volume','range'],
  ['pilotEnabled','tm.radio','check'],['pilotResults','tm.radio.results','check'],['pilotVolume','tm.radio.volume','range'],
+ ['computerEnabled','tm.computer','check'],['computerVolume','tm.computer.volume','range'],
  ['assistantVoice','tm.voice','check'],['voiceVolume','tm.voice.volume','range'],
  ['voiceRate','tactical-mech-sandbox.voiceRate','select'],
  ['phaseMode','tm.audio.phaseMode','select'],['phaseSpeed','tm.audio.phaseSpeed','select']

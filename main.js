@@ -1,8 +1,8 @@
-import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=382';
+import {createRadio,rejectionReason} /* radio factory */ from './pilot-radio.js?v=3814';
 import * as E from './engine.js?v=383';
 import * as A from './audio.js?v=375';
 import {createMusic} /* music factory */ from './music.js?v=364';
-import {bindAudioPreferences} /* preference binding */ from './audio-preferences.js?v=364';
+import {bindAudioPreferences} /* preference binding */ from './audio-preferences.js?v=3814';
 import {phaseSummary,cueGain,attackSounds,compactEvents,cinematicEvents,sequentialEvents,createPresenter,isModifierKey} from './presentation.js?v=375';
 import * as G from './garage.js?v=383';
 import {scenarios,scenarioById,combatants,composeEncounter,maxSquadSize} from './scenarios.js?v=382';
@@ -13,11 +13,12 @@ import {commands,resolveShortcut,createCommandDispatcher,keyboardHelpText} /* sh
 import {parseOrder,resolveClarification,orderHelp,createOrderHistory} /* deterministic order grammar and history */ from './tactical-console.js?v=375';
 import {contactReport,relativePosition,lineOfSightText} /* public contact presentation */ from './contact-report.js?v=383';
 import {createVoiceController} /* optional speech input */ from './voice-commands.js?v=370';
-import {initCampaign} from './campaign-ui.js?v=3813';
+import {initCampaign} from './campaign-ui.js?v=3814';
+import {createComputerVoice} from './computer-voice.js?v=3814';
 const $=id=>document.getElementById(id);
 const developerMode=true; // Set false before shipping; never enable from URL, voice or user settings.
 let campaignBattle=false; // campaign battle flag remains set until exit
-const campaign=initCampaign($,{storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},launch:game=>{A.init();start(false,game);},returnToSetup:()=>G.showSetup(),developerMode,playCues:A.playSequence}); // separate campaign controller
+const campaign=initCampaign($,{storage:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},launch:game=>{A.init();start(false,game);},returnToSetup:()=>G.showSetup(),developerMode,playCues:A.playSequence,announceComputer:ids=>computer.enqueue(ids)}); // separate campaign controller
 const terminalMedia=matchMedia('(min-width:900px) and (min-height:650px) and (hover:hover) and (pointer:fine)');
 const consoleHistory=createOrderHistory();
 let consoleAction=null; // exact currently dispatched console combat action
@@ -26,23 +27,30 @@ const combatLog=createCombatLog({list:$('log'),terminal:$('combatTerminal'),mobi
 let g,unitId,targetId,delay=0,cursor={x:1,y:7}; // cursor state
 const pilotControls={results:$('pilotResults'),enabled:$('pilotEnabled'),volume:$('pilotVolume')}; // independent of navigation speech
 const music=createMusic({media:new Audio()} /* streaming music player */);
-let voiceControl=null,radioSpeaking=false,assistantSpeaking=false; // recognition pauses during known spoken output
+let voiceControl=null,radioSpeaking=false,assistantSpeaking=false,computerSpeaking=false; // recognition pauses during known spoken output
 const radio=createRadio(A.radioContext,pilotControls,active=>{
- A.duckEffects(active);music.duck('radio',active);radioSpeaking=active;voiceControl?.refresh();
+ radioSpeaking=active;if(active)computer.interrupt();
+ A.duckEffects(active||computerSpeaking);music.duck('radio',active);voiceControl?.refresh();
+ if(!active)computer.pump();
 }); // independent radio and music gains
+const computer=createComputerVoice({
+ context:A.musicContext,controls:{enabled:$('computerEnabled'),volume:$('computerVolume')},
+ blocked:scope=>document.hidden||radio.busy()||radioSpeaking||assistantSpeaking||(scope!=='phase'&&(phasePlaying||phaseCollecting)),
+ onSpeaking:active=>{computerSpeaking=active;A.duckEffects(active||radioSpeaking);music.duck('computer',active);voiceControl?.refresh();} /* independent voice channel */
+}); // queued system announcements never own pilot events
 let narrationToken=0;
 function speakWithMusic(msg,key){
  const token=++narrationToken;
- music.duck('assistant',true);assistantSpeaking=true;voiceControl?.refresh();
+ music.duck('assistant',true);assistantSpeaking=true;computer.interrupt();voiceControl?.refresh();
  return A.speak(msg,key).finally(()=>{
-  if(token===narrationToken){music.duck('assistant',false);assistantSpeaking=false;voiceControl?.refresh();} // resume after latest speech
+  if(token===narrationToken){music.duck('assistant',false);assistantSpeaking=false;voiceControl?.refresh();computer.pump();} // resume after latest speech
  }); // restore after latest narration
 } // speakWithMusic
 function syncMusicScreen(){
  music.setScreen(!$('game').hidden?'combat':!$('garage').hidden?'garage':'menu');
 } // track follows actual screen, not victory flag or command panel
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){voiceControl?.stop();radio.stop('Tab hidden');} // never keep microphone armed in hidden tabs
+ if(document.hidden){voiceControl?.stop();radio.stop('Tab hidden');computer.clear();} // never keep microphone armed in hidden tabs
  music.setHidden(document.hidden);
 }); // silence background tabs
 const active=()=>g.units.find(u=>u.id===unitId);
@@ -291,6 +299,7 @@ function useUtility(unit,target,ability){
  const updates=reportObservations();
  report(result.message,result.sound,{type:result.type} /* resolved action type */);render();batching=false;
  announceAction([result.message,...updates].join(' '));
+ if(result.effect==='scan')void computer.enqueue([95],{scope:'combat'}); // no pilot scan callout exists
 } // useUtility
 function openUtilities(event){
  const u=active();if(u&&!g.done)openActions(u.x,u.y,false,false,false,true,event?.currentTarget??null);
@@ -501,7 +510,7 @@ function stopPhase(){
   if(remainingRadio.size)radio.submit(g,[...remainingRadio],0,'Phase skipped');
   remainingRadio.clear();
  } // discard unplayed actions
- phaseToken++;presenter.stop();phasePlaying=false;phaseCollecting=false;$('skipPhase').disabled=true;} // cancel presentation
+ phaseToken++;presenter.stop();computer.clear('phase');phasePlaying=false;phaseCollecting=false;$('skipPhase').disabled=true;computer.pump();} // cancel presentation
 function skipPhase(){if(!phasePlaying)return;stopPhase();announceAction(lastPhaseSummary); } // skip to summary
 $('repeatPhase').onclick=()=>announceAction(lastPhaseSummary||'No enemy phase yet.');
 
@@ -512,7 +521,7 @@ function snapshotUnit(u){
  return {id:u.id,name:u.name,team:u.team,profile:u.profile,pilotId:u.pilotId,mechId:u.mechId,voiceProfile:u.voiceProfile,pilotRatings:u.pilotRatings,effectiveEvasion:E.pilotEvasion(u),tacticalIntelligence:u.tacticalIntelligence,radarJammed:E.radarJammed(u),position:E.coord(u.x,u.y),x:u.x,y:u.y,armor:u.hp,maxArmor:u.max,activeShield:u.activeShield,abilities:E.abilitiesFor(u),utilityUses:{...u.utilityUses},aim:u.aim,aimWeapon:u.aimWeapon,aimTarget:u.aimTarget,braced:u.braced,evading:u.evading,stability:u.stability,agility:u.agility,overwatch:u.overwatch,ap:u.ap,maxAP:u.maxAP,mp:u.mp,maxMP:u.maxMP,rp:u.rp,maxRP:u.maxRP,energy:u.energy,maxEnergy:u.maxEnergy,regeneration:u.energyRegen,accuracy:u.accuracy,evasion:u.evasion,resistances:{...u.resistances},weight:u.build.weight,capacity:u.build.capacity,weightPenalty:u.build.weightPenalty,reserveStorage:E.reserveStorage(u),storageCapacity:u.build.storage,items:u.items.map(i=>({instanceId:i.instanceId,definitionId:i.definitionId,name:partById(i.definitionId)?.name,slots:[...i.slots]})),weapons:E.attacksFor(u).map(w=>({id:w.id,melee:!!w.melee,fallback:!!w.fallback,name:w.name,definitionId:w.definitionId,damage:w.damage,type:w.type,min:w.min,max:w.max,apCost:w.apCost,accuracy:w.accuracy,criticalChance:w.criticalChance,criticalMultiplier:w.criticalMultiplier,falloff:w.falloff,penetration:w.penetration,indirect:!!w.indirect,blastRadius:w.blastRadius,energyCost:w.energyCost,ammoType:w.ammoType,ammoCost:w.ammoCost,magazine:w.magazine,reloadAP:w.reloadAP,loaded:u.magazines[w.id]})),reserves:{...u.reserves},magazines:{...u.magazines}}; // complete deployed configuration
 } // snapshotUnit
 function beginReport(){
- battleReport={format:1,version:'0.38.13',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
+ battleReport={format:1,version:'0.38.14',scenario:g.scenario,scenarioName:g.scenarioName,missionTitle:g.missionTitle,fog:g.fog?{sensorRange:g.fog.sensorRange,sightRange:g.fog.sightRange}:undefined,seed:g.seed,width:g.width,height:g.height,terrain:[...E.terrainOf(g)].map(([key,type])=>({key,type})),initialUnits:g.units.map(snapshotUnit),...(g.objective?{objective:g.objective,initialObjects:g.objects.map(o=>({...o}))}:{}),actions:[],log:[]}; // initial snapshot
  contactReports.length=0;
  radio.reset(g.units,battleReport.radio=[]);
  const reactions=[];
@@ -786,7 +795,7 @@ function render(){
  refreshCursor();
 } // render
 function finish(){
- const end=E.outcome(g);if(end&&!g.done){g.done=true;voiceControl?.stop('Mission complete. Voice listening off.');report(end,end.startsWith('Victory')?'victory':'defeat');} // end
+ const end=E.outcome(g);if(end&&!g.done){g.done=true;voiceControl?.stop('Mission complete. Voice listening off.');report(end,end.startsWith('Victory')?'victory':'defeat');if(!campaignBattle)void computer.enqueue([72],{scope:'combat',priority:2});} // end
  if(end&&campaignBattle){campaign.finish(g);$('restart').textContent='Return to command center and review debrief';} // persist terminal result exactly once
 } // finish
 function planShot(){
@@ -837,7 +846,7 @@ function moveTo(x,y,reply){
 let lastEncounter=null;
 function start(restart=false,preparedCampaignGame=null){
  voiceControl?.stop();friendlyCycle=null;
- stopPhase();lastPhaseSummary='';
+ stopPhase();computer.clear('combat');lastPhaseSummary='';
  let next;
  try{if(preparedCampaignGame){next=preparedCampaignGame;}else{const config=restart&&lastEncounter?lastEncounter:encounterConfig();next=E.newGame(Date.now(),G.getLoadouts(),config);lastEncounter=config;}}catch(error){if(!$('garage').hidden)$('garageStatus').textContent=error.message;else $('deploymentStatus').textContent=error.message;return;} // validate before launch
  campaignBattle=!!preparedCampaignGame;
@@ -846,6 +855,7 @@ function start(restart=false,preparedCampaignGame=null){
  $('missionGarage').hidden=campaignBattle;$('missionMenu').hidden=campaignBattle;
  setTargetingMode(false);keyboardLocked=false;$('cursorPad').classList.remove('locked');$('cursorPad').hidden=true;clearTimeout(actionTimer);lastAction='';$('actionSpeech').textContent='';
  g=next;pendingClarification=null;consoleHistory.clear();$('commandForm').reset();$('consoleResult').textContent='';$('typedConsole').open=false;beginReport();$('board').replaceChildren();$('threatResult').textContent='';$('garage').hidden=true;unitId=g.units.find(u=>u.team==='friendly').id;targetId=playerView().units.find(u=>u.team==='enemy')?.id??'';cursor={x:active().x,y:active().y};delay=0;combatLog.clear();$('fireResult').textContent='';$('scanResult').textContent='';$('setup').hidden=true;$('game').hidden=false;syncMusicScreen();document.body.classList.add('in-mission');document.documentElement.classList.add('in-mission');$('panel-mission').append($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));setExpanded(false);showPanel('unit');render();setZoom(0);report((g.missionTitle??g.scenarioName)+' started. '+g.width+' columns, '+g.height+' rows. Round 1. Explore the battlefield.'+(g.objective?' '+E.objectiveStatus(g):'')+(g.fog?' Fog of war. '+(targetId?'Enemy contacts detected.':'No enemy contacts at deployment.'):''),'turn');squareAt(cursor.x,cursor.y)?.focus({preventScroll:true});
+ void computer.enqueue([campaignBattle?3:71],{scope:'combat'}); // actual successful initialization
 } // start
 $('start').onclick=()=>{A.init();start();}; // start button
 $('restart').onclick=()=>campaignBattle?exitMission(false):start(true);
@@ -855,7 +865,7 @@ function exitMission(toGarage){
   if(!campaign.finish(g,!g.done))return;
  }else if(!g.done&&!confirm('End the current playtest? Your garage loadouts will be kept.'))return; // sandbox exit unchanged
  pendingClarification=null;voiceControl?.stop();radio.stop('Mission closed');
- stopPhase();
+ stopPhase();computer.clear('combat');
  if($('squareMenu').open)closeActions(false);
  keyboardLocked=false;$('cursorPad').hidden=true;setTargetingMode(false);clearTimeout(actionTimer);$('actionSpeech').textContent='';$('game').hidden=true;document.body.classList.remove('in-mission');document.documentElement.classList.remove('in-mission');
  $('setup').before($('accessibilitySettings'),$('commandHelp'),$('audioSettings'));
@@ -928,7 +938,8 @@ defaultRoster();scenarioInfo();
 function applyAudioPreferences(){
  A.settings($('sound').checked,Number($('volume').value)/100);
  A.voiceSettings($('assistantVoice').checked,Number($('voiceVolume').value)/100,Number($('voiceRate').value));
- radio.volume();
+ radio.volume();computer.settings();
+ $('testComputer').disabled=!computer.enabled();
  music.settings($('musicEnabled').checked,Number($('musicVolume').value)/100,$('musicDuck').checked);
  $('testSound').disabled=!$('sound').checked||!Number($('volume').value);
  audioStatus();
@@ -1012,6 +1023,8 @@ async function endFriendlyRound(context={}){
  try{
   if(ready)await ready;
   if(token!==phaseToken)return;
+  if(mode!=='instant')await computer.enqueue([74],{scope:'phase'}); // speak before enemy audio, not before engine resolution
+  if(token!==phaseToken)return;
   await presenter.run(sequence,{speed:Number($('phaseSpeed').value)} /* playback options */);
   if(token===phaseToken&&contacts.length&&mode!=='instant')await radio.submit(g,contacts);
  } // phase presentation
@@ -1019,6 +1032,8 @@ async function endFriendlyRound(context={}){
   if(token===phaseToken){
    phasePlaying=false;$('skipPhase').disabled=true;
    if(!fallback)announceAction(summary);
+   if(!g.done)void computer.enqueue([73],{scope:'combat'}); // input available, never after terminal result
+   computer.pump();
   } // current phase
  } // playback
 } // endFriendlyRound
@@ -1110,13 +1125,14 @@ window.addEventListener('gameaudiochange',audioStatus);
 function activateAudio(event){
  if(!event.isTrusted)return;
  if(event.type==='keydown'&&(event.repeat||isModifierKey(event.key)))return;
- if($('sound').checked||pilotControls.enabled.checked||$('musicEnabled').checked){
-  A.init().then(audioStatus);
+ if($('sound').checked||pilotControls.enabled.checked||$('musicEnabled').checked||computer.enabled()){
+  A.init().then(ok=>{audioStatus();if(ok)computer.activate();});
  } // music and radio work even when effects are off
  music.activate(A.musicContext());
 } // activateAudio
 document.addEventListener('click',activateAudio,true);
 document.addEventListener('keydown',activateAudio,true);
+$('testComputer').onclick=()=>{if(computer.enabled())A.init().then(ok=>{if(ok){computer.activate();void computer.enqueue([114],{scope:'test'});}});}; // explicit accessible sample
 $('testSound').onclick=()=>{
  A.init().then(ok=>{audioStatus();if(ok)A.play('test');else $('audioStatus').textContent='Audio could not start. Try activating Test sound again.';}); // explicit effects test
 }; // test audio
@@ -1291,7 +1307,7 @@ async function submitConsoleOrder(submitted,source='typed'){
   commandRadio(order.clarification.unitId,order.feedback);
   return;
  } // ask before selecting, spending resources or dispatching
- if(!order.ok){consoleFeedback(order.message,true);commandRadio(order.unitId,order.feedback);return;} // rejected syntax never changes selection or resources
+ if(!order.ok){consoleFeedback(order.message,true);if(order.unitId)commandRadio(order.unitId,order.feedback);else void computer.enqueue([79],{scope:'combat'});return;} // rejected syntax never changes selection or resources
  if(order.id==='developerBattle'){
   if(developerMode&&source==='typed')runDeveloperBattle(order.mode);
   return;
@@ -1324,7 +1340,7 @@ async function submitConsoleOrder(submitted,source='typed'){
   const alreadyLogged=$('log').childElementCount!==priorLog;
   if(typeof result==='string'){
    consoleFeedback(result,false,!alreadyLogged);
-   if(['consoleAP','status','consoleContacts'].includes(order.id)&&$('assistantVoice').checked&&!phasePlaying&&!radioSpeaking&&!assistantSpeaking&&A.voiceAvailable())void speakWithMusic(result);
+   if(['consoleAP','status','consoleContacts'].includes(order.id)&&$('assistantVoice').checked&&!phasePlaying&&!radioSpeaking&&!assistantSpeaking&&!computerSpeaking&&A.voiceAvailable())void speakWithMusic(result);
   } // spoken resource/status/contact feedback uses existing optional assistant settings and AT announcement
   else if(actionSerial!==prior)consoleFeedback(lastAction,false,!alreadyLogged);
   else if(result===false)consoleFeedback(feedback==='canceled'?'Order canceled.':'Order unavailable.',true,!alreadyLogged);
@@ -1358,7 +1374,7 @@ function voicePermitted(){
  return !!g&&!g.done&&!$('game').hidden&&!document.hidden&&$('voiceEnabled').checked;
 } // voicePermitted
 function voiceBlocked(){
- return consoleBusy||radioSpeaking||assistantSpeaking||!!document.querySelector('dialog[open]');
+ return consoleBusy||radioSpeaking||assistantSpeaking||computerSpeaking||!!document.querySelector('dialog[open]');
 } // avoid recognition of known game dialogue and never bypass modal confirmation
 function showVoiceState({supported,armed,listening,status} /* recognition state */){
  const button=$('voiceToggle');

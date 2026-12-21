@@ -51,6 +51,7 @@ for(const [name,browserType,viewport,mobile] of [
    await page.locator('#sound').uncheck();
    await page.locator('#assistantVoice').uncheck();
    await page.locator('#pilotEnabled').uncheck();
+   await page.locator('#computerEnabled').uncheck(); // isolate existing input/phase assertions from the new independent voice
    await page.reload(); // verify preferences persist through reload
    await page.locator('#campaignBack').click();
    if(!await page.locator('#musicEnabled').isVisible())await page.locator('#audioSettings summary').click();
@@ -340,7 +341,7 @@ browserTest(chromium,'weapon clarification and unit-first orders in Chromium',as
   await page.reload();
   await page.locator('#campaignBack').click();
   await page.locator('#audioSettings summary').click();
-  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])if(await page.locator('#'+id).isChecked())await page.locator('#'+id).uncheck();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])if(await page.locator('#'+id).isChecked())await page.locator('#'+id).uncheck();
   await page.locator('#scenario').selectOption('ambush');
   await page.locator('#defaultRoster').click();
   await page.locator('#start').click();
@@ -438,7 +439,7 @@ for(const [label,browserType,viewport,mobile] of [
    }); // serve the checkout
    await page.goto('https://tactical.test/');
    await page.locator('#audioSettings summary').click();
-   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
    assert.equal(await page.locator('#campaign').isVisible(),true);
    assert.equal(await page.locator('#setup').isVisible(),false);
    await page.locator('#campaignName').fill('Test Corps');
@@ -720,7 +721,7 @@ browserTest(chromium,'position and end-turn voice orders, typed developer outcom
    }); // exercise an otherwise identical release build
    await page.goto('https://tactical.test/');
    await page.locator('#audioSettings summary').click();
-   for(const id of ['musicEnabled','sound','pilotEnabled'])await page.locator('#'+id).uncheck();
+   for(const id of ['musicEnabled','sound','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
    await page.locator('#assistantVoice').check();
    if(enabled){
     await page.locator('#campaignBack').click();await page.locator('#start').click();
@@ -787,7 +788,7 @@ browserTest(chromium,'authored mission progression and public demolition objects
   }); // exact checkout
   await page.goto('https://tactical.test/');
   await page.locator('#audioSettings summary').click();
-  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
   await page.locator('#campaignName').fill('Story test');
   await page.locator('#campaignNew button[type=submit]').click();
   assert.equal(await page.locator('#missionTabMain').getAttribute('aria-selected'),'true');
@@ -843,7 +844,7 @@ browserTest(chromium,'recruit, purchase, assign and deploy third mech through ac
   }); // exact checkout
   await page.goto('https://tactical.test/');
   await page.locator('#audioSettings summary').click();
-  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
   await page.evaluate(()=>{window.realNow=Date.now;Date.now=()=>2;}); // fixed recruitment seed
   await page.locator('#campaignName').fill('Expansion test');await page.locator('#campaignNew button[type=submit]').click();
   await page.evaluate(()=>{Date.now=window.realNow;}); // normal presentation time
@@ -900,7 +901,7 @@ browserTest(chromium,'strategic developer terminal: backtick, spoken output, his
    }); // test both release flag states with exact checkout
    await page.goto('https://tactical.test/');
    await page.locator('#audioSettings summary').click();
-   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+   for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
    await page.locator('#campaignName').fill('Developer terminal test');
    await page.locator('#campaignNew button[type=submit]').click();
    await page.locator('#campaignMissionsTab').focus();
@@ -963,7 +964,7 @@ browserTest(chromium,'player rename dialogs: keyboard focus, spoken validation a
   }); // exact checkout
   await page.goto('https://tactical.test/');
   await page.locator('#audioSettings summary').click();
-  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled'])await page.locator('#'+id).uncheck();
+  for(const id of ['musicEnabled','sound','assistantVoice','pilotEnabled','computerEnabled'])await page.locator('#'+id).uncheck();
   await page.locator('#campaignName').fill('Renaming test');await page.locator('#campaignNew button[type=submit]').click();
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tactical-mech.campaign.v1')));
   const old=await saved();

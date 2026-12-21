@@ -339,6 +339,7 @@ export function createRadio(context,controls,duck=()=>{ /* silent tests */ } /* 
    check();
   }); // wait for protected speech
  } // settle
- return {stop,reset,volume,submit,select,settle}; // radio interface
+ const busy=()=>!!(selection||pending||current||queued.length); // allow computer voice to yield to pilot radio
+ return {stop,reset,volume,submit,select,settle,busy}; // radio interface
 } // createRadio
 
