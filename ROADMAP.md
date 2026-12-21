@@ -45,6 +45,10 @@ Relative priority (value/complexity/scope risk are qualitative; implementation d
 
 Scope guard: no AI-assisted development task should automatically include every dependent future feature. If a feature requires touching several systems (engine, UI, audio, equipment, saves, missions), reduce it to a useful slice; if there is no useful smaller slice, defer. Add a mechanic only when it changes a meaningful repeated decision or fixes a real barrier. Avoid building content pipelines or refactoring because future features might need them. Preserve standalone tactical mode and the existing successful voice experience.
 
+## Approved next campaign usability slice (December 21, 2026)
+
+[Echo Protocol title screen, in-game menu and multiple saved campaigns](CAMPAIGN_MENU_DESIGN.md) — approved design, implementation pending. High-value next slice; menu UI is low complexity, while scoped storage, migration, recovery and regression testing require moderate care. Preserve the existing company, settings, sandbox and mission settlement rules. Include named saves, recovery/autosave and pre-mission checkpoints, accessible campaign management, import/export and a static original placeholder title graphic. Exact mid-battle serialization remains conditional; cloud accounts, multiplayer and animated title screens are deferred. No runtime change or title artwork yet.
+
 ## Next priorities
 1. Continue 0.37.3 live playtests (Anthony reported native voice commands working December 18), particularly radio, lethal artillery, critical/kill/miss outcomes, fog, friendly losses, skipped or muted lines and actual audibility. Preserve the successful sequential pacing. Review recent logs before changing probabilities.
 2. Further balance testing using identical seeds and builds; compare AI routing, roles and overwatch exposure, mixed squads, melee approach, energy, repair and utility choices. Repair reduction to 15 remains unapproved; current 20 Armor, two uses, 3 AP/15 Energy.
