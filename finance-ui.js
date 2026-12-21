@@ -1,8 +1,9 @@
 // Read-only reports, with native table equivalents for every visual.
-import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3812';
-import * as R from './research.js?v=3812';
-import * as M from './manufacturing.js?v=3812';
-import {clockText,durationText,payroll,dailyCosts,deployable} from './campaign.js?v=3812';
+import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3813';
+import * as B from './facilities.js?v=3813';
+import * as R from './research.js?v=3813';
+import * as M from './manufacturing.js?v=3813';
+import {clockText,durationText,payroll,dailyCosts,deployable,nextPassiveIncome} from './campaign.js?v=3813';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);
@@ -75,17 +76,17 @@ export function initFinance($){
   table($('financeDailyRows'),daily.days.slice().reverse().map(row=>['Day '+row.day,cr(row.income),cr(row.expense),signed(row.net)]),true);
  } // daily comparisons independent of transaction report period
  function renderOverview(){
-  const plan=dailyPlan(state,payroll(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
+  const plan=dailyPlan(state,payroll(state),nextPassiveIncome(state)),r=plan.today,hulls=Object.values(state.mechs),pilots=Object.values(state.pilots);
   const attempts=state.ledger.filter(row=>row.outcome!==undefined),wins=attempts.filter(row=>row.outcome==='victory').length;
   $('companyDay').textContent=clockText(state.minute)+' — '+durationText(plan.minutesLeft)+' remaining until the next day.';
   list($('companyOverviewFinances'),[['Total cash reserves',cr(state.credits)],["Today's income",cr(r.income)],["Today's expenses",cr(r.expense)],["Today's profit / loss",signed(r.net)+' — '+(r.net>0?'Profit':r.net<0?'Loss':'Break even')],['Additional net income needed to break even today',cr(plan.breakEvenGap)],['Opening cash today',cr(r.opening)]]);
-  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.workforcePay(state,'scientists'))],['Next engineer salaries',cr(R.workforcePay(state,'engineers'))],['Next specialist salaries',cr(R.specialistPay(state))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Total daily recurring cost',cr(plan.nextCost)],['Time until payroll',durationText(plan.minutesLeft)],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
+  list($('companyPayrollPlan'),[['Next pilot salaries',cr(pilots.reduce((n,p)=>n+p.salary,0))],['Next scientist salaries',cr(R.workforcePay(state,'scientists'))],['Next engineer salaries',cr(R.workforcePay(state,'engineers'))],['Next specialist salaries',cr(R.specialistPay(state))],['Next base upkeep',cr(dailyCosts(state)[0][1])],['Next facility wages and upkeep',cr(B.midnightFlows(state,true).reduce((n,row)=>n+row.wages+row.upkeep,0))],['Total next recurring cost',cr(plan.nextCost)],['Projected facility income at midnight',cr(plan.nextIncome)],['Time until payroll',durationText(plan.minutesLeft)],['Projected cash after next payroll',signed(plan.afterPayroll)],['Additional cash needed to cover payroll',cr(plan.payrollGap)]]);
   function dailyRows(values,known){
    const keys=[...new Set([...known,...Object.keys(values)])];
    return keys.map(key=>[categories[key],cr(values[key]??0)]);
   } // keep active sources visible even on a quiet day
-  table($('companyDailyIncome'),dailyRows(r.sources,['jobs','main','special']),true);
-  table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire','scienceSalary','scienceHire','engineeringSalary','engineeringHire','specialistSalary','specialistHire','research','manufacturing']),true);
+  table($('companyDailyIncome'),dailyRows(r.sources,['jobs','main','special','facilityIncome']),true);
+  table($('companyDailyExpense'),dailyRows(r.costs,['salary','upkeep','ammo','repair','parts','mechs','hire','scienceSalary','scienceHire','engineeringSalary','engineeringHire','specialistSalary','specialistHire','research','manufacturing','facilityConstruction','facilityHire','facilitySalary','facilityUpkeep']),true);
   const recent=dailyHistory(state,7);
   $('companyAveragePeriod').textContent=averagePeriod(recent);
   list($('companyDailyAverages'),averageRows(recent));

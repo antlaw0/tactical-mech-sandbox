@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tactical Mech Sandbox</title><link rel="stylesheet" href="style.css?v=387"></head>
-<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.12 · Audio-first tactical combat</p></header>
+<body><header><h1>Tactical Mech Sandbox</h1><p>Prototype 0.38.13 · Audio-first tactical combat</p></header>
 <main><details id="accessibilitySettings"><summary id="settingsSummary">Accessibility and display settings</summary>
 <label for="verbosity">Square announcement detail</label><select id="verbosity"><option value="brief">Brief</option><option value="tactical">Tactical</option><option value="full" selected>Comprehensive</option></select>
 <label><input id="singleKeyShortcuts" type="checkbox" checked> Single-key gameplay shortcuts</label>
@@ -54,6 +54,7 @@
 <button type="button" id="campaignPersonnelTab" role="tab" aria-selected="false" aria-controls="campaignPersonnelPanel" tabindex="-1">Personnel</button>
 <button type="button" id="campaignResearchTab" role="tab" aria-selected="false" aria-controls="campaignResearchPanel" tabindex="-1">R&amp;D</button>
 <button type="button" id="campaignAdministrationTab" role="tab" aria-selected="false" aria-controls="campaignAdministrationPanel" tabindex="-1">Company</button>
+<button type="button" id="campaignBaseTab" role="tab" aria-selected="false" aria-controls="campaignBasePanel" tabindex="-1">Base</button>
 <button type="button" id="campaignReportsTab" role="tab" aria-selected="false" aria-controls="campaignReportsPanel" tabindex="-1">Debrief</button>
 <button type="button" id="campaignSettingsTab" role="tab" aria-selected="false" aria-controls="campaignSettingsPanel" tabindex="-1">Settings</button>
 </div>
@@ -265,7 +266,7 @@
 <h3>Company Overview — Daily operations</h3><p id="companyDay"></p>
 <div class="financeGrid">
 <section><h4>Today's financial summary</h4><dl id="companyOverviewFinances" class="mechStatList"></dl></section>
-<section><h4>Next payroll and cash reserves</h4><dl id="companyPayrollPlan" class="mechStatList"></dl><p id="companyPayrollNote">Next payroll is charged at 00:00 on the new day, not included in today's recorded expenses. Projection assumes no other transactions or roster changes.</p></section>
+<section><h4>Next payroll and cash reserves</h4><dl id="companyPayrollPlan" class="mechStatList"></dl><p id="companyPayrollNote">Recurring charges and accrued facility income post at 00:00 on the new day, not in today's recorded totals. Projection assumes no other transactions or roster changes.</p></section>
 <section><h4 id="companyDailyIncomeHeading">Today's income sources</h4><table class="financeTable" aria-labelledby="companyDailyIncomeHeading"><thead><tr><th scope="col">Source</th><th scope="col">Income (CR)</th></tr></thead><tbody id="companyDailyIncome"></tbody></table></section>
 <section><h4 id="companyDailyExpenseHeading">Today's expense sources</h4><table class="financeTable" aria-labelledby="companyDailyExpenseHeading"><thead><tr><th scope="col">Source</th><th scope="col">Expense (CR)</th></tr></thead><tbody id="companyDailyExpense"></tbody></table></section>
 </div>
@@ -308,6 +309,22 @@
 </div><p id="historyStatus" role="status" aria-atomic="true"></p>
 <div class="financeScroll" tabindex="0" role="region" aria-label="Transaction table"><table class="financeTable"><caption>Recorded transactions</caption><thead><tr><th scope="col" id="historyDateHeader" aria-sort="descending">Date and time</th><th scope="col">Description</th><th scope="col" id="historyCategoryHeader">Category</th><th scope="col" id="historyAmountHeader">Amount</th><th scope="col">Resulting balance</th></tr></thead><tbody id="campaignLedger"></tbody></table></div>
 <button id="historyPrevious" type="button">Previous page</button> <button id="historyNext" type="button">Next page</button>
+</div>
+</div>
+<div id="campaignBasePanel" role="tabpanel" aria-labelledby="campaignBaseTab" hidden class="campaignPage">
+<h3>Base facilities</h3>
+<p>Build functional facilities and hire workers directly into them. Unstaffed facilities provide no benefit; full staffing unlocks an additional bonus. Income, wages and upkeep accrue during simulated time and are posted at midnight.</p>
+<div class="missionTableScroll" role="region" aria-label="Facilities summary" tabindex="0">
+<table class="missionTable"><caption>Facility operations</caption><thead><tr><th scope="col">Facility</th><th scope="col">Status</th><th scope="col">Workers</th><th scope="col">Daily income</th><th scope="col">Daily costs</th><th scope="col">Full-staff bonus</th></tr></thead><tbody id="facilityRows"></tbody></table>
+</div>
+<label for="facilitySelection">Manage facility</label> <select id="facilitySelection"></select>
+<dl id="facilityStats" class="mechStatList"></dl>
+<p id="facilityActionHint"></p>
+<div class="campaignActions">
+<button id="facilityBuild" type="button">Construct selected facility</button>
+<button id="facilityAdvance" type="button">Advance to construction completion</button>
+<button id="facilityHire" type="button">Hire and assign worker</button>
+<button id="facilityDismiss" type="button">Dismiss worker</button>
 </div>
 </div>
 <div id="campaignReportsPanel" role="tabpanel" aria-labelledby="campaignReportsTab" hidden class="campaignPage">
@@ -423,7 +440,7 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=3812"></script></body></html>
+<script type="module" src="main.js?v=3813"></script></body></html>
 
 
 

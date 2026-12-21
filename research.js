@@ -1,3 +1,4 @@
+import {bonusPercent} from './facilities.js?v=3813';
 import {validWork,workMinutes,addWork} from './strategic-time.js?v=3812';
 // Research catalog and pure progression helpers. All paid mutations are owned by campaign.js.
 export const disciplines=Object.freeze([
@@ -43,12 +44,12 @@ export function leadershipMultiplier(s,role,keys){
  return 2.25;
 } // leadershipMultiplier
 export const engineeringMultiplier=s=>leadershipMultiplier(s,'chiefEngineering',['mechanical','logistics']);
-export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)); // production capacity for manufacturing orders
+export const engineeringRate=s=>Math.round(10*s.research.workforce.engineers*engineeringMultiplier(s)*(100+bonusPercent(s,'workshop'))/100); // production capacity for manufacturing orders
 export const hasResearch=(s,id)=>Number.isSafeInteger(s?.research?.projects?.[id]?.completedMinute);
 export const blueprints=s=>researchProjects.filter(p=>p.blueprint&&hasResearch(s,p.id)).map(p=>p.blueprint);
 export const completedBetween=(previous,next)=>researchProjects.filter(p=>hasResearch(next,p.id)&&!hasResearch(previous,p.id));
 export function researchRate(s,project){
- return Math.round(10*s.research.workforce.scientists*leadershipMultiplier(s,'chiefScience',project.disciplines));
+ return Math.round(10*s.research.workforce.scientists*leadershipMultiplier(s,'chiefScience',project.disciplines)*(100+bonusPercent(s,'laboratory'))/100);
 } // general scientists supply work; optional chief modifies it
 export function missingRequirements(s,project){
  const missing=project.requires.filter(id=>!hasResearch(s,id)).map(id=>'complete prerequisite research: '+projectById(id).name);

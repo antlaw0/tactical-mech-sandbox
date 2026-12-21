@@ -1,15 +1,17 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3812';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3813';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=3812';
+import * as C from './campaign.js?v=3813';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=3812';
-import * as R from './research.js?v=3812';
-import * as M from './manufacturing.js?v=3812';
-import {initFinance} from './finance-ui.js?v=3812';
-import {missionProjection} from './finance.js?v=3812';
+import {initResearch} from './research-ui.js?v=3813';
+import * as R from './research.js?v=3813';
+import * as M from './manufacturing.js?v=3813';
+import {initFacilities} from './facilities-ui.js?v=3813';
+import * as B from './facilities.js?v=3813';
+import {initFinance} from './finance-ui.js?v=3813';
+import {missionProjection} from './finance.js?v=3813';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=3812';
@@ -46,7 +48,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignDebrief').hidden=!report;
   $('campaignNoReport').hidden=!!report;
   if(!report)return;
-  $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.';
+  $('campaignDebriefSummary').textContent=(report.title??report.id)+'. '+report.outcome.toUpperCase()+'. Net mission settlement: '+signed(report.net)+'. Scheduled upkeep and salaries during operation: '+number(report.upkeep)+'.'+(report.passiveIncome?' Passive facility income during operation: '+number(report.passiveIncome)+'.':'');
   $('campaignDebriefObjective').textContent=(report.objective??'')+(report.researchCompleted?.length?' Research completed during operation: '+report.researchCompleted.map(id=>R.projectById(id).name+'. '+R.projectById(id).benefit).join(' '):'')+(report.manufactured?.length?' Manufacturing during operation: '+report.manufactured.map(d=>M.productionDeliveryText(state,d)).join('; ')+'.':'');
   lines($('campaignDebriefRows'),report.rows.map(r=>r.label+': '+signed(r.amount)));
   lines($('campaignDamage'),report.condition.map(m=>(m.label??C.mechName(state,m.id))+': '+m.hp+' of '+m.max+' armor. '+(m.repairCost?'Repair or recovery estimate '+number(m.repairCost)+' (not yet charged).':'No repair required.')));
@@ -86,6 +88,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  const selectPersonnelTab=initTabs('campaignPersonnelTabs');
  const selectResearchTab=initTabs('researchTabs');
  const renderResearch=initResearch($,{act,selectOptions,statList,lines,openRename});
+ const renderFacilities=initFacilities($,{act,selectOptions,statList});
  const settingsIds=['accessibilitySettings','commandHelp','audioSettings'];
  function moveSettings(host){
   for(const id of settingsIds)host.append($(id));
@@ -406,7 +409,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   $('campaignCompanyName').textContent=state.name;
   $('campaignBalance').textContent=number(state.credits);
   $('campaignTime').textContent=C.clockText(state.minute)+' — paused';
-  $('campaignNextEvent').textContent='Next daily upkeep and personnel payroll in '+C.durationText(C.nextPayrollMinutes(state))+': '+number(C.payroll(state))+'.';
+  $('campaignNextEvent').textContent='Next daily upkeep and personnel payroll in '+C.durationText(C.nextPayrollMinutes(state))+': '+number(C.payroll(state))+'. Projected facility income: '+number(C.nextPassiveIncome(state))+'.';
   $('campaignPending').hidden=!state.active;
   $('campaignOperations').hidden=!!state.active;
   $('campaignGarageContent').hidden=!!state.active;
@@ -430,10 +433,12 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   renderReport();
   renderFinance(state);
   renderResearch(state);
+  renderFacilities(state);
  } // render
  function developmentAnnouncement(previous,next){
   const done=R.completedBetween(previous,next),deliveries=M.producedBetween(previous,next);
-  return (done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' '):'')+(deliveries.length?' Manufacturing: '+deliveries.map(d=>M.productionDeliveryText(next,d)).join('; ')+'.':'');
+  const built=B.completedBetween(previous,next);
+  return (built.length?' Construction completed: '+built.map(f=>f.name).join(', ')+'.':'')+(done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' '):'')+(deliveries.length?' Manufacturing: '+deliveries.map(d=>M.productionDeliveryText(next,d)).join('; ')+'.':'');
  } // announce research and new deliveries once per committed transition
  function act(operation,message,cues=[]){
   try{

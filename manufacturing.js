@@ -1,7 +1,7 @@
 // One funded production order at a time. Campaign owns payment and strategic time.
 import {validWork,workMinutes,addWork,workText,durationText,clockText} from './strategic-time.js?v=3812';
 import {partById} from './equipment.js?v=330';
-import {engineeringRate,hasResearch,projectById} from './research.js?v=3812';
+import {engineeringRate,hasResearch,projectById} from './research.js?v=3813';
 export const recipes=Object.freeze([
  Object.freeze({partId:'ceramic-plate',technology:'composite-materials',minEngineers:2,unitCost:1400,unitWork:100}) // provisional first production recipe
 ]); // catalog part IDs, not new tactical equipment

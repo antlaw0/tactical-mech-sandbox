@@ -1,5 +1,11 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.38.13 — December 21, 2026
+- Add optional Commercial Operations, Research Laboratory and Engineering Workshop facilities with funded timed construction, direct worker recruitment/dismissal, staffing-scaled effects and full-staff bonuses.
+- Accrue facility payments and operating costs per simulated minute, post whole credits at midnight and carry fractional credits; include scheduled income and cost forecasts in Company Overview and separate income from debrief expenses.
+- Add accessible Base tab, construction-completion feedback, save migration and exact clock integration; preserve existing R&D minimums and tactical protocol.
+- Add focused engine and Chromium/WebKit browser regressions, including legacy save/undo, partition invariance, staffing, midnight settlement and reload.
+
 ## 0.38.12 — December 20, 2026
 - Convert campaign timestamps to integer minutes and keep exact fractional R&D work across time advances, pauses, staff changes and reloads. Round forecasts up to a minute, not an hour.
 - Jump between scheduled events; process each part delivery, research completion, midnight payroll and recruitment in chronological order. Keep mission durations, hourly rates, expenses and tactical protocol unchanged.

@@ -436,3 +436,20 @@ Next: playtest the full contract → R&D → production → refit loop and balan
 ### Strategic clock precision (0.38.12)
 
 Foundational correction, not expanded simulation scope. A simulated day remains 24 hours (1,440 minutes); payroll and recruitment remain at their previous calendar boundaries. Mission durations and department rates stay in hours/work per hour for the existing balance. Forecast and delivery times round up to the nearest minute only; fractional work is saved exactly and retained on pause, staffing changes and reload. All elapsed time is player-controlled; advancing to a scheduled event stops at the first part delivery, research completion or payroll, including simultaneous events. The existing save is migrated automatically without retroactive costs or work. See Architecture for storage and scheduler details.
+
+
+## 19. Base facilities — initial economic slice (0.38.13)
+
+High-value next slice, not a closed tactical beta gate. Optional facilities create a meaningful choice between investing in recurring revenue, improving R&D efficiency, and buying combat equipment. Keep a mission-first path viable: no mandatory facility purchases or construction prerequisites for ordinary R&D.
+
+| Facility | Build fee | Build time | Capacity | Effect |
+|---|---:|---:|---:|---|
+| Commercial Operations | 2,500 CR | 6 hours | 4 | 300 CR/day per worker, plus 120 CR/day at full staffing |
+| Research Laboratory | 3,500 CR | 8 hours | 2 | +5% research work rate per worker, +5% at capacity |
+| Engineering Workshop | 3,000 CR | 8 hours | 2 | +5% manufacturing work rate per worker, +5% at capacity |
+
+Provisional balance: one facility of each type, 100 CR recruitment per worker, 100 CR/day wage per worker, 100 CR/day completed facility upkeep even if unstaffed. Hire directly into the selected completed facility; dismiss to reduce future wages, no reserve or individual staff simulation. No free workers or bonus when unstaffed. A fully staffed commercial facility yields 1,320 gross / 820 net CR per full day, slightly below the starting company's 850 CR in recurring expenses. The other facilities multiply the existing chief-adjusted rate before integer rounding and never replace scientist/engineer prerequisites.
+
+Construction is paid once and completes on the strategic event clock, with no costs or output during construction. Completed facility flows accrue exact credit-minutes at current staffing and settle whole credits at midnight, carrying fractional credits. Existing payroll convention remains unchanged. Construction and recruitment are separate ledger expenses; passive income, facility wages and upkeep are categorized independently. Overview forecasts the next settlement based on accrued balances and current assignments through midnight, including scheduled construction; actual historical income/expense remains posted cash. Mission time advances construction and settles flows; income is separate from scheduled expenses in debrief. Base schema v1 is additive; legacy saves start empty and retain ledger, progress, deployments and eligible developer undo. All mutating actions respect deployment lock and validated save transaction.
+
+Defer geographic placement, facilities upgrades/demolition/mothballing, reserve workers, security/intelligence, base attacks, multiplayer and offline progress until playtesting justifies them.

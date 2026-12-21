@@ -1,11 +1,11 @@
 import {minutesPerHour,minutesPerDay,minutesToMidnight} from './strategic-time.js?v=3812';
 // Financial metadata and read-only reports; campaign.js remains the authority for mutations.
 export const categories=Object.freeze({
- capital:'Starting capital / opening balance',developer:'Developer adjustments',jobs:'Job board contracts',main:'Main mission rewards',special:'Special mission rewards',sales:'Equipment sales',
- parts:'Equipment / parts',mechs:'Mech procurement',repair:'Repair / recovery',ammo:'Ammunition',hire:'Pilot recruitment',salary:'Pilot salaries',scienceSalary:'Scientist salaries',scienceHire:'Scientist recruitment',engineeringSalary:'Engineer salaries',engineeringHire:'Engineer recruitment',specialistSalary:'Specialist salaries',specialistHire:'Specialist recruitment',upkeep:'Base upkeep',research:'Research',manufacturing:'Manufacturing',otherIncome:'Other / legacy income',otherExpense:'Other / legacy expense',info:'Other informational records'
+ capital:'Starting capital / opening balance',developer:'Developer adjustments',jobs:'Job board contracts',main:'Main mission rewards',special:'Special mission rewards',sales:'Equipment sales',facilityIncome:'Facility income',
+ parts:'Equipment / parts',mechs:'Mech procurement',repair:'Repair / recovery',ammo:'Ammunition',hire:'Pilot recruitment',salary:'Pilot salaries',scienceSalary:'Scientist salaries',scienceHire:'Scientist recruitment',engineeringSalary:'Engineer salaries',engineeringHire:'Engineer recruitment',specialistSalary:'Specialist salaries',specialistHire:'Specialist recruitment',upkeep:'Base upkeep',research:'Research',manufacturing:'Manufacturing',facilityConstruction:'Facility construction',facilityHire:'Facility worker recruitment',facilitySalary:'Facility worker wages',facilityUpkeep:'Facility upkeep',otherIncome:'Other / legacy income',otherExpense:'Other / legacy expense',info:'Other informational records'
 }); // stable category labels
-const incomes=new Set(['jobs','main','special','sales','otherIncome']);
-const expenses=new Set(['parts','mechs','repair','ammo','hire','salary','scienceSalary','scienceHire','engineeringSalary','engineeringHire','specialistSalary','specialistHire','upkeep','research','manufacturing','otherExpense']);
+const incomes=new Set(['jobs','main','special','sales','facilityIncome','otherIncome']);
+const expenses=new Set(['parts','mechs','repair','ammo','hire','salary','scienceSalary','scienceHire','engineeringSalary','engineeringHire','specialistSalary','specialistHire','upkeep','research','manufacturing','facilityConstruction','facilityHire','facilitySalary','facilityUpkeep','otherExpense']);
 export function classification(category,amount){
  if(category==='capital')return 'capital';
  if(category==='developer')return 'adjustment';
@@ -87,10 +87,10 @@ export function report(state,period='all'){
  return {start,rows,opening,income,expense,net:income-expense,capital,adjustment,closing:opening+income-expense+capital+adjustment,sources,costs,trend}; // reconciled
 } // report
 // Payroll at midnight belongs to the new day. Do not subtract it from today's actual profit.
-export function dailyPlan(state,nextCost){
+export function dailyPlan(state,nextCost,nextIncome=0){
  const today=report(state,'today'),minutesLeft=minutesToMidnight(state.minute);
- const afterPayroll=state.credits-nextCost;
- return {today,minutesLeft,nextCost,afterPayroll,breakEvenGap:Math.max(0,-today.net),payrollGap:Math.max(0,-afterPayroll)}; // assumes no further transactions or roster changes
+ const afterPayroll=state.credits-nextCost+nextIncome;
+ return {today,minutesLeft,nextCost,nextIncome,afterPayroll,breakEvenGap:Math.max(0,-today.net),payrollGap:Math.max(0,-afterPayroll)}; // assumes no further transactions or roster changes
 } // dailyPlan
 // Compare completed calendar days, including quiet days, without mixing in a partial current day.
 export function dailyHistory(state,maxDays=7){
