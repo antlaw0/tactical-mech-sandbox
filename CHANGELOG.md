@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.39.1 — Anthem of Tomorrow
+
+- Use Anthony's complete chosen Anthem of Tomorrow recording on the main title screen, encoded as a stereo MP3 for browser streaming. Preserve existing strategic/sandbox and combat music, settings, ducking and first-interaction autoplay policy.
+
 ## 0.39.0 — Echo Protocol: Conflict Reforged title and local campaign library
 
 - New title artwork and main menu; accessible in-game menu, independent named campaigns, autosave/recovery/pre-deployment and named manual snapshots; import/export JSON. Legacy key preserved. Strategic-only snapshots retain accepted deployment behavior; no exact combat-turn restore. CI verification pending.

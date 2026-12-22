@@ -1,6 +1,7 @@
 // One streaming player, changing tracks only when the screen's music changes.
 // Extend the registry with garage, briefing or additional combat track paths.
 export const tracks=Object.freeze({
+ title:'music/anthem-of-tomorrow.mp3',
  menu:'music/menu.mp3',
  combat:'music/steel-front-1.mp3'
 } /* screen music registry */);
