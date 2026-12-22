@@ -16,6 +16,18 @@ test('menu music persists across noncombat screens, combat loops until exit',()=
  music.setScreen('combat');assert.equal(media.plays,first+1);
  music.setScreen('menu');assert.ok(media.src.endsWith(tracks.menu));assert.equal(media.plays,first+2);
 }); // track lifecycle
+test('title anthem loops only on the title screen and restarts on return',()=>{
+ const media=fakeMedia(),music=createMusic({media} /* fake player */);
+ music.setScreen('title');assert.equal(media.plays,0);
+ music.activate();assert.ok(media.src.endsWith(tracks.title));assert.equal(media.loop,true);
+ const first=media.plays;
+ music.setScreen('title');assert.equal(media.plays,first);
+ music.setScreen('menu');assert.ok(media.src.endsWith(tracks.menu));assert.equal(media.plays,first+1);
+ music.setScreen('garage');assert.equal(media.plays,first+1);
+ music.setScreen('combat');assert.ok(media.src.endsWith(tracks.combat));
+ music.setScreen('title');assert.ok(media.src.endsWith(tracks.title));assert.equal(media.plays,first+3);
+ music.settings(false,.18,true);assert.equal(media.paused,true);
+}); // dedicated anthem lifecycle
 test('music mute, volume, visibility and overlapping duck reasons',()=>{
  const media=fakeMedia(),music=createMusic({media} /* fake player */);
  music.activate();music.settings(true,.4,true);
