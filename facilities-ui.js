@@ -1,4 +1,4 @@
-import * as C from './campaign.js?v=3813';
+import * as C from './campaign.js?v=392';
 import * as B from './facilities.js?v=3813';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 export function initFacilities($,{act,selectOptions,statList}){

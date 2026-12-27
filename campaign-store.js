@@ -1,4 +1,4 @@
-import {campaignKey,migrateCampaign,validateCampaign,newCampaign} from './campaign.js?v=3813';
+import {campaignKey,migrateCampaign,validateCampaign,newCampaign} from './campaign.js?v=392';
 export const registryKey='tactical-mech.campaigns.v1';
 const check=(condition,message)=>{if(!condition)throw Error(message);}; // invariant
 const parseState=raw=>migrateCampaign(JSON.parse(raw));

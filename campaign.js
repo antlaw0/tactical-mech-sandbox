@@ -2,7 +2,7 @@
 import * as E from './engine.js?v=383';
 import {authoredMissions,factions} from './authored-missions.js?v=382';
 export {objectiveDescription,factions} from './authored-missions.js?v=382';
-import {catalog,deriveBuild,makeInstance,slotNames} from './equipment.js?v=330';
+import {catalog,deriveBuild,makeInstance,slotNames,requiredSlots} from './equipment.js?v=330';
 import {composeEncounter,scenarioById,maxSquadSize} from './scenarios.js?v=382';
 
 export const campaignKey='tactical-mech.campaign.v1';
@@ -34,7 +34,14 @@ const integer=value=>Number.isSafeInteger(value);
 const sum=rows=>rows.reduce((n,row)=>n+row.amount,0);
 export const mechName=(s,id)=>s.mechs[id]?.name??id;
 export const assignedPilot=(s,id)=>id?Object.values(s.pilots).find(p=>p.mechId===id):undefined;
-export const deployable=s=>Object.keys(s.mechs).filter(id=>s.mechs[id].hp>0&&assignedPilot(s,id));
+export function deploymentIssue(mech){
+ if(!mech||mech.hp===0)return 'Recovery required';
+ try{
+  E.buildUnit({id:mech.name,team:'friendly'},mech.loadout.items,mech.loadout);
+  return null;
+ }catch(error){return error.message;} // use the tactical engine's complete readiness gate
+} // garage readiness is independent of pilot assignment
+export const deployable=s=>Object.keys(s.mechs).filter(id=>!deploymentIssue(s.mechs[id])&&assignedPilot(s,id));
 export const missionCap=c=>Math.min(maxSquadSize,c.maxSquad??maxSquadSize);
 export const recommendedSquad=c=>c.id==='special-blackout'?'4–5 mechs':null;
 
@@ -76,7 +83,7 @@ function initializePersonnel(s){
 function snapshot(s,ids,legacy=false){
  return ids.map((id,i)=>{
   const p=assignedPilot(s,id),m=s.mechs[id];
-  check(p&&m&&m.hp>0,'Select operational assigned mechs.');
+  check(p&&m&&!deploymentIssue(m),'Select operational assigned mechs.');
   return {unitId:'friendly-'+(i+1),mechId:id,pilotId:p.id,callsign:p.callsign,voice:p.voice,ratings:legacy?null:copy(p.ratings),hp:m.hp,chassis:m.chassis,loadout:copy(m.loadout)}; // immutable accepted mapping
  }); // snapshot
 } // snapshot
@@ -213,8 +220,8 @@ export function validateCampaign(s){
    check(typeof part.instanceId==='string'&&!mountedIds.has(part.instanceId),'Duplicate or invalid mounted part instance.');mountedIds.add(part.instanceId);
    if(/^campaign-part-\d+$/.test(part.instanceId))check(Number(part.instanceId.slice(14))<s.nextPart,'Invalid mounted part counter.');
   } // distinct installed inventory across hulls
-  const unit=E.buildUnit({id,team:'friendly'},mech.loadout.items,mech.loadout);
-  check(integer(mech.hp)&&mech.hp>=0&&mech.hp<=unit.max,'Invalid armor for '+id);
+  const max=validateGarageLoadout(mech.loadout);
+  check(max>0&&integer(mech.hp)&&mech.hp>=0&&mech.hp<=max,'Invalid armor for '+id);
  } // validate using the existing equipment rules
  validatePersonnel(s);
  check(validResearch(s),'Invalid research records.');
@@ -430,6 +437,48 @@ export function partPrice(part,state){
  const base=Math.round((1000+part.weight*85)/100)*100;
  return hasResearch(state,'supply-logistics')?Math.round(base*.9):base;
 } // individual purchase discount; factory package baseline unchanged
+// A stored garage build may be unready, but never structurally corrupt.
+function validateGarageLoadout(loadout){
+ const d=deriveBuild(loadout.items);
+ const readinessErrors=new Set([...requiredSlots.map(slot=>'Missing '+slotNames[slot]),'Weight exceeds 200 percent of capacity']);
+ const invalid=d.errors.filter(error=>!readinessErrors.has(error));
+ check(!invalid.length,invalid.join('. '));
+ for(const [type,n] of Object.entries(loadout.reserves??{})){
+  check(Object.hasOwn(E.ammoTypes,type)&&integer(n)&&n>=0,'Invalid reserve ammunition: '+type);
+ } // retain reserve quantities even when storage is temporarily insufficient
+ for(const w of d.weapons.filter(w=>w.ammoType)){
+  const n=loadout.magazines?.[w.id]??w.magazine;
+  check(integer(n)&&n>=0&&n<=w.magazine,'Invalid magazine: '+w.name);
+ } // same ammunition integrity as the tactical engine
+ return d.armor;
+} // validateGarageLoadout
+function removal(s,id,slot){
+ check(!!s.mechs[id],'Unknown mech.');
+ const mech=s.mechs[id],part=mech.loadout.items.find(item=>item.slots.includes(slot));
+ check(part,'Select an occupied equipment slot.');
+ const items=mech.loadout.items.filter(item=>item!==part);
+ const magazines={...mech.loadout.magazines};
+ delete magazines[part.instanceId]; // keep every remaining magazine and all reserves intact
+ const loadout={...mech.loadout,items,magazines};
+ const maxArmor=validateGarageLoadout(loadout);
+ const damage=deriveBuild(mech.loadout.items).armor-mech.hp;
+ const hp=Math.max(0,maxArmor-damage);
+ const blockedReason=mech.hp===0?'Recover this destroyed mech before removing equipment.':hp===0?'Removal would leave zero armor. Repair the mech or keep at least one armor-bearing part.':null;
+ return {loadout,hp,part,blockedReason};
+} // removal
+export function previewRemoval(state,id,slot){
+ idle(state);
+ const next=removal(state,id,slot);
+ return copy(next);
+} // pure exact removal preview
+export function removeInstalledPart(state,id,slot){
+ const s=copy(state);idle(s);
+ const next=removal(s,id,slot);
+ check(!next.blockedReason,next.blockedReason);
+ s.spares.push(next.part.definitionId);
+ s.mechs[id]={...s.mechs[id],loadout:next.loadout,hp:next.hp};
+ return validateCampaign(s);
+} // one mounted instance becomes one pooled spare
 function replacement(s,id,definitionId,mountIndex){
  check(!!s.mechs[id],'Unknown mech.');
  const mech=s.mechs[id],part=catalog.find(p=>p.id===definitionId),mount=part?.mounts[mountIndex];
@@ -439,11 +488,13 @@ function replacement(s,id,definitionId,mountIndex){
  const items=mech.loadout.items.filter(item=>!removed.includes(item));
  items.push(makeInstance(definitionId,[...mount],'campaign-part-'+s.nextPart));
  const loadout={...mech.loadout,items,magazines:{}}; // replenished magazines; reserve amounts remain unchanged
- const unit=E.buildUnit({id,team:'friendly'},items,loadout);
+ const maxArmor=validateGarageLoadout(loadout);
+ // A ready hull still accepts only legal replacements; dismantled hulls can be rebuilt in stages.
+ if(!deploymentIssue({...mech,hp:1}))E.buildUnit({id,team:'friendly'},items,loadout);
  const damage=deriveBuild(mech.loadout.items).armor-mech.hp;
- const hp=mech.hp===0?0:Math.max(0,unit.max-damage);
+ const hp=mech.hp===0?0:Math.max(0,maxArmor-damage);
  const blockedReason=mech.hp===0?'Recover this destroyed mech before installing equipment.':hp===0?'Installation would leave zero armor. Repair the mech before fitting this part.':null;
- return {loadout,hp,removed,part,maxArmor:unit.max,blockedReason}; // preserve absolute damage; never revive or erase damage by swapping parts
+ return {loadout,hp,removed,part,maxArmor,blockedReason}; // preserve absolute damage; never revive or erase damage by swapping parts
 } // replacement
 export function previewPart(state,id,definitionId,mountIndex){
  idle(state);
@@ -632,7 +683,7 @@ export function assignPilot(state,id,mechId,replace=false){
  const s=copy(state);idle(s);
  const p=s.pilots[id];check(p,'Unknown pilot.');
  if(mechId!==null){
-  check(s.mechs[mechId]?.hp>0,'Select an operational owned mech.');
+  check(!deploymentIssue(s.mechs[mechId]),'Select an operational owned mech.');
   const other=assignedPilot(s,mechId);
   check(!other||other.id===id||replace,'Confirm reassignment of the current pilot.');
   if(other&&other.id!==id)other.mechId=null;

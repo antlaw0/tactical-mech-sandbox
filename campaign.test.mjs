@@ -354,3 +354,78 @@ test('Blackout mission objects are separate, targetable, blocking and damaged by
  assert.equal(next.lastReport.rows.filter(r=>r.label.startsWith('Bonus:')).length,2);
  assert.throws(()=>C.acceptContract(next,'special-blackout',['atlas']),/no longer available/);
 }); // demolition and bonuses
+
+
+test('installed part removal returns one spare without charge, keeps damage and remaining ammunition, and persists',()=>{
+ const s=fresh(),mech=s.mechs.atlas,part=mech.loadout.items.find(i=>i.slots.includes('rightHand'));
+ mech.hp-=8;
+ const laser=mech.loadout.items.find(i=>i.slots.includes('leftHand'));
+ const missile=mech.loadout.items.find(i=>i.slots.includes('rightShoulder'));
+ mech.loadout.magazines[part.instanceId]=1;
+ mech.loadout.magazines[missile.instanceId]=1;
+ const before=JSON.stringify(s),preview=C.previewRemoval(s,'atlas','rightHand');
+ const next=C.removeInstalledPart(s,'atlas','rightHand'),m=next.mechs.atlas;
+ assert.equal(JSON.stringify(s),before);
+ assert.deepEqual(m.loadout,preview.loadout);
+ assert.equal(m.hp,preview.hp);
+ assert.equal(deriveBuild(m.loadout.items).armor-m.hp,8);
+ assert.deepEqual(next.spares,[part.definitionId]);
+ assert.deepEqual(next.ledger,s.ledger);
+ assert.equal(next.credits,s.credits);
+ assert.equal(next.minute,s.minute);
+ assert.equal(next.nextPart,s.nextPart);
+ assert.deepEqual(m.loadout.reserves,mech.loadout.reserves);
+ assert.deepEqual(m.loadout.magazines,{[missile.instanceId]:1}); // no remaining magazine refilled
+ assert.ok(m.loadout.items.some(i=>i.instanceId===laser.instanceId));
+ assert.ok(C.deployable(next).includes('atlas'));
+ const disk=storage();C.writeCampaign(disk,next,null);
+ assert.deepEqual(C.readCampaign(disk).state,next);
+ assert.throws(()=>C.removeInstalledPart(next,'atlas','rightHand'),/occupied/);
+ assert.throws(()=>C.removeInstalledPart(accept(s),'atlas','rightHand'),/Complete or abandon/);
+ assert.throws(()=>C.removeInstalledPart(s,'unknown','rightHand'),/Unknown mech/);
+}); // optional part removal, undo via existing inventory path
+
+test('removing either mount of a two-handed part removes exactly one instance and opens both slots',()=>{
+ const s=fresh();
+ // Atlas has sufficient capacity for the sniper; use its actual catalog mounting.
+ const atlasChoice=C.shopChoices(s,'atlas').find(p=>p.id==='sniper');
+ assert.ok(atlasChoice);
+ const fitted=C.equipPart(s,'atlas',atlasChoice.id,atlasChoice.mount),before=fitted.spares.length;
+ for(const slot of ['leftHand','rightHand']){
+  const next=C.removeInstalledPart(fitted,'atlas',slot);
+  assert.equal(next.spares.length,before+1);
+  assert.equal(next.spares.at(-1),'sniper');
+  assert.ok(!next.mechs.atlas.loadout.items.some(i=>i.slots.some(slot=>['leftHand','rightHand'].includes(slot))));
+ } // either slot identifies the same mounted instance
+}); // multi-slot removal
+
+test('incomplete structural loadouts survive save and reload, cannot deploy, and can be rebuilt using spares',()=>{
+ const s=fresh(),old=s.mechs.atlas;
+ const partial=C.removeInstalledPart(C.removeInstalledPart(s,'atlas','core'),'atlas','mobility');
+ assert.match(C.deploymentIssue(partial.mechs.atlas),/Missing Core/);
+ assert.ok(!C.deployable(partial).includes('atlas'));
+ assert.equal(C.assignedPilot(partial,'atlas').id,C.assignedPilot(s,'atlas').id);
+ assert.throws(()=>C.acceptContract(partial,s.board[0].id,['atlas']),/operational/);
+ assert.doesNotThrow(()=>C.createBattle(C.acceptContract(partial,s.board[0].id,['viper'])));
+ const disk=storage();C.writeCampaign(disk,partial,null);
+ const restored=C.readCampaign(disk).state;
+ assert.deepEqual(restored,partial);
+ const intermediate=C.equipPart(restored,'atlas','core-standard',0,true);
+ assert.match(C.deploymentIssue(intermediate.mechs.atlas),/Missing Mobility/);
+ const rebuilt=C.equipPart(intermediate,'atlas','mobility-standard',0,true);
+ assert.equal(rebuilt.credits,s.credits);
+ assert.deepEqual(rebuilt.spares,[]);
+ assert.equal(rebuilt.mechs.atlas.hp,old.hp);
+ assert.equal(C.deploymentIssue(rebuilt.mechs.atlas),null);
+ assert.doesNotThrow(()=>C.createBattle(C.acceptContract(rebuilt,s.board[0].id,['atlas'])));
+ const corrupt=structuredClone(partial);corrupt.mechs.atlas.loadout.items[0].slots=['leftHand'];
+ assert.throws(()=>C.validateCampaign(corrupt),/incompatible mounting/);
+}); // incomplete garage states are not malformed tactical builds
+
+test('removal does not evade critical damage or wreck recovery',()=>{
+ const s=fresh();s.mechs.atlas.hp=1;
+ assert.match(C.previewRemoval(s,'atlas','core').blockedReason,/zero armor/);
+ assert.throws(()=>C.removeInstalledPart(s,'atlas','core'),/zero armor/);
+ const wreck=fresh();wreck.mechs.atlas.hp=0;wreck.pilots['pilot-atlas'].mechId=null;
+ assert.throws(()=>C.removeInstalledPart(wreck,'atlas','head'),/Recover/);
+}); // preserve established damage and recovery rules

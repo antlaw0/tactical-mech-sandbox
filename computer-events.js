@@ -1,5 +1,5 @@
 // Map only committed, player-visible strategic transitions to their V2 clip IDs.
-import * as C from './campaign.js?v=3813';
+import * as C from './campaign.js?v=392';
 import * as R from './research.js?v=3813';
 import * as B from './facilities.js?v=3813';
 import {minutesPerDay} from './strategic-time.js?v=3812';
@@ -59,7 +59,7 @@ export function campaignAnnouncements(previous,next){
   add(recovery?61:60); // repairs are instantly complete
  } // repair/recovery
  if(!settled){
-  const fitted=Object.entries(next.mechs).some(([id,m])=>previous.mechs[id]&&JSON.stringify(m.loadout)!==JSON.stringify(previous.mechs[id].loadout));
+  const fitted=Object.entries(next.mechs).some(([id,m])=>previous.mechs[id]&&m.loadout.items.some(item=>!previous.mechs[id].loadout.items.some(old=>old.instanceId===item.instanceId)));
   if(fitted)add(56);
   else if(has('parts'))add(55);
  } // a purchased-and-installed part is one specific acknowledgment

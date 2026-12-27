@@ -3,7 +3,7 @@ import {report,history,categories,dailyPlan,dailyHistory} from './finance.js?v=3
 import * as B from './facilities.js?v=3813';
 import * as R from './research.js?v=3813';
 import * as M from './manufacturing.js?v=3813';
-import {clockText,durationText,payroll,dailyCosts,deployable,nextPassiveIncome} from './campaign.js?v=3813';
+import {clockText,durationText,payroll,dailyCosts,deployable,deploymentIssue,nextPassiveIncome} from './campaign.js?v=392';
 const cr=n=>n.toLocaleString('en-US')+' CR';
 const averageCR=n=>n.toLocaleString('en-US',{maximumFractionDigits:1})+' CR/day';
 const signed=n=>(n>0?'+':'')+cr(n);
@@ -90,7 +90,7 @@ export function initFinance($){
   const recent=dailyHistory(state,7);
   $('companyAveragePeriod').textContent=averagePeriod(recent);
   list($('companyDailyAverages'),averageRows(recent));
-  list($('companyReadiness'),[['Operational hulls',hulls.filter(h=>h.hp>0).length+' of '+hulls.length],['Deployable pairs',String(deployable(state).length)],['Employed pilots',String(pilots.length)],['Reserve pilots',String(pilots.filter(p=>!p.mechId).length)],['Active research',R.projectById(state.research.active?.projectId)?.name??'None'],['Active manufacturing',M.orderSummary(state)],['Completed technologies',String(R.researchProjects.filter(p=>R.hasResearch(state,p.id)).length)],['Tracked settled missions',String(attempts.length)+' (since finance tracking began)'],['Tracked victories',String(wins)],['Tracked victory rate',attempts.length?(wins/attempts.length*100).toFixed(1)+'%':'Not yet available']]);
+  list($('companyReadiness'),[['Operational hulls',hulls.filter(h=>!deploymentIssue(h)).length+' of '+hulls.length],['Deployable pairs',String(deployable(state).length)],['Employed pilots',String(pilots.length)],['Reserve pilots',String(pilots.filter(p=>!p.mechId).length)],['Active research',R.projectById(state.research.active?.projectId)?.name??'None'],['Active manufacturing',M.orderSummary(state)],['Completed technologies',String(R.researchProjects.filter(p=>R.hasResearch(state,p.id)).length)],['Tracked settled missions',String(attempts.length)+' (since finance tracking began)'],['Tracked victories',String(wins)],['Tracked victory rate',attempts.length?(wins/attempts.length*100).toFixed(1)+'%':'Not yet available']]);
  } // overview
  function renderFinances(){
   const r=report(state,$('financePeriod').value);
