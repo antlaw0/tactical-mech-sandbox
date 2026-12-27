@@ -1,4 +1,4 @@
-import {clockText} from './campaign.js?v=3813';
+import {clockText} from './campaign.js?v=392';
 const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;}; // text-only imported labels
 export function initCampaignMenu($,store,actions){
  const dialog=$('gameMenuDialog'),heading=$('gameMenuHeading'),content=$('gameMenuContent'),status=$('gameMenuStatus');

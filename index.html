@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Echo Protocol: Conflict Reforged</title><link rel="stylesheet" href="style.css?v=390"></head>
-<body><header><h1>Echo Protocol: Conflict Reforged</h1><p>Prototype 0.39.1 · Audio-first tactical combat</p></header>
+<body><header><h1>Echo Protocol: Conflict Reforged</h1><p>Prototype 0.39.2 · Audio-first tactical combat</p></header>
 <main>
 <section id="titleScreen" aria-labelledby="titleHeading" hidden>
  <h1 id="titleHeading" class="sr-only" tabindex="-1">Echo Protocol: Conflict Reforged</h1>
@@ -139,7 +139,9 @@
 </div>
 <div id="campaignShopPanel" role="tabpanel" aria-labelledby="campaignShopTab" hidden class="campaignPage">
 <h3>Equipment shop</h3>
-<div class="campaignShopFields"><div><label for="campaignSlot">Equipment slot</label><select id="campaignSlot"></select></div>
+<div class="campaignShopFields"><div><label for="campaignSlot">Equipment slot</label><select id="campaignSlot"></select>
+<button id="campaignRemovePart" type="button" aria-describedby="campaignRemovalNotice" disabled>Remove part</button>
+<p id="campaignRemovalNotice">Select an occupied equipment slot to remove its part without purchasing a replacement.</p></div>
 <div><label for="campaignPart">Compatible equipment and mount</label><select id="campaignPart"></select></div></div>
 <p id="campaignPartSummary"></p>
 <div id="campaignPartPreview" hidden>
@@ -459,4 +461,4 @@
 <h3>Rewards and expenses</h3><ul id="campaignMissionRewards"></ul>
 <h3>Bonus objectives</h3><p id="campaignMissionBonus"></p>
 </dialog>
-<script type="module" src="main.js?v=391"></script></body></html>
+<script type="module" src="main.js?v=392"></script></body></html>

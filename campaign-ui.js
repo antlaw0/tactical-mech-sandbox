@@ -1,18 +1,18 @@
-import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=3813';
+import {parseDeveloperCommand,commitDeveloperEdit,undoDeveloperEdit,createDeveloperHistory} from './developer-console.js?v=392';
 // Accessible command center. All mutations persist before updating the screen.
-import * as C from './campaign.js?v=3813';
+import * as C from './campaign.js?v=392';
 import {partById,slotNames} from './equipment.js?v=330';
 import {scenarioById} from './scenarios.js?v=382';
 import {inspectLoadout,loadoutStatRows,partText} from './loadout-stats.js?v=383';
 
-import {initResearch} from './research-ui.js?v=3813';
+import {initResearch} from './research-ui.js?v=392';
 import * as R from './research.js?v=3813';
 import * as M from './manufacturing.js?v=3813';
-import {initFacilities} from './facilities-ui.js?v=3813';
+import {initFacilities} from './facilities-ui.js?v=392';
 import * as B from './facilities.js?v=3813';
-import {initFinance} from './finance-ui.js?v=3813';
+import {initFinance} from './finance-ui.js?v=392';
 import {missionProjection} from './finance.js?v=3813';
-import {campaignAnnouncements,campaignErrorAnnouncement} from './computer-events.js?v=3814';
+import {campaignAnnouncements,campaignErrorAnnouncement} from './computer-events.js?v=392';
 const number=n=>n.toLocaleString('en-US')+' CR';
 const signed=n=>(n>0?'+':'')+number(n);
 import {skills,grade,strongest,pilotName,compensation,modifier,effectiveEvasion,accuracyBonus,reactionBonus,supportAmount,ewRange} from './personnel.js?v=3812';
@@ -110,7 +110,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   for(const [id,mech] of Object.entries(state.mechs)){
    const pilot=C.assignedPilot(state,id),input=document.createElement('input'),label=document.createElement('label'),span=document.createElement('span');
    input.type='checkbox';input.id='campaign-'+id;input.value=id;input.disabled=!allowed.includes(id);input.checked=selectedHullIds.has(id);
-   span.id=input.id+'-label';span.textContent=(pilot?pilot.callsign+' — ':'')+C.mechName(state,id)+', '+mech.hp+' armor'+(!mech.hp?' — recovery required':!pilot?' — unassigned':'');
+   span.id=input.id+'-label';span.textContent=(pilot?pilot.callsign+' — ':'')+C.mechName(state,id)+', '+mech.hp+' armor'+(C.deploymentIssue(mech)?' — cannot deploy: '+C.deploymentIssue(mech):!pilot?' — unassigned':'');
    input.onchange=()=>{
     selectedHullIds=new Set(selectedPilots());updateMissionActions();
    }; // remember explicit selections
@@ -123,7 +123,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
    const mission=C.contractById(state,button.dataset.acceptMission);
    button.disabled=count===0||count>C.missionCap(mission)||button.dataset.status!=='Available';
   } // enforce each contract cap
-  $('campaignSquadHint').textContent=count>5?'Select at most five operational assigned mechs.':count===0?'No operational assigned mechs selected. Assign a pilot or recover a hull.':count+' operational mech'+(count===1?'':'s')+' selected. Select up to five; accepting deploys immediately.';
+  $('campaignSquadHint').textContent=count>5?'Select at most five operational assigned mechs.':count===0?'No operational assigned mechs selected. Assign a pilot, repair a hull or restore its equipment.':count+' operational mech'+(count===1?'':'s')+' selected. Select up to five; accepting deploys immediately.';
  } // keep row actions in sync
  function payrollWarning(c){
   const projection=missionProjection(state.minute,c);
@@ -253,9 +253,9 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  } // renderComparison
  function renderShop(){
   if(!state)return;
-  const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech,state);
+  const id=$('campaignMech').value,mech=state.mechs[id],cost=C.repairQuote(mech,state),issue=C.deploymentIssue(mech);
   $('campaignRenameMech').setAttribute('aria-label','Rename mech: '+C.mechName(state,id));
-  $('campaignMechSummary').textContent=C.mechName(state,id)+': '+(mech.hp===0?'Recovery required.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
+  $('campaignMechSummary').textContent=C.mechName(state,id)+': '+(issue?'Cannot deploy: '+issue+'.':cost?'Damaged; refitting preserves existing damage.':'Operational.');
   renderMechStats(mechRows(id,mech));
   lines($('campaignEquipment'),mech.loadout.items.map(item=>partById(item.definitionId).name+' ('+item.slots.map(slot=>slotNames[slot]).join(', ')+')'));
   $('campaignRepair').textContent='Repair / recover '+C.mechName(state,id)+' — '+number(cost);
@@ -275,8 +275,23 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   const matching=choices.filter(part=>slot==='all'||partById(part.id).mounts[part.mount].includes(slot));
   selectOptions($('campaignPart'),matching.map(p=>[p.id+':'+p.mount,p.name+' — '+number(p.price)+(p.spare?', owned spare available':'')]),previous);
   $('campaignPart').disabled=!matching.length;
+  renderRemoval();
   renderPart();
  } // garage-style slot filter only; the model still validates all equipment changes
+ function renderRemoval(){
+  const button=$('campaignRemovePart'),notice=$('campaignRemovalNotice'),id=$('campaignMech').value,slot=$('campaignSlot').value;
+  const item=state.mechs[id].loadout.items.find(item=>item.slots.includes(slot));
+  button.disabled=true;
+  button.textContent='Remove part';
+  if(!item){
+   notice.textContent=slot==='all'?'Select an occupied equipment slot to remove its part without purchasing a replacement.':slotNames[slot]+' is empty.';
+   return;
+  } // no installed instance at this slot
+  const preview=C.previewRemoval(state,id,slot),name=partById(item.definitionId).name,issue=C.deploymentIssue(preview);
+  button.textContent='Remove part: '+name;
+  button.disabled=!!preview.blockedReason;
+  notice.textContent=preview.blockedReason??('Returns '+name+' to spare inventory; empties '+item.slots.map(s=>slotNames[s]).join(' and ')+'. No charge. '+(issue?'Cannot deploy after removal: '+issue+'.':'Mech equipment remains deployable.'));
+ } // clear consequence before activation, including both mounts of a two-slot part
  function selectedPart(){return choices.find(p=>p.id+':'+p.mount===$('campaignPart').value);} // selection by durable ID
  function renderPart(){
   const part=selectedPart(),id=$('campaignMech').value;
@@ -286,7 +301,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   if(part){
    const preview=C.previewPart(state,id,part.id,part.mount);
    blocked=!!preview.blockedReason;
-   $('campaignInstallNotice').textContent=preview.blockedReason??'Installation preserves accumulated armor damage. No repair is included.';
+   $('campaignInstallNotice').textContent=preview.blockedReason??('Installation preserves accumulated armor damage. No repair is included.'+(C.deploymentIssue(preview)?' Cannot deploy after installation: '+C.deploymentIssue(preview)+'.':''));
    $('campaignPartReplaces').textContent=preview.removed.length?'Replaces '+preview.removed.map(key=>partById(key).name).join(', ')+'. Replaced parts go to spare inventory.':'Fills an empty mount; no equipment removed.';
    renderComparison(mechRows(id,state.mechs[id]),mechRows(id,preview));
    lines($('campaignPartSpecs'),partText(partById(part.id)));
@@ -364,7 +379,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   const id=$('campaignAssignPilot').value,p=state.pilots[id],select=$('campaignAssignMech');
   if(!p){selectOptions(select,[['','Reserve']]);select.disabled=true;$('campaignAssignButton').disabled=true;$('campaignAssignmentSummary').textContent='Hire a pilot before assigning a mech.';return;} // no pilot
   select.disabled=false;
-  if(reset)selectOptions(select,[['','Reserve'],...Object.keys(state.mechs).filter(id=>state.mechs[id].hp>0).map(id=>[id,C.mechName(state,id)+(C.assignedPilot(state,id)?' — '+C.assignedPilot(state,id).callsign:' — unassigned')])],p.mechId??'');
+  if(reset)selectOptions(select,[['','Reserve'],...Object.keys(state.mechs).filter(id=>(!C.deploymentIssue(state.mechs[id])||id===p.mechId)).map(id=>[id,C.mechName(state,id)+(C.assignedPilot(state,id)?' — '+C.assignedPilot(state,id).callsign:' — unassigned')])],p.mechId??'');
   const other=C.assignedPilot(state,select.value);
   $('campaignAssignmentSummary').textContent=p.callsign+': '+(p.mechId?C.mechName(state,p.mechId):'Reserve')+' → '+(select.value?C.mechName(state,select.value):'Reserve')+(other&&other.id!==id?'. '+other.callsign+' will move to reserve.':'.');
   $('campaignAssignButton').disabled=(p.mechId??'')===select.value;
@@ -376,7 +391,7 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   peopleRows($('campaignRosterRows'),roster,false);peopleRows($('campaignRecruitRows'),state.recruitment.candidates,true);
   selectOptions($('campaignAssignPilot'),roster.map(p=>[p.id,pilotName(p)]));
   renderAssignments(true);
-  lines($('campaignHullAssignments'),Object.entries(state.mechs).map(([id,m])=>C.mechName(state,id)+': '+(m.hp?m.hp+' armor':'Disabled; recovery required')+', '+(C.assignedPilot(state,id)?.callsign??'unassigned')));
+  lines($('campaignHullAssignments'),Object.entries(state.mechs).map(([id,m])=>C.mechName(state,id)+': '+(C.deploymentIssue(m)?'Cannot deploy: '+C.deploymentIssue(m):m.hp+' armor')+', '+(C.assignedPilot(state,id)?.callsign??'unassigned')));
  } // renderPersonnel
  $('campaignAssignPilot').onchange=()=>renderAssignments(true);
  $('campaignAssignMech').onchange=()=>renderAssignments();
@@ -442,11 +457,12 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
   const built=B.completedBetween(previous,next);
   return (built.length?' Construction completed: '+built.map(f=>f.name).join(', ')+'.':'')+(done.length?' Research completed: '+done.map(p=>p.name+'. '+p.benefit).join(' '):'')+(deliveries.length?' Manufacturing: '+deliveries.map(d=>M.productionDeliveryText(next,d)).join('; ')+'.':'');
  } // announce research and new deliveries once per committed transition
- function act(operation,message,cues=[]){
+ function act(operation,message,cues=[],returnFocus=null){
   try{
    const focus=document.activeElement,previous=state;save(operation(state),cues);render();
+   if(returnFocus&&!section.hidden)returnFocus.focus();
    status(message+developmentAnnouncement(previous,state)+' Balance '+number(state.credits)+'. '+C.clockText(state.minute)+'.');
-   if((focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
+   if(!returnFocus&&(focus?.disabled||!focus?.isConnected)&&!section.hidden)$('campaignStatus').focus();
    return true;
   }
   catch(error){status(error.message);const id=campaignErrorAnnouncement(error.message);if(id)announceComputer([id]);return false;} // rejected operation, retain specific text
@@ -614,6 +630,13 @@ export function initCampaign($,{storage,launch,returnToSetup,developerMode=false
  $('campaignMech').onchange=renderShop;
  $('campaignSlot').onchange=renderShopChoices;
  $('campaignPart').onchange=renderPart;
+ $('campaignRemovePart').onclick=()=>{
+  const id=$('campaignMech').value,slot=$('campaignSlot').value,item=state.mechs[id].loadout.items.find(item=>item.slots.includes(slot));
+  if(!item)return;
+  const preview=C.previewRemoval(state,id,slot),issue=C.deploymentIssue(preview);
+  const message=partById(item.definitionId).name+' removed and returned to spare inventory. '+item.slots.map(s=>slotNames[s]).join(' and ')+' now empty. '+(issue?'Cannot deploy: '+issue+'. ':'')+'Campaign saved.';
+  act(s=>C.removeInstalledPart(s,id,slot),message,[],$('campaignSlot'));
+ }; // keep focus on the selected slot after the now-disabled removal button
  $('campaignRepair').onclick=()=>act(s=>C.repairMech(s,$('campaignMech').value),'Mech repaired. Campaign saved.',['repair']);
  $('campaignBuyOnly').onclick=()=>{const p=selectedPart();if(p)act(s=>C.purchasePart(s,p.id),'Purchased and added to spare inventory. Campaign saved.');}; // purchase only, cash cue but no installation cue
  $('campaignBuy').onclick=()=>{const p=selectedPart();if(p)act(s=>C.equipPart(s,$('campaignMech').value,p.id,p.mount),'Purchased and installed. Campaign saved.',['install']);}; // purchase

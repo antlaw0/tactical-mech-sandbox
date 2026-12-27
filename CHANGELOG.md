@@ -1,5 +1,9 @@
 # Tactical Mech Sandbox — historical changelog and experiment record
 
+## 0.39.2 — Installed-part removal
+
+- Add no-charge removal to Equipment shop with return to spares, empty mounts, damage-preserving statistics, accessible focus/status feedback and deployment gating for incomplete builds. Existing save format and tactical validation are retained.
+
 ## 0.39.1 — Anthem of Tomorrow
 
 - Use Anthony's complete chosen Anthem of Tomorrow recording on the main title screen, encoded as a stereo MP3 for browser streaming. Preserve existing strategic/sandbox and combat music, settings, ducking and first-interaction autoplay policy.
